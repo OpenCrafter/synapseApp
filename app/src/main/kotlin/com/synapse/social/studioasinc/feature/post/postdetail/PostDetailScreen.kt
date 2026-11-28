@@ -266,6 +266,7 @@ fun PostDetailScreen(
         ReportPostDialog(
             onDismiss = { showReportDialog = false; viewModel.clearReportPostStatus() },
             onConfirm = { reason -> viewModel.reportPost(reason) },
+            isLoading = uiState.isReporting,
             error = uiState.reportPostError
         )
     }
