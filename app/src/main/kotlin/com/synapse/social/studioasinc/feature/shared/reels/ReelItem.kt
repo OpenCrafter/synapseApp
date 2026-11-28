@@ -54,6 +54,8 @@ fun ReelItem(
     onToggleMute: () -> Unit = {},
     onLikeClick: () -> Unit,
     onOpposeClick: () -> Unit,
+    isLikeLoading: Boolean = false,
+    isOpposeLoading: Boolean = false,
     onCommentClick: () -> Unit,
     onShareClick: () -> Unit,
     onMoreClick: () -> Unit,
@@ -240,6 +242,8 @@ fun ReelItem(
             isLongPressing = isLongPressing,
             onLikeClick = onLikeClick,
             onOpposeClick = onOpposeClick,
+            isLikeLoading = isLikeLoading,
+            isOpposeLoading = isOpposeLoading,
             onCommentClick = onCommentClick,
             onShareClick = onShareClick,
             onMoreClick = onMoreClick,
@@ -361,6 +365,8 @@ private fun ReelActionButtons(
     isLongPressing: Boolean,
     onLikeClick: () -> Unit,
     onOpposeClick: () -> Unit,
+    isLikeLoading: Boolean = false,
+    isOpposeLoading: Boolean = false,
     onCommentClick: () -> Unit,
     onShareClick: () -> Unit,
     onMoreClick: () -> Unit,
@@ -375,7 +381,7 @@ private fun ReelActionButtons(
         Column(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            IconButton(onClick = onLikeClick) {
+            IconButton(onClick = onLikeClick, enabled = !isLikeLoading) {
                 Icon(
                     imageVector = if (reel.isLikedByCurrentUser) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                     contentDescription = "Like",
@@ -385,7 +391,7 @@ private fun ReelActionButtons(
             Text(text = "${reel.likesCount}", color = MaterialTheme.colorScheme.onPrimary)
             Spacer(modifier = Modifier.size(Spacing.space16))
 
-            IconButton(onClick = onOpposeClick) {
+            IconButton(onClick = onOpposeClick, enabled = !isOpposeLoading) {
                 Icon(
                     imageVector = if (reel.isOpposedByCurrentUser) Icons.Default.ThumbDown else Icons.Outlined.ThumbDown,
                     contentDescription = "Oppose",
