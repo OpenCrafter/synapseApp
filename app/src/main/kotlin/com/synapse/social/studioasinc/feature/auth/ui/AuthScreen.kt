@@ -68,8 +68,21 @@ fun AuthScreen(
         authViewModel.navigationEvent.collect { handleNavigationEvent(it) }
     }
 
+    // Expose the auth loading state to the top-level LoadingOverlay so the
+    // overlay is shown while sign-in/sign-up/verification requests are in flight.
+    val authState by authViewModel.uiState.collectAsState()
+    val isAuthLoading = when (authState) {
+        is AuthUiState.Loading -> true
+        is AuthUiState.SignIn -> authState.isLoading
+        is AuthUiState.SignUp -> authState.isLoading
+        is AuthUiState.EmailVerification -> authState.isLoading
+        is AuthUiState.ForgotPassword -> authState.isLoading
+        is AuthUiState.ResetPassword -> authState.isLoading
+        else -> false
+    }
+
     LoadingOverlay(
-        isLoading = false
+        isLoading = isAuthLoading
     ) {
         NavHost(
             navController = navController,
