@@ -284,7 +284,7 @@ class ProfileViewModel @Inject constructor(
             state.copy(
                 isFollowing = targetFollowing,
                 isFollowRequested = targetRequested,
-                isFollowLoading = false,
+                isFollowLoading = true,
                 followStatusError = null,
                 profileState = (state.profileState as? ProfileUiState.Success)?.let { success ->
                     success.copy(profile = success.profile.copy(followerCount = maxOf(0, success.profile.followerCount + delta)))
@@ -365,7 +365,7 @@ class ProfileViewModel @Inject constructor(
             state.copy(
                 isFollowing = false,
                 isFollowRequested = false,
-                isFollowLoading = false,
+                isFollowLoading = true,
                 followStatusError = null,
                 profileState = (state.profileState as? ProfileUiState.Success)?.let { success ->
                     success.copy(profile = success.profile.copy(followerCount = if (wasFollowing) maxOf(0, success.profile.followerCount - 1) else success.profile.followerCount))
