@@ -99,12 +99,12 @@ class FollowButtonViewModel @Inject constructor(
 
         // Optimistic update: flip state immediately so the button changes instantly
         _uiState.value = if (wasFollowingOrRequested) {
-            previousState.copy(isFollowing = false, isFollowRequested = false, isLoading = false)
+            previousState.copy(isFollowing = false, isFollowRequested = false, isLoading = true)
         } else {
             previousState.copy(
                 isFollowing = !previousState.isPrivate,
                 isFollowRequested = previousState.isPrivate,
-                isLoading = false
+                isLoading = true
             )
         }
 
