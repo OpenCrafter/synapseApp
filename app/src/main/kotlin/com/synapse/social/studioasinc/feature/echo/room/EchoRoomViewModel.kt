@@ -461,14 +461,15 @@ class EchoRoomViewModel @Inject constructor(
 
     fun toggleHand() {
         val state = _uiState.value
-        if (state.phase != EchoRoomPhase.LIVE || state.myRole != EchoRole.AUDIENCE) return
+        if (state.phase != EchoRoomPhase.LIVE || state.myRole != EchoRole.AUDIENCE || state.busy) return
         val raised = !state.handRaised
+        _uiState.update { it.copy(busy = true, error = null) }
         viewModelScope.launch {
             setHandRaised(roomId, raised)
-                .onSuccess { _uiState.update { it.copy(handRaised = raised) } }
+                .onSuccess { _uiState.update { it.copy(handRaised = raised, busy = false) } }
                 .onFailure { error ->
                     Napier.w("Echo hand could not be lowered or raised: ${error.message}", tag = TAG)
-                    _uiState.update { it.copy(error = error.toEchoErrorKind()) }
+                    _uiState.update { it.copy(error = error.toEchoErrorKind(), busy = false) }
                 }
         }
     }
