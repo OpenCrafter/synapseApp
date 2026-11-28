@@ -66,7 +66,7 @@ fun EchoRoomControls(
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.surfaceContainerHighest,
                             modifier = Modifier
-                                .alpha(if (state.busy) 0.5f else 1f)
+                                .graphicsLayer { alpha = if (state.busy) 0.5f else 1f }
                                 .semantics { contentDescription = description }
                         ) {
                             Text(
