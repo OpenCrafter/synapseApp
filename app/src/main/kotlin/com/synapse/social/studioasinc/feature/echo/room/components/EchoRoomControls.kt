@@ -62,10 +62,12 @@ fun EchoRoomControls(
                     reactionEmojis.forEach { emoji ->
                         val description = stringResource(R.string.echo_room_react_with, emoji)
                         Surface(
-                            onClick = { onReaction(emoji) },
+                            onClick = { if (!state.busy) onReaction(emoji) },
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                            modifier = Modifier.semantics { contentDescription = description }
+                            modifier = Modifier
+                                .alpha(if (state.busy) 0.5f else 1f)
+                                .semantics { contentDescription = description }
                         ) {
                             Text(
                                 text = emoji,
