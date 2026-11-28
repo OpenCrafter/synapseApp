@@ -110,6 +110,7 @@ fun ManageStorageScreen(
                     AutomatedCleanupSection(
                         keepMediaDays = keepMediaDays,
                         maxCacheSizeGB = maxCacheSizeGB,
+                        isLoading = isLoading,
                         onKeepMediaChanged = { viewModel.setKeepMediaDays(it) },
                         onMaxCacheChanged = { viewModel.setMaxCacheSizeGB(it) }
                     )
@@ -129,6 +130,7 @@ fun ManageStorageScreen(
                     item {
                         LargeFilesSection(
                             largeFiles = largeFiles,
+                            isLoading = isLoading,
                             onDeleteClick = { viewModel.deleteLargeFile(it) }
                         )
                     }
@@ -142,6 +144,7 @@ fun ManageStorageScreen(
 fun AutomatedCleanupSection(
     keepMediaDays: Int,
     maxCacheSizeGB: Int,
+    isLoading: Boolean,
     onKeepMediaChanged: (Int) -> Unit,
     onMaxCacheChanged: (Int) -> Unit
 ) {
@@ -161,6 +164,7 @@ fun AutomatedCleanupSection(
             steps = 3,
             onValueChange = { onKeepMediaChanged(keepMediaOptions[it.toInt()]) },
             valueLabel = { keepMediaLabels[it.toInt().coerceIn(0, 3)] },
+            enabled = !isLoading,
             position = SettingsItemPosition.Top
         )
 
@@ -171,6 +175,7 @@ fun AutomatedCleanupSection(
             steps = 3,
             onValueChange = { onMaxCacheChanged(maxCacheOptions[it.toInt()]) },
             valueLabel = { maxCacheLabels[it.toInt().coerceIn(0, 3)] },
+            enabled = !isLoading,
             position = SettingsItemPosition.Bottom
         )
     }
@@ -280,6 +285,7 @@ private fun CacheCategoryRow(name: String, size: String) {
 @Composable
 fun LargeFilesSection(
     largeFiles: List<LargeFileInfo>,
+    isLoading: Boolean,
     onDeleteClick: (String) -> Unit
 ) {
     SettingsSection(title = stringResource(R.string.storage_review_large_files)) {
@@ -311,7 +317,7 @@ fun LargeFilesSection(
                             )
                         }
 
-                        IconButton(onClick = { onDeleteClick(file.fileId) }) {
+                        IconButton(onClick = { onDeleteClick(file.fileId) }, enabled = !isLoading) {
                             Icon(
                                 imageVector = Icons.Outlined.Delete,
                                 contentDescription = "Delete file",

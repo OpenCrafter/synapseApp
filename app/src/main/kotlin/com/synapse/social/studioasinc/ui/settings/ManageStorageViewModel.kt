@@ -94,34 +94,55 @@ class ManageStorageViewModel @Inject constructor(
     }
 
     fun deleteLargeFile(fileId: String) {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch {
+            _isLoading.value = true
             try {
-                // Delete using direct File and clear from MediaCache if it matches
-                val file = File(fileId)
-                if (file.exists()) {
-                    if (file.delete()) {
-                        mediaCache.remove(fileId) // Keep cache in sync
-                        withContext(Dispatchers.Main) {
-                            refreshStorageData()
+                withContext(Dispatchers.IO) {
+                    // Delete using direct File and clear from MediaCache if it matches
+                    val file = File(fileId)
+                    if (file.exists()) {
+                        if (file.delete()) {
+                            mediaCache.remove(fileId) // Keep cache in sync
+                            withContext(Dispatchers.Main) {
+                                refreshStorageData()
+                            }
                         }
                     }
                 }
             } catch (e: Exception) {
                 android.util.Log.e("ManageStorageViewModel", "Error deleting large file", e)
                 _error.value = e.message ?: "Failed to delete file"
+            } finally {
+                _isLoading.value = false
             }
         }
     }
 
     fun setKeepMediaDays(days: Int) {
         viewModelScope.launch {
-            settingsRepository.setKeepMediaDays(days)
+            _isLoading.value = true
+            try {
+                settingsRepository.setKeepMediaDays(days)
+            } catch (e: Exception) {
+                android.util.Log.e("ManageStorageViewModel", "Error setting keep media days", e)
+                _error.value = e.message ?: "Failed to set keep media days"
+            } finally {
+                _isLoading.value = false
+            }
         }
     }
 
     fun setMaxCacheSizeGB(gb: Int) {
         viewModelScope.launch {
-            settingsRepository.setMaxCacheSizeGB(gb)
+            _isLoading.value = true
+            try {
+                settingsRepository.setMaxCacheSizeGB(gb)
+            } catch (e: Exception) {
+                android.util.Log.e("ManageStorageViewModel", "Error setting max cache size", e)
+                _error.value = e.message ?: "Failed to set max cache size"
+            } finally {
+                _isLoading.value = false
+            }
         }
     }
 }
