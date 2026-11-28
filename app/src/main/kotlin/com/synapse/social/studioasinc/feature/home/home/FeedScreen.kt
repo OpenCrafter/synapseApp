@@ -442,7 +442,8 @@ fun FeedScreen(
                     // Dialog dismissal is gated on reportSubmitted (success) in the
                     // LaunchedEffect above. On failure the dialog stays open so the user
                     // can retry, and the error snackbar surfaces the failure.
-                }
+                },
+                isLoading = uiState.inFlightReportIds.contains(reportTarget.id)
             )
         }
     }
