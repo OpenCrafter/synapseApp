@@ -27,6 +27,8 @@ data class ReelsUiState(
     val isEndReached: Boolean = false,
     val isReportingReel: Boolean = false,
     val isBlockingCreator: Boolean = false,
+    val likeLoadingReelIds: Set<String> = emptySet(),
+    val opposeLoadingReelIds: Set<String> = emptySet(),
     val error: String? = null
 )
 
@@ -137,7 +139,7 @@ class ReelsViewModel @Inject constructor(
                     reel.copy(isLikedByCurrentUser = newLiked, likesCount = newCount)
                 } else reel
             }
-            state.copy(reels = updatedReels)
+            state.copy(reels = updatedReels, likeLoadingReelIds = state.likeLoadingReelIds + reelId)
         }
 
         viewModelScope.launch {
@@ -157,6 +159,9 @@ class ReelsViewModel @Inject constructor(
                 // Always clear the in-flight marker so the user can retry after success or failure.
                 synchronized(inFlightLikeReelIds) {
                     inFlightLikeReelIds.remove(reelId)
+                }
+                _uiState.update { state ->
+                    state.copy(likeLoadingReelIds = state.likeLoadingReelIds - reelId)
                 }
             }
         }
@@ -181,7 +186,7 @@ class ReelsViewModel @Inject constructor(
                     reel.copy(isOpposedByCurrentUser = newOpposed, opposeCount = newCount)
                 } else reel
             }
-            state.copy(reels = updatedReels)
+            state.copy(reels = updatedReels, opposeLoadingReelIds = state.opposeLoadingReelIds + reelId)
         }
 
         viewModelScope.launch {
@@ -201,6 +206,9 @@ class ReelsViewModel @Inject constructor(
                 // Always clear the in-flight marker so the user can retry after success or failure.
                 synchronized(inFlightOpposeReelIds) {
                     inFlightOpposeReelIds.remove(reelId)
+                }
+                _uiState.update { state ->
+                    state.copy(opposeLoadingReelIds = state.opposeLoadingReelIds - reelId)
                 }
             }
         }
