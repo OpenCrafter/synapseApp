@@ -313,7 +313,8 @@ fun FeedScreen(
                                     postViewStyle = uiState.postViewStyle,
                                     actions = actions,
                                     isReshareItem = feedItem.reshareId != null,
-                                    isVideoActive = feedItem.uniqueKey == activeVideoKey
+                                    isVideoActive = feedItem.uniqueKey == activeVideoKey,
+                                    isLikeLoading = uiState.inFlightReactionIds.contains(feedItem.post.id)
                                 )
                             }
                             is FeedItem.CommentItem -> {
@@ -513,7 +514,8 @@ private fun FeedCommentItem(
         onMediaClick = onMediaClickAction,
         onOptionsClick = onOptionsClickAction,
         onPollVote = onPollVote,
-        onReactionSelected = onReactionSelected
+        onReactionSelected = onReactionSelected,
+        isLikeLoading = uiState.inFlightCommentReactionIds.contains(feedItem.id)
     )
 }
 
