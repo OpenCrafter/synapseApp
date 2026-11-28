@@ -188,7 +188,8 @@ fun CreatePollScreen(
 
             AllowMultipleAnswersRow(
                 checked = state.allowMultipleAnswers,
-                onCheckedChange = { viewModel.toggleAllowMultiple() }
+                onCheckedChange = { viewModel.toggleAllowMultiple() },
+                isSending = state.isSending
             )
 
             AnimatedVisibility(
@@ -309,15 +310,18 @@ private fun OptionsSection(
 @Composable
 private fun AllowMultipleAnswersRow(
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+    onCheckedChange: (Boolean) -> Unit,
+    isSending: Boolean = false
 ) {
     Surface(
-        onClick = { onCheckedChange(!checked) },
+        modifier = Modifier
+            .clickable(enabled = !isSending) {
+                onCheckedChange(!checked)
+            }
+            .fillMaxWidth()
+            .heightIn(min = AppSpacing.rowMinHeight),
         shape = GroupedItemPosition.Single.shape,
         color = AppColors.cardBackground,
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = AppSpacing.rowMinHeight)
     ) {
         Row(
             modifier = Modifier
@@ -342,7 +346,8 @@ private fun AllowMultipleAnswersRow(
             Box(contentAlignment = Alignment.Center) {
                 Switch(
                     checked = checked,
-                    onCheckedChange = onCheckedChange
+                    onCheckedChange = onCheckedChange,
+                    enabled = !isSending
                 )
             }
         }
