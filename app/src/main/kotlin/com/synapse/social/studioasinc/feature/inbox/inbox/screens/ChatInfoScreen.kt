@@ -327,7 +327,7 @@ fun ChatInfoScreen(
                     shape = RoundedCornerShape(ChatInfoMetrics.cardCorner),
                     trailingContent = if (uiState.sharedContentErrorRes != null) {
                         {
-                            PressScaleTextButton(onClick = { viewModel.retrySharedContent(chatId) }) {
+                            PressScaleTextButton(onClick = { viewModel.retrySharedContent(chatId) }, enabled = !uiState.isLoadingSharedContent) {
                                 Text(stringResource(R.string.chat_info_retry))
                             }
                         }
