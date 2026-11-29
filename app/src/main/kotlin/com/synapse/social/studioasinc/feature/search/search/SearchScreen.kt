@@ -368,7 +368,8 @@ fun SearchScreen(
                                                 }
                                                 SharedPostItem(
                                                     post = post,
-                                                    actions = actions
+                                                    actions = actions,
+                                                    isLikeLoading = uiState.reactingBusyPostIds.contains(post.id)
                                                 )
                                             }
                                         }
@@ -488,7 +489,8 @@ onMediaClick = { post, index ->
 
                                                         SharedPostItem(
                                                             post = post,
-                                                            actions = actions
+                                                            actions = actions,
+                                                            isLikeLoading = uiState.reactingBusyPostIds.contains(post.id)
                                                         )
                                                     }
                                                 }
