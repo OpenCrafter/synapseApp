@@ -93,10 +93,11 @@ fun ReelsScreen(
         } else if (uiState.error != null && reels.isEmpty()) {
             ErrorFeed(
                 message = uiState.error ?: "Failed to load reels",
-                onRetry = { viewModel.loadReels() }
+                onRetry = { viewModel.loadReels() },
+                enabled = !uiState.isLoading
             )
         } else if (!uiState.isLoading && reels.isEmpty()) {
-            EmptyFeed(onRetry = { viewModel.loadReels() })
+            EmptyFeed(onRetry = { viewModel.loadReels() }, enabled = !uiState.isLoading)
         } else {
             VerticalPager(
                 state = pagerState,
@@ -151,7 +152,7 @@ fun ReelsScreen(
 }
 
 @Composable
-fun ErrorFeed(message: String, onRetry: () -> Unit) {
+fun ErrorFeed(message: String, onRetry: () -> Unit, enabled: Boolean = true) {
     Column(
         modifier = Modifier.fillMaxSize().background(Color.Black), // Intentional: reel viewer requires black background
         verticalArrangement = Arrangement.Center,
@@ -159,14 +160,14 @@ fun ErrorFeed(message: String, onRetry: () -> Unit) {
     ) {
         Text(text = message, color = MaterialTheme.colorScheme.onBackground, textAlign = TextAlign.Center)
         Spacer(modifier = Modifier.height(Spacing.space16))
-        Button(onClick = onRetry) {
+        Button(onClick = onRetry, enabled = enabled) {
             Text(stringResource(R.string.action_retry))
         }
     }
 }
 
 @Composable
-fun EmptyFeed(onRetry: () -> Unit) {
+fun EmptyFeed(onRetry: () -> Unit, enabled: Boolean = true) {
     Column(
         modifier = Modifier.fillMaxSize().background(Color.Black), // Intentional: reel viewer requires black background
         verticalArrangement = Arrangement.Center,
@@ -174,7 +175,7 @@ fun EmptyFeed(onRetry: () -> Unit) {
     ) {
         Text(text = stringResource(R.string.no_reels_found), color = MaterialTheme.colorScheme.onBackground)
         Spacer(modifier = Modifier.height(Spacing.space16))
-        Button(onClick = onRetry) {
+        Button(onClick = onRetry, enabled = enabled) {
             Text(stringResource(R.string.action_refresh))
         }
     }
