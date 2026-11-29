@@ -58,6 +58,11 @@ class QuotePostViewModel @Inject constructor(
     }
 
     fun quotePost(text: String) {
+        // Guard against rapid-tap duplicate requests: ignore a second submit while a quote
+        // operation is already in flight. The flag is checked before launching so concurrent
+        // calls cannot slip through the check-then-launch window.
+        if (_uiState.value.isLoading) return
+
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true)
             quotePostUseCase(postId, text)
