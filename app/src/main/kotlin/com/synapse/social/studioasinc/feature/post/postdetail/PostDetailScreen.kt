@@ -413,7 +413,7 @@ fun PostDetailScreen(
                 postToShare = post
                 sharePostViewModel.start(post)
             },
-            onPostRepost = { _ -> viewModel.toggleReshare() },
+            onPostRepost = { _ -> if (!uiState.isResharing) viewModel.toggleReshare() },
             onPostBookmark = { _ -> viewModel.toggleBookmark() },
             onPostOptionClick = { _ -> showPostOptions = true },
             onPostPollVote = { _, index -> viewModel.votePoll(index) },
