@@ -450,7 +450,8 @@ internal fun ProfileContent(
                 SharedPostItem(
                     post = post,
                     currentProfile = currentProfile,
-                    actions = postActions
+                    actions = postActions,
+                    isBookmarking = state.inFlightBookmarkIds.contains(post.id)
                 )
             }
         }
@@ -471,6 +472,7 @@ internal fun ProfileContent(
                 PostCard(
                     state = postCardState,
                     isLikeLoading = state.inFlightReactionIds.contains(postCardState.post.id),
+                    isBookmarking = state.inFlightBookmarkIds.contains(postCardState.post.id),
                     onLikeClick = {
                         if (!state.inFlightReactionIds.contains(postCardState.post.id)) {
                             viewModel.reactToPost(postCardState.post, com.synapse.social.studioasinc.domain.model.ReactionType.LIKE)
