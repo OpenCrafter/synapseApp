@@ -96,6 +96,7 @@ class PrivacyExceptionSelectorViewModel @Inject constructor(
     }
 
     fun saveSelection(onSuccess: () -> Unit) {
+        if (_uiState.value.isSaving) return
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isSaving = true)
             try {
