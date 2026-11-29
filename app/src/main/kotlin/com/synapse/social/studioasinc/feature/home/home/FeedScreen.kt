@@ -480,7 +480,11 @@ private fun FeedCommentItem(
     val onLikeClick = remember(feedItem.id, uiState.inFlightCommentReactionIds) { { if (!uiState.inFlightCommentReactionIds.contains(feedItem.id)) viewModel.reactToComment(feedItem.id, com.synapse.social.studioasinc.domain.model.ReactionType.LIKE) } }
     val onCommentClickAction = remember(feedItem.id, onCommentClick) { { feedItem.parentPostId?.let { onCommentClick(commentState.post) } ?: Unit } }
     val onShareClick = remember(feedItem.id, context) { { PostShareUtils.shareComment(context, feedItem.content) } }
-    val onRepostClick = remember(commentState.post) { { viewModel.resharePost(commentState.post) } }
+    val onRepostClick = remember(commentState.post, uiState.inFlightReshareIds) { {
+        if (!uiState.inFlightReshareIds.contains(commentState.post.id)) {
+            viewModel.resharePost(commentState.post)
+        }
+    } }
     val onQuoteClick = remember(commentState.post) { { viewModel.quotePost(commentState.post, "") } }
     val onBookmarkClick = remember(commentState.post) {
         {

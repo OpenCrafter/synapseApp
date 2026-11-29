@@ -326,9 +326,11 @@ class FeedViewModel @Inject constructor(
         // Guard against rapid-tap duplicate requests: ignore a second tap on the same post while its
         // reshare is in flight. Other posts remain tappable.
         if (currentState.inFlightReshareIds.contains(post.id)) return
+        // Mark in flight synchronously before launching so a rapid second tap cannot pass the guard
+        // before the coroutine sets the marker (TOCTOU). Mirrors quotePost.
+        updateState { it.copy(inFlightReshareIds = it.inFlightReshareIds + post.id) }
         viewModelScope.launch {
             try {
-                updateState { it.copy(inFlightReshareIds = it.inFlightReshareIds + post.id) }
                 val isCurrentlyReshared = post.isReshared
                 val optimisticPost = post.copy(
                     isReshared = !isCurrentlyReshared,
