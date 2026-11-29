@@ -130,8 +130,10 @@ fun ApiKeySettingsScreen(
                                     DropdownMenuItem(
                                         text = { Text(viewModel.getProviderDisplayName(provider)) },
                                         onClick = {
-                                            viewModel.updatePreferredProvider(provider)
-                                            expanded = false
+                                            if (!isLoading) {
+                                                viewModel.updatePreferredProvider(provider)
+                                                expanded = false
+                                            }
                                         }
                                     )
                                 }
@@ -168,6 +170,7 @@ fun ApiKeySettingsScreen(
                         subtitle = stringResource(R.string.api_fallback_support),
                         checked = providerSettings.fallbackToPlatform,
                         onCheckedChange = { viewModel.updateFallbackSetting(it) },
+                        enabled = !isLoading,
                         position = SettingsItemPosition.Bottom
                     )
                 }
@@ -192,7 +195,8 @@ fun ApiKeySettingsScreen(
                         )
 
                         TextButton(
-                            onClick = { showAddKeyDialog = true }
+                            onClick = { showAddKeyDialog = true },
+                            enabled = !isLoading
                         ) {
                             Icon(Icons.Default.Add, contentDescription = "Add API Key")
                             Spacer(modifier = Modifier.width(Spacing.space8))
@@ -229,7 +233,8 @@ fun ApiKeySettingsScreen(
                                 )
                                 Spacer(modifier = Modifier.height(Spacing.space16))
                                 Button(
-                                    onClick = { showAddKeyDialog = true }
+                                    onClick = { showAddKeyDialog = true },
+                                    enabled = !isLoading
                                 ) {
                                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(Sizes.IconMedium))
                                     Spacer(modifier = Modifier.width(Spacing.space8))
