@@ -37,6 +37,7 @@ fun CallVoiceContent(
     actions: CallActions,
     debugToolsEnabled: Boolean,
     isCompact: Boolean,
+    isCallControlInFlight: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -127,11 +128,11 @@ fun CallVoiceContent(
             } else {
                 CallControlPanel {
                     CallControlRow {
-                        VoiceCallControls(session = session, actions = actions)
+                        VoiceCallControls(session = session, actions = actions, isCallControlInFlight = isCallControlInFlight)
                     }
                 }
                 Spacer(Modifier.height(if (isCompact) Spacing.space16 else Spacing.space24))
-                EndCallButton(onClick = actions.onEnd)
+                EndCallButton(onClick = actions.onEnd, enabled = !isCallControlInFlight)
                 Spacer(Modifier.height(Spacing.space16))
             }
         }
@@ -139,7 +140,7 @@ fun CallVoiceContent(
 }
 
 @Composable
-private fun VoiceCallControls(session: CallSession, actions: CallActions) {
+private fun VoiceCallControls(session: CallSession, actions: CallActions, isCallControlInFlight: Boolean = false) {
     val speakerSelected = session.audioRoute == CallAudioRoute.SPEAKER
 
     CallControlButton(
@@ -149,7 +150,8 @@ private fun VoiceCallControls(session: CallSession, actions: CallActions) {
         stateDescription = stringResource(
             if (speakerSelected) R.string.call_state_speaker_on else R.string.call_state_speaker_off
         ),
-        onClick = actions.onToggleSpeaker
+        onClick = actions.onToggleSpeaker,
+        enabled = !isCallControlInFlight
     )
     CallControlButton(
         icon = if (session.isMuted) CallIcons.micOff else CallIcons.micOn,
@@ -159,17 +161,20 @@ private fun VoiceCallControls(session: CallSession, actions: CallActions) {
             if (session.isMuted) R.string.call_state_microphone_muted
             else R.string.call_state_microphone_on
         ),
-        onClick = actions.onToggleMute
+        onClick = actions.onToggleMute,
+        enabled = !isCallControlInFlight
     )
     CallControlButton(
         icon = callAudioRouteIcon(session.audioRoute),
         label = stringResource(R.string.call_control_audio),
         stateDescription = callAudioRouteLabel(session.audioRoute),
-        onClick = actions.onOpenAudioSheet
+        onClick = actions.onOpenAudioSheet,
+        enabled = !isCallControlInFlight
     )
     CallControlButton(
         icon = CallIcons.videoOn,
         label = stringResource(R.string.call_control_switch_to_video),
-        onClick = { actions.onSwitchMediaType(CallMediaType.VIDEO) }
+        onClick = { actions.onSwitchMediaType(CallMediaType.VIDEO) },
+        enabled = !isCallControlInFlight
     )
 }

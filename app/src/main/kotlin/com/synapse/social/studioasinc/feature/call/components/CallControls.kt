@@ -63,7 +63,8 @@ fun CallControlButton(
     selectedContainerColor: Color = MaterialTheme.colorScheme.primary,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     selectedContentColor: Color = MaterialTheme.colorScheme.onPrimary,
-    labelColor: Color = MaterialTheme.colorScheme.onSurface
+    labelColor: Color = MaterialTheme.colorScheme.onSurface,
+    enabled: Boolean = true
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val background = if (selected) selectedContainerColor else containerColor
@@ -79,6 +80,7 @@ fun CallControlButton(
                 interactionSource = interactionSource,
                 indication = ripple(),
                 role = Role.Button,
+                enabled = enabled,
                 onClick = onClick
             )
             .semanticsMerge(label, stateDescription, selected)
@@ -128,7 +130,8 @@ fun CallControlRow(
 @Composable
 fun EndCallButton(
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
 ) {
     val scheme = MaterialTheme.colorScheme
     val label = stringResource(R.string.call_control_end)
@@ -147,6 +150,7 @@ fun EndCallButton(
                 interactionSource = interactionSource,
                 indication = ripple(),
                 role = Role.Button,
+                enabled = enabled,
                 onClick = onClick
             )
             .semanticsMerge(label, stateDescription = null, selected = false)
