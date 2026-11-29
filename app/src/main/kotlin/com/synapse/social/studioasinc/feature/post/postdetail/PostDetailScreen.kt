@@ -533,6 +533,7 @@ private fun PostDetailContent(
                                     onPollVote = { },
                                     onReactionSelected = { onShowReactions(ancestor) },
                                     onQuoteClick = { onNavigateToQuotePost(ancestor.id) },
+                                    isLikeLoading = uiState.commentActionsLoading.contains(ancestor.id),
                                     modifier = Modifier.fillMaxWidth()
                                 )
                             }
@@ -560,6 +561,7 @@ private fun PostDetailContent(
                                 onPollVote = { },
                                 onReactionSelected = { onShowReactions(rootComment) },
                                 onQuoteClick = { onNavigateToQuotePost(rootComment.id) },
+                                isLikeLoading = uiState.commentActionsLoading.contains(rootComment.id),
                                 modifier = Modifier.fillMaxWidth()
                             )
                         } else {
