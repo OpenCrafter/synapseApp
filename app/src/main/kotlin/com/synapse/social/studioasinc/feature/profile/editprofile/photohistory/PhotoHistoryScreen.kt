@@ -157,7 +157,8 @@ fun PhotoHistoryScreen(
             } else if (errorMessage != null && uiState.items.isEmpty()) {
                 PhotoHistoryErrorState(
                     message = errorMessage,
-                    onRetry = { viewModel.onEvent(PhotoHistoryEvent.LoadHistory(type)) }
+                    onRetry = { viewModel.onEvent(PhotoHistoryEvent.LoadHistory(type)) },
+                    enabled = !uiState.isLoading
                 )
             } else if (uiState.items.isEmpty()) {
                 Column(
@@ -300,7 +301,8 @@ fun PhotoHistoryItem(
 @Composable
 private fun PhotoHistoryErrorState(
     message: String,
-    onRetry: () -> Unit
+    onRetry: () -> Unit,
+    enabled: Boolean = true
 ) {
     Column(
         modifier = Modifier
@@ -327,7 +329,7 @@ private fun PhotoHistoryErrorState(
 
         Spacer(modifier = Modifier.height(Sizes.HeightSmall))
 
-        Button(onClick = onRetry) {
+        Button(onClick = onRetry, enabled = enabled) {
             Text(text = stringResource(R.string.photo_history_retry))
         }
     }
