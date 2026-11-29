@@ -66,6 +66,7 @@ class ResetPasswordViewModel @Inject constructor(
             _uiState.value = state.copy(validationErrors = errors)
             return
         }
+        if (state.isLoading) return
 
         viewModelScope.launch {
             _uiState.value = state.copy(isLoading = true, generalError = null)
