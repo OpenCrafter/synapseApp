@@ -209,7 +209,8 @@ fun EditProfileScreen(
                     canSave = uiState.hasChanges &&
                             uiState.usernameValidation !is UsernameValidation.Error &&
                             uiState.nicknameError == null &&
-                            uiState.bioError == null,
+                            uiState.bioError == null &&
+                            !uiState.isSaving,
                     scrollBehavior = scrollBehavior,
                     onBackClick = { viewModel.onEvent(EditProfileEvent.BackClicked) },
                     onSaveClick = { viewModel.onEvent(EditProfileEvent.SaveClicked) }

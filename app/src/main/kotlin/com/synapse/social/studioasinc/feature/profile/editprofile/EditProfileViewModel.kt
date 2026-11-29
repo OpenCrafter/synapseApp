@@ -520,6 +520,8 @@ class EditProfileViewModel @Inject constructor(
             return
         }
 
+        if (state.isSaving) return
+
         viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true, error = null) }
             val userId = repository.getCurrentUserId()
