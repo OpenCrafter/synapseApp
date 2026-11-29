@@ -112,6 +112,8 @@ fun ReelsScreen(
                         onToggleMute = { isMuted = !isMuted },
                         onLikeClick = { viewModel.likeReel(reel.id) },
                         onOpposeClick = { viewModel.opposeReel(reel.id) },
+                        isLikeLoading = reel.id in uiState.likeLoadingReelIds,
+                        isOpposeLoading = reel.id in uiState.opposeLoadingReelIds,
                         onCommentClick = { onCommentClick(reel.id) },
                         onShareClick = { showShareSheetForReelUrl = reel.videoUrl },
                         onMoreClick = { showMoreActionsForReelId = reel.id },
