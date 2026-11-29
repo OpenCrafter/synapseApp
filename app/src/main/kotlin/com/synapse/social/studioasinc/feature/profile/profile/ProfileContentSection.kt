@@ -470,6 +470,7 @@ internal fun ProfileContent(
 
                 PostCard(
                     state = postCardState,
+                    isLikeLoading = state.inFlightReactionIds.contains(postCardState.post.id),
                     onLikeClick = {
                         if (!state.inFlightReactionIds.contains(postCardState.post.id)) {
                             viewModel.reactToPost(postCardState.post, com.synapse.social.studioasinc.domain.model.ReactionType.LIKE)
