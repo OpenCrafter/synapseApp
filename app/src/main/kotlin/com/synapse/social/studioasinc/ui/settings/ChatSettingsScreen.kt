@@ -155,7 +155,8 @@ fun ChatSettingsScreen(
                             Spacer(modifier = Modifier.height(Spacing.space4))
                             ThemePicker(
                                 selectedTheme = chatThemePreset,
-                                onThemeSelected = { viewModel.updateChatThemePreset(it) }
+                                onThemeSelected = { viewModel.updateChatThemePreset(it) },
+                                enabled = !isLoading
                             )
                         }
                     }
@@ -187,7 +188,8 @@ fun ChatSettingsScreen(
                             selectedWallpaperValue = chatWallpaperValue,
                             onWallpaperValueSelected = { viewModel.updateChatWallpaperValue(it) },
                             blurIntensity = chatWallpaperBlur,
-                            onBlurIntensityChanged = { viewModel.updateChatWallpaperBlur(it) }
+                            onBlurIntensityChanged = { viewModel.updateChatWallpaperBlur(it) },
+                            enabled = !isLoading
                         )
                     }
                 }
