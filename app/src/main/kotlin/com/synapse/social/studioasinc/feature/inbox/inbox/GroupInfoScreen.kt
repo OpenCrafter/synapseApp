@@ -404,6 +404,7 @@ fun GroupInfoScreen(
                             requireJoinApproval = requireJoinApproval,
                             allowMemberInvites = allowMemberInvites,
                             memberCount = members.size,
+                            isLoading = uiState.isLoading,
                             onOpenDisappearing = { showDisappearingDialog = true },
                             onToggleOnlyAdmins = { viewModel.toggleOnlyAdminsCanMessage(it) },
                             onToggleMemberSettings = { viewModel.toggleAllowMemberSettingsEdits(it) },
@@ -1078,6 +1079,7 @@ private fun GroupSettingsSection(
     requireJoinApproval: Boolean,
     allowMemberInvites: Boolean,
     memberCount: Int,
+    isLoading: Boolean,
     onOpenDisappearing: () -> Unit,
     onToggleOnlyAdmins: (Boolean) -> Unit,
     onToggleMemberSettings: (Boolean) -> Unit,
@@ -1111,6 +1113,7 @@ private fun GroupSettingsSection(
                 title = stringResource(R.string.group_only_admins_message),
                 imageVector = Icons.Filled.Lock,
                 checked = onlyAdminsCanMessage,
+                enabled = !isLoading,
                 onCheckedChange = onToggleOnlyAdmins,
                 position = onlyAdminsPos
             )
@@ -1120,6 +1123,7 @@ private fun GroupSettingsSection(
                 title = stringResource(R.string.group_allow_member_settings),
                 imageVector = Icons.Filled.Tune,
                 checked = allowMemberSettingsEdits,
+                enabled = !isLoading,
                 onCheckedChange = onToggleMemberSettings,
                 position = memberSettingsPos
             )
@@ -1127,6 +1131,7 @@ private fun GroupSettingsSection(
                 title = stringResource(R.string.group_require_approval),
                 imageVector = Icons.Filled.HowToReg,
                 checked = requireJoinApproval,
+                enabled = !isLoading,
                 onCheckedChange = onToggleApproval,
                 position = approvalPos
             )
@@ -1134,6 +1139,7 @@ private fun GroupSettingsSection(
                 title = stringResource(R.string.group_allow_invites),
                 imageVector = Icons.Filled.Share,
                 checked = allowMemberInvites,
+                enabled = !isLoading,
                 onCheckedChange = onToggleInvites,
                 position = invitesPos
             )
