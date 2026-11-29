@@ -502,6 +502,7 @@ private fun FeedCommentItem(
     PostCard(
         state = commentState,
         postViewStyle = postViewStyle,
+        isLikeLoading = uiState.inFlightCommentReactionIds.contains(feedItem.id),
         onLikeClick = onLikeClick,
         onCommentClick = onCommentClickAction,
         onShareClick = onShareClick,
