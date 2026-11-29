@@ -450,7 +450,8 @@ internal fun ProfileContent(
                 SharedPostItem(
                     post = post,
                     currentProfile = currentProfile,
-                    actions = postActions
+                    actions = postActions,
+                    isLikeLoading = state.inFlightReactionIds.contains(post.id)
                 )
             }
         }
@@ -507,7 +508,8 @@ internal fun ProfileContent(
                         }
                     },
                     onQuoteClick = { currentOnNavigateToQuotePost(postCardState.post.id) },
-                    modifier = Modifier.padding(bottom = Spacing.space8)
+                    modifier = Modifier.padding(bottom = Spacing.space8),
+                    isLikeLoading = state.inFlightReactionIds.contains(postCardState.post.id)
                 )
             }
         }

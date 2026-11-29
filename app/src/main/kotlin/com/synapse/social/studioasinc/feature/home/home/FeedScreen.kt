@@ -313,7 +313,8 @@ fun FeedScreen(
                                     postViewStyle = uiState.postViewStyle,
                                     actions = actions,
                                     isReshareItem = feedItem.reshareId != null,
-                                    isVideoActive = feedItem.uniqueKey == activeVideoKey
+                                    isVideoActive = feedItem.uniqueKey == activeVideoKey,
+                                    isLikeLoading = uiState.inFlightReactionIds.contains(feedItem.post.id)
                                 )
                             }
                             is FeedItem.CommentItem -> {
