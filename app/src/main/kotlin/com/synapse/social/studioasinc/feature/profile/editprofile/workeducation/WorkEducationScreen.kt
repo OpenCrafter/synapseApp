@@ -108,7 +108,7 @@ fun WorkEducationScreen(
                         } else {
                             TextButton(
                                 onClick = { viewModel.onEvent(WorkEducationEvent.SaveClicked) },
-                                enabled = uiState.hasChanges && !uiState.isLoading
+                                enabled = uiState.hasChanges && !uiState.isLoading && !uiState.isSaving
                             ) {
                                 Text(
                                     text = stringResource(R.string.save),
