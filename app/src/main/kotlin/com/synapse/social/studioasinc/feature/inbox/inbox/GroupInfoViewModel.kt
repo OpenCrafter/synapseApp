@@ -285,64 +285,72 @@ class GroupInfoViewModel @Inject constructor(
 
     fun toggleOnlyAdminsCanMessage(enabled: Boolean) {
         val chatId = currentChatId ?: return
+        _uiState.value = _uiState.value.copy(isLoading = true)
         viewModelScope.launch {
             chatRepository.toggleOnlyAdminsCanMessage(chatId, enabled)
                 .onSuccess {
                     _uiState.value = _uiState.value.copy(
                         groupInfo = _uiState.value.groupInfo?.copy(onlyAdminsCanMessage = enabled),
-                        errorRes = null
+                        errorRes = null,
+                        isLoading = false
                     )
                 }
                 .onFailure {
-                    _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_create)
+                    _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_create, isLoading = false)
                 }
         }
     }
 
     fun toggleAllowMemberInvites(enabled: Boolean) {
         val chatId = currentChatId ?: return
+        _uiState.value = _uiState.value.copy(isLoading = true)
         viewModelScope.launch {
             chatRepository.updateGroupPrivacy(chatId, allowMemberInvites = enabled)
                 .onSuccess {
                     _uiState.value = _uiState.value.copy(
                         groupInfo = _uiState.value.groupInfo?.copy(allowMemberInvites = enabled),
-                        errorRes = null
+                        errorRes = null,
+                        isLoading = false
                     )
                 }
                 .onFailure {
-                    _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_create)
+                    _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_create, isLoading = false)
                 }
         }
     }
 
     fun toggleRequireJoinApproval(enabled: Boolean) {
         val chatId = currentChatId ?: return
+        _uiState.value = _uiState.value.copy(isLoading = true)
         viewModelScope.launch {
             chatRepository.updateGroupPrivacy(chatId, requireJoinApproval = enabled)
                 .onSuccess {
                     _uiState.value = _uiState.value.copy(
                         groupInfo = _uiState.value.groupInfo?.copy(requireJoinApproval = enabled),
-                        errorRes = null
+                        errorRes = null,
+                        isLoading = false
                     )
                 }
                 .onFailure {
-                    _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_create)
+                    _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_create, isLoading = false)
                 }
         }
     }
 
     fun toggleAllowMemberSettingsEdits(enabled: Boolean) {
         val chatId = currentChatId ?: return
+        _uiState.value = _uiState.value.copy(isLoading = true)
         viewModelScope.launch {
             chatRepository.updateGroupPrivacy(chatId, allowMemberSettingsEdits = enabled)
                 .onSuccess {
                     _uiState.value = _uiState.value.copy(
                         groupInfo = _uiState.value.groupInfo?.copy(allowMemberSettingsEdits = enabled),
-                        errorRes = null
+                        errorRes = null,
+                        isLoading = false
                     )
                 }
                 .onFailure {
-                    _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_create)
+                    _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_create, isLoading = false)
                 }
         }
     }
