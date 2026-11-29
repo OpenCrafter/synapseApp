@@ -139,6 +139,7 @@ class InterestsSkillsViewModel @Inject constructor(
 
     private fun saveInterests() {
         if (!_uiState.value.hasChanges) return
+        if (_uiState.value.isSaving) return
 
         viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true, error = null, successMessage = null) }
