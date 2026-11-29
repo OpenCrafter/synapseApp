@@ -74,6 +74,7 @@ fun PostInteractionBar(
     onReactionLongPress: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     isLoading: Boolean = false,
+    isBookmarking: Boolean = false,
     isComment: Boolean = false
 ) {
     val haptic = LocalHapticFeedback.current
@@ -308,6 +309,7 @@ fun PostInteractionBar(
             // Bookmark
             if (!isComment) IconButton(
                 onClick = onBookmarkClick,
+                enabled = !isBookmarking,
                 modifier = Modifier.size(Sizes.IconLarge)
             ) {
                 Icon(
