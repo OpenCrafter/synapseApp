@@ -34,11 +34,13 @@ import com.synapse.social.studioasinc.feature.shared.theme.Spacing
 import com.synapse.social.studioasinc.feature.shared.theme.AppColors
 import com.synapse.social.studioasinc.feature.shared.theme.AppShapes
 import com.synapse.social.studioasinc.feature.shared.theme.AppSpacing
+import com.synapse.social.studioasinc.ui.settings.SignOutViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
+    signOutViewModel: SignOutViewModel,
     onBackClick: () -> Unit,
     onAccountClick: () -> Unit,
     onPrivacyClick: () -> Unit,
@@ -48,6 +50,7 @@ fun SettingsScreen(
     val storageConfig by viewModel.storageConfig.collectAsState()
     val currentUser by viewModel.currentUser.collectAsState()
     val isResettingE2EE by viewModel.isResettingE2EE.collectAsState()
+    val isSigningOut by signOutViewModel.isSigningOut.collectAsState()
     val error by viewModel.error.collectAsState()
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -138,6 +141,7 @@ fun SettingsScreen(
             item {
                 Button(
                     onClick = onLogoutClick,
+                    enabled = !isSigningOut,
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.errorContainer,
