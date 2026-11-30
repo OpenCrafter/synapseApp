@@ -262,7 +262,8 @@ fun ChatInfoScreen(
                     ErrorBanner(
                         message = stringResource(messageRes),
                         canRetry = uiState.canRetryLoad,
-                        onRetry = { viewModel.retryLoadChatInfo(chatId, userId) }
+                        onRetry = { viewModel.retryLoadChatInfo(chatId, userId) },
+                        enabled = !uiState.isLoading
                     )
                 }
             }
@@ -988,7 +989,7 @@ private fun CommonGroupList(groups: List<Conversation>) {
 }
 
 @Composable
-private fun ErrorBanner(message: String, canRetry: Boolean, onRetry: () -> Unit) {
+private fun ErrorBanner(message: String, canRetry: Boolean, onRetry: () -> Unit, enabled: Boolean = true) {
     androidx.compose.material3.Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(ChatInfoMetrics.cardCorner),
@@ -1006,7 +1007,7 @@ private fun ErrorBanner(message: String, canRetry: Boolean, onRetry: () -> Unit)
                 modifier = Modifier.weight(1f)
             )
             if (canRetry) {
-                PressScaleTextButton(onClick = onRetry) {
+                PressScaleTextButton(onClick = onRetry, enabled = enabled) {
                     Text(stringResource(R.string.chat_info_retry))
                 }
             }
