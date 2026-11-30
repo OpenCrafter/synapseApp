@@ -224,7 +224,8 @@ internal fun SoundEffectsSection(
             subtitle = if (soundPreferences.masterEnabled) stringResource(R.string.settings_on) else stringResource(R.string.settings_off),
             checked = soundPreferences.masterEnabled,
             onCheckedChange = onToggleSoundEffects,
-            position = SettingsItemPosition.Top
+            position = SettingsItemPosition.Top,
+            enabled = !isLoading
         )
         SettingsToggleItem(
             title = stringResource(R.string.settings_sound_message_tones_title),

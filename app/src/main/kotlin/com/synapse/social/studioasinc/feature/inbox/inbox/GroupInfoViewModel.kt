@@ -287,6 +287,7 @@ class GroupInfoViewModel @Inject constructor(
         val chatId = currentChatId ?: return
         _uiState.value = _uiState.value.copy(isLoading = true)
         viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoading = true)
             chatRepository.toggleOnlyAdminsCanMessage(chatId, enabled)
                 .onSuccess {
                     _uiState.value = _uiState.value.copy(
@@ -305,6 +306,7 @@ class GroupInfoViewModel @Inject constructor(
         val chatId = currentChatId ?: return
         _uiState.value = _uiState.value.copy(isLoading = true)
         viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoading = true)
             chatRepository.updateGroupPrivacy(chatId, allowMemberInvites = enabled)
                 .onSuccess {
                     _uiState.value = _uiState.value.copy(
@@ -323,6 +325,7 @@ class GroupInfoViewModel @Inject constructor(
         val chatId = currentChatId ?: return
         _uiState.value = _uiState.value.copy(isLoading = true)
         viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoading = true)
             chatRepository.updateGroupPrivacy(chatId, requireJoinApproval = enabled)
                 .onSuccess {
                     _uiState.value = _uiState.value.copy(
@@ -341,6 +344,7 @@ class GroupInfoViewModel @Inject constructor(
         val chatId = currentChatId ?: return
         _uiState.value = _uiState.value.copy(isLoading = true)
         viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoading = true)
             chatRepository.updateGroupPrivacy(chatId, allowMemberSettingsEdits = enabled)
                 .onSuccess {
                     _uiState.value = _uiState.value.copy(

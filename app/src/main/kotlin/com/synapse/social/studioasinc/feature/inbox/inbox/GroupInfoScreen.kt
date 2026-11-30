@@ -1115,6 +1115,7 @@ private fun GroupSettingsSection(
                 checked = onlyAdminsCanMessage,
                 enabled = !isLoading,
                 onCheckedChange = onToggleOnlyAdmins,
+                enabled = !isLoading,
                 position = onlyAdminsPos
             )
         }
@@ -1125,6 +1126,7 @@ private fun GroupSettingsSection(
                 checked = allowMemberSettingsEdits,
                 enabled = !isLoading,
                 onCheckedChange = onToggleMemberSettings,
+                enabled = !isLoading,
                 position = memberSettingsPos
             )
             SettingsToggleItem(
@@ -1133,6 +1135,7 @@ private fun GroupSettingsSection(
                 checked = requireJoinApproval,
                 enabled = !isLoading,
                 onCheckedChange = onToggleApproval,
+                enabled = !isLoading,
                 position = approvalPos
             )
             SettingsToggleItem(
@@ -1141,6 +1144,7 @@ private fun GroupSettingsSection(
                 checked = allowMemberInvites,
                 enabled = !isLoading,
                 onCheckedChange = onToggleInvites,
+                enabled = !isLoading,
                 position = invitesPos
             )
         }
