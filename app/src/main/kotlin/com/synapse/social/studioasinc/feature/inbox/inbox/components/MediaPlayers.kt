@@ -164,6 +164,7 @@ fun VoiceMessagePlayer(
                     hasError -> {
                         IconButton(
                             onClick = { viewModel.onRetryClicked() },
+                            enabled = !isDownloading,
                             modifier = Modifier.size(Sizes.AvatarLarge)
                         ) {
                             Icon(
