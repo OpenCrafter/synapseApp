@@ -519,7 +519,7 @@ onMediaClick = { post, index ->
                 PostShareUtils.sharePost(context, post.id)
                 selectedPost = null
             },
-            onReshare = { viewModel.resharePost(post); selectedPost = null },
+            onReshare = { if (post.id !in uiState.resharingBusyPostIds) { viewModel.resharePost(post); selectedPost = null } },
             onCopyLink = {
                 PostShareUtils.copyPostLink(context, post.id)
                 selectedPost = null
