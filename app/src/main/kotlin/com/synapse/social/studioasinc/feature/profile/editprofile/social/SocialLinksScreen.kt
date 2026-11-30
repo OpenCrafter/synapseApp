@@ -160,7 +160,7 @@ fun SocialLinksScreen(
                                 color = MaterialTheme.colorScheme.error
                             )
                             Spacer(modifier = Modifier.height(Spacing.space16))
-                            Button(onClick = { viewModel.onEvent(SocialLinksEvent.RetryClicked) }) {
+                            Button(onClick = { viewModel.onEvent(SocialLinksEvent.RetryClicked) }, enabled = !uiState.isLoading) {
                                 Text(text = stringResource(R.string.retry))
                             }
                         }
