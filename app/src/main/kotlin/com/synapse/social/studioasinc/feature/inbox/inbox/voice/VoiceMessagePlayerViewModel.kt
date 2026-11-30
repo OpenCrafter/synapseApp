@@ -233,6 +233,7 @@ class VoiceMessagePlayerViewModel @Inject constructor(
         val url = _uiState.value.mediaUrl
         if (url.isNotBlank()) {
             if (File(url).exists()) {
+                _uiState.update { it.copy(isDownloading = true, downloadError = null) }
                 viewModelScope.launch(ioDispatcher) {
                     val amplitudes = VoiceWaveformExtractor.extractAmplitudes(url, dispatcher = ioDispatcher)
                     val actualDurationMs = VoiceWaveformExtractor.extractDuration(url, dispatcher = ioDispatcher)
