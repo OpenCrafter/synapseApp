@@ -62,7 +62,6 @@ fun PostInteractionBar(
     repostCount: Int = 0,
     viewsCount: Int = 0,
     isBookmarked: Boolean,
-    isBookmarking: Boolean = false,
     isReshared: Boolean = false,
     isRepostLoading: Boolean = false,
     hideLikeCount: Boolean = false,
@@ -76,6 +75,7 @@ fun PostInteractionBar(
     onReactionLongPress: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     isLoading: Boolean = false,
+    isBookmarkLoading: Boolean = false,
     isComment: Boolean = false
 ) {
     val haptic = LocalHapticFeedback.current
@@ -319,10 +319,10 @@ fun PostInteractionBar(
             // Bookmark
             if (!isComment) IconButton(
                 onClick = onBookmarkClick,
-                enabled = !isBookmarking,
+                enabled = !isBookmarkLoading,
                 modifier = Modifier.size(Sizes.IconLarge)
             ) {
-                if (isBookmarking) {
+                if (isBookmarkLoading) {
                     androidx.compose.material3.CircularProgressIndicator(
                         modifier = Modifier.size(Sizes.IconSmall),
                         strokeWidth = 2.dp
