@@ -482,7 +482,7 @@ private fun PostDetailContent(
                 ) {
                     Text(stringResource(R.string.error_prefix, uiState.error ?: ""))
                     Spacer(modifier = Modifier.height(Spacing.space16))
-                    Button(onClick = onRetry) {
+                    Button(onClick = onRetry, enabled = !uiState.isLoading) {
                         Text(stringResource(R.string.retry))
                     }
                 }
