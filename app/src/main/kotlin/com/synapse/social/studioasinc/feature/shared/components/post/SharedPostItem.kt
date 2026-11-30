@@ -22,6 +22,7 @@ fun SharedPostItem(
     isVideoActive: Boolean = false,
     isBookmarking: Boolean = false,
     isLikeLoading: Boolean = false,
+    isRepostLoading: Boolean = false,
     modifier: Modifier = Modifier
 ) {
 
@@ -74,6 +75,7 @@ fun SharedPostItem(
         isVideoActive = isVideoActive,
         isBookmarking = isBookmarking,
         isLikeLoading = isLikeLoading,
+        isRepostLoading = isRepostLoading,
         modifier = modifier
     )
 }

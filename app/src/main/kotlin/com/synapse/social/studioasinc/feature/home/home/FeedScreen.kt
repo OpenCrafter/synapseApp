@@ -315,7 +315,8 @@ fun FeedScreen(
                                     isReshareItem = feedItem.reshareId != null,
                                     isVideoActive = feedItem.uniqueKey == activeVideoKey,
                                     isBookmarking = uiState.inFlightBookmarkIds.contains(feedItem.post.id),
-                                    isLikeLoading = uiState.inFlightReactionIds.contains(feedItem.post.id)
+                                    isLikeLoading = uiState.inFlightReactionIds.contains(feedItem.post.id),
+                                    isRepostLoading = uiState.inFlightReshareIds.contains(feedItem.post.id)
                                 )
                             }
                             is FeedItem.CommentItem -> {
@@ -506,6 +507,7 @@ private fun FeedCommentItem(
         postViewStyle = postViewStyle,
         isLikeLoading = uiState.inFlightCommentReactionIds.contains(feedItem.id),
         isBookmarking = uiState.inFlightBookmarkIds.contains(commentState.post.id),
+        isRepostLoading = uiState.inFlightReshareIds.contains(commentState.post.id),
         onLikeClick = onLikeClick,
         onCommentClick = onCommentClickAction,
         onShareClick = onShareClick,
