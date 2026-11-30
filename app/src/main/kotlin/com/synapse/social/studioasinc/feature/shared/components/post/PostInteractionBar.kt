@@ -64,6 +64,7 @@ fun PostInteractionBar(
     isBookmarked: Boolean,
     isBookmarking: Boolean = false,
     isReshared: Boolean = false,
+    isRepostLoading: Boolean = false,
     hideLikeCount: Boolean = false,
     hideViewsCount: Boolean = false,
     onLikeClick: () -> Unit,
@@ -125,16 +126,23 @@ fun PostInteractionBar(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .clickable { showRepostMenu = true }
+                        .clickable { if (!isRepostLoading) showRepostMenu = true }
                         .padding(vertical = Spacing.space4)
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Repeat,
-                        contentDescription = "Repost",
-                        tint = if (isReshared) repostActiveColor else iconColor,
-                        modifier = Modifier.size(Sizes.IconMedium)
-                    )
-                    if (repostCount > 0) {
+                    if (isRepostLoading) {
+                        androidx.compose.material3.CircularProgressIndicator(
+                            modifier = Modifier.size(Sizes.IconSmall),
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Outlined.Repeat,
+                            contentDescription = "Repost",
+                            tint = if (isReshared) repostActiveColor else iconColor,
+                            modifier = Modifier.size(Sizes.IconMedium)
+                        )
+                    }
+                    if (repostCount > 0 && !isRepostLoading) {
                         Spacer(modifier = Modifier.width(Spacing.space4))
                         Text(
                             text = formatCount(repostCount),
@@ -145,47 +153,49 @@ fun PostInteractionBar(
                     }
                 }
 
-                androidx.compose.material3.DropdownMenu(
-                    expanded = showRepostMenu,
-                    onDismissRequest = { showRepostMenu = false }
-                ) {
-                    if (isReshared) {
+                if (!isRepostLoading) {
+                    androidx.compose.material3.DropdownMenu(
+                        expanded = showRepostMenu,
+                        onDismissRequest = { showRepostMenu = false }
+                    ) {
+                        if (isReshared) {
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_undo_reshare)) },
+                                onClick = {
+                                    onRepostClick()
+                                    showRepostMenu = false
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Outlined.Repeat, contentDescription = null, tint = repostActiveColor)
+                                }
+                            )
+                        } else {
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_reshare)) },
+                                onClick = {
+                                    onRepostClick()
+                                    showRepostMenu = false
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Outlined.Repeat, contentDescription = null, tint = repostActiveColor)
+                                }
+                            )
+                        }
                         androidx.compose.material3.DropdownMenuItem(
-                            text = { Text(stringResource(R.string.action_undo_reshare)) },
+                            text = { Text(stringResource(R.string.action_quote)) },
                             onClick = {
-                                onRepostClick()
+                                onQuoteClick()
                                 showRepostMenu = false
                             },
                             leadingIcon = {
-                                Icon(Icons.Outlined.Repeat, contentDescription = null, tint = repostActiveColor)
-                            }
-                        )
-                    } else {
-                        androidx.compose.material3.DropdownMenuItem(
-                            text = { Text(stringResource(R.string.action_reshare)) },
-                            onClick = {
-                                onRepostClick()
-                                showRepostMenu = false
-                            },
-                            leadingIcon = {
-                                Icon(Icons.Outlined.Repeat, contentDescription = null, tint = repostActiveColor)
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Outlined.Comment,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(Sizes.IconMedium)
+                                )
                             }
                         )
                     }
-                    androidx.compose.material3.DropdownMenuItem(
-                        text = { Text(stringResource(R.string.action_quote)) },
-                        onClick = {
-                            onQuoteClick()
-                            showRepostMenu = false
-                        },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.Comment,
-                                contentDescription = null,
-                                modifier = Modifier.size(Sizes.IconMedium)
-                            )
-                        }
-                    )
                 }
             }
 

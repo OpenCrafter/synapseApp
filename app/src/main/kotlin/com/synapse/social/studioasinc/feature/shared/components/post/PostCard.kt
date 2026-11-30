@@ -102,6 +102,7 @@ fun PostCard(
     modifier: Modifier = Modifier,
     isLikeLoading: Boolean = false,
     isBookmarking: Boolean = false,
+    isRepostLoading: Boolean = false,
     showOptions: Boolean = true,
     isVideoActive: Boolean = false
 ) {
@@ -262,6 +263,7 @@ fun PostCard(
                         isBookmarked = state.isBookmarked,
                         isBookmarking = isBookmarking,
                         isReshared = state.isReshared,
+                        isRepostLoading = isRepostLoading,
                         hideLikeCount = state.hideLikeCount,
                         hideViewsCount = state.hideViewsCount,
                         isLoading = isLikeLoading,
@@ -343,6 +345,7 @@ fun PostCard(
                     isBookmarked = state.isBookmarked,
                     isBookmarking = isBookmarking,
                     isReshared = state.isReshared,
+                    isRepostLoading = isRepostLoading,
                     hideLikeCount = true,
                     hideViewsCount = true,
                     isLoading = isLikeLoading,
