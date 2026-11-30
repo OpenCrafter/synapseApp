@@ -96,7 +96,11 @@ fun HashtagFeedScreen(
                                 onReactionSelected = { p, r -> viewModel.reactToPost(p, r) }
                             )
                         }
-                        SharedPostItem(post = post, actions = actions)
+                        SharedPostItem(
+                            post = post,
+                            actions = actions,
+                            isLikeLoading = uiState.isReactingToPost
+                        )
                     }
                 }
             }
