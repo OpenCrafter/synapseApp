@@ -75,6 +75,7 @@ fun PostInteractionBar(
     modifier: Modifier = Modifier,
     isLoading: Boolean = false,
     isBookmarking: Boolean = false,
+    isRepostLoading: Boolean = false,
     isComment: Boolean = false
 ) {
     val haptic = LocalHapticFeedback.current
@@ -125,28 +126,38 @@ fun PostInteractionBar(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .clickable { showRepostMenu = true }
                         .padding(vertical = Spacing.space4)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Repeat,
-                        contentDescription = "Repost",
-                        tint = if (isReshared) repostActiveColor else iconColor,
-                        modifier = Modifier.size(Sizes.IconMedium)
-                    )
-                    if (repostCount > 0) {
-                        Spacer(modifier = Modifier.width(Spacing.space4))
-                        Text(
-                            text = formatCount(repostCount),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (isReshared) repostActiveColor else iconColor,
-                            fontWeight = if (isReshared) FontWeight.Bold else FontWeight.Normal
+                        .then(
+                            if (isRepostLoading) Modifier else Modifier
+                                .clickable { showRepostMenu = true }
                         )
+                ) {
+                    if (isRepostLoading) {
+                        androidx.compose.material3.CircularProgressIndicator(
+                            modifier = Modifier.size(Sizes.IconSmall),
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Outlined.Repeat,
+                            contentDescription = "Repost",
+                            tint = if (isReshared) repostActiveColor else iconColor,
+                            modifier = Modifier.size(Sizes.IconMedium)
+                        )
+                        if (repostCount > 0) {
+                            Spacer(modifier = Modifier.width(Spacing.space4))
+                            Text(
+                                text = formatCount(repostCount),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (isReshared) repostActiveColor else iconColor,
+                                fontWeight = if (isReshared) FontWeight.Bold else FontWeight.Normal
+                            )
+                        }
                     }
                 }
 
                 androidx.compose.material3.DropdownMenu(
-                    expanded = showRepostMenu,
+                    expanded = showRepostMenu && !isRepostLoading,
                     onDismissRequest = { showRepostMenu = false }
                 ) {
                     if (isReshared) {
