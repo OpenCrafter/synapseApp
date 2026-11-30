@@ -623,6 +623,8 @@ class PostDetailViewModel @Inject constructor(
     }
 
     fun hideComment(commentId: String) {
+        // Guard against duplicate concurrent hide requests from rapid taps on the same comment.
+        if (_uiState.value.commentActionsLoading.contains(commentId)) return
         viewModelScope.launch {
             _uiState.update { it.copy(commentActionsLoading = it.commentActionsLoading + commentId) }
             commentRepository.hideComment(commentId).onSuccess {
