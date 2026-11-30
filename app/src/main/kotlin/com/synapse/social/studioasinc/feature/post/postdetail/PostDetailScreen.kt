@@ -605,7 +605,6 @@ private fun PostDetailContent(
                                 onPollVote = { optionId -> onPostPollVote(mergedPost, optionId.toIntOrNull() ?: 0) },
                                 onReactionSelected = { reaction -> onPostReactionSelected(mergedPost, reaction) },
                                 onQuoteClick = { onNavigateToQuotePost(mergedPost.id) },
-                                isLikeLoading = uiState.isTogglingReaction,
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
