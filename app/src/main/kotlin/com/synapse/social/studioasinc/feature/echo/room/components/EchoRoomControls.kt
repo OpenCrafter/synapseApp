@@ -119,6 +119,7 @@ fun EchoRoomControls(
                     )
                     FilledTonalIconButton(
                         onClick = onToggleHand,
+                        enabled = !state.busy,
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
                             containerColor = if (state.handRaised) {
                                 MaterialTheme.colorScheme.primary
