@@ -1370,6 +1370,7 @@ val currentUserId = currentUserIdState ?: ""
                     if (!isMediaUploading.value) selectedMediaFiles = null
                 },
                 onSendMedia = { finalFiles, caption, quality ->
+                    if (isMediaUploading.value) return@onSendMedia
                     val validFiles = finalFiles.mapNotNull { pickedFile ->
                         val filePath = com.synapse.social.studioasinc.core.util.FileUtils.validateAndCleanPath(context, pickedFile.uri.toString())
                         if (filePath != null) filePath to pickedFile else null
