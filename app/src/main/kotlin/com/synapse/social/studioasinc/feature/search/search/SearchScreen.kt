@@ -369,7 +369,9 @@ fun SearchScreen(
                                                 SharedPostItem(
                                                     post = post,
                                                     actions = actions,
-                                                    isLikeLoading = uiState.reactingBusyPostIds.contains(post.id)
+                                                    isLikeLoading = uiState.reactingBusyPostIds.contains(post.id),
+                                                    isRepostLoading = uiState.resharingBusyPostIds.contains(post.id),
+                                                    isBookmarkLoading = uiState.bookmarkBusyPostIds.contains(post.id)
                                                 )
                                             }
                                         }
@@ -490,7 +492,9 @@ onMediaClick = { post, index ->
                                                         SharedPostItem(
                                                             post = post,
                                                             actions = actions,
-                                                            isLikeLoading = uiState.reactingBusyPostIds.contains(post.id)
+                                                            isLikeLoading = uiState.reactingBusyPostIds.contains(post.id),
+                                                            isRepostLoading = uiState.resharingBusyPostIds.contains(post.id),
+                                                            isBookmarkLoading = uiState.bookmarkBusyPostIds.contains(post.id)
                                                         )
                                                     }
                                                 }
