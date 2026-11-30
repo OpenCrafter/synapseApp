@@ -121,7 +121,9 @@ internal fun GroupedNotificationSettingsSections(
             onPopupClick = { activePickerKey = "messages-popup" },
             onLightClick = { activePickerKey = "messages-light" },
             onHighPriorityChange = onToggleHighPriority,
-            onReactionsChange = onToggleReactions
+            onReactionsChange = onToggleReactions,
+            globalEnabled = notificationPreferences.globalEnabled,
+            isLoading = isLoading
         )
         GroupsNotificationSection(
             tone = groupsTone,
@@ -133,7 +135,9 @@ internal fun GroupedNotificationSettingsSections(
             onVibrationClick = { activePickerKey = "groups-vibration" },
             onLightClick = { activePickerKey = "groups-light" },
             onHighPriorityChange = onToggleHighPriority,
-            onReactionsChange = onToggleReactions
+            onReactionsChange = onToggleReactions,
+            globalEnabled = notificationPreferences.globalEnabled,
+            isLoading = isLoading
         )
         CallsNotificationSection(
             ringtone = callsRingtone,
@@ -151,7 +155,9 @@ internal fun GroupedNotificationSettingsSections(
             onVibrationClick = { activePickerKey = "status-vibration" },
             onHighPriorityChange = onToggleHighPriority,
             onReactionsChange = onToggleReactions,
-            onAppIconBadgeClick = { activePickerKey = "app-icon-badge" }
+            onAppIconBadgeClick = { activePickerKey = "app-icon-badge" },
+            globalEnabled = notificationPreferences.globalEnabled,
+            isLoading = isLoading
         )
     }
 
@@ -299,7 +305,9 @@ private fun MessagesNotificationSection(
     onPopupClick: () -> Unit,
     onLightClick: () -> Unit,
     onHighPriorityChange: (Boolean) -> Unit,
-    onReactionsChange: (Boolean) -> Unit
+    onReactionsChange: (Boolean) -> Unit,
+    globalEnabled: Boolean,
+    isLoading: Boolean
 ) {
     SettingsSection(title = stringResource(R.string.settings_messages_section_title)) {
         SettingsClickableItem(
@@ -336,6 +344,7 @@ private fun MessagesNotificationSection(
             subtitle = stringResource(R.string.settings_high_priority_messages_subtitle),
             checked = highPriority,
             onCheckedChange = onHighPriorityChange,
+            enabled = !isLoading && globalEnabled,
             position = SettingsItemPosition.Middle
         )
         SettingsToggleItem(
@@ -343,6 +352,7 @@ private fun MessagesNotificationSection(
             subtitle = stringResource(R.string.settings_message_reactions_subtitle),
             checked = reactions,
             onCheckedChange = onReactionsChange,
+            enabled = !isLoading && globalEnabled,
             position = SettingsItemPosition.Bottom
         )
     }
@@ -359,7 +369,9 @@ private fun GroupsNotificationSection(
     onVibrationClick: () -> Unit,
     onLightClick: () -> Unit,
     onHighPriorityChange: (Boolean) -> Unit,
-    onReactionsChange: (Boolean) -> Unit
+    onReactionsChange: (Boolean) -> Unit,
+    globalEnabled: Boolean,
+    isLoading: Boolean
 ) {
     SettingsSection(title = stringResource(R.string.settings_groups_section_title)) {
         SettingsClickableItem(
@@ -387,12 +399,14 @@ private fun GroupsNotificationSection(
             title = stringResource(R.string.settings_high_priority_notifications_title),
             checked = highPriority,
             onCheckedChange = onHighPriorityChange,
+            enabled = !isLoading && globalEnabled,
             position = SettingsItemPosition.Middle
         )
         SettingsToggleItem(
             title = stringResource(R.string.settings_reaction_notifications_title),
             checked = reactions,
             onCheckedChange = onReactionsChange,
+            enabled = !isLoading && globalEnabled,
             position = SettingsItemPosition.Bottom
         )
     }
@@ -434,7 +448,9 @@ private fun StatusNotificationSection(
     onVibrationClick: () -> Unit,
     onHighPriorityChange: (Boolean) -> Unit,
     onReactionsChange: (Boolean) -> Unit,
-    onAppIconBadgeClick: () -> Unit
+    onAppIconBadgeClick: () -> Unit,
+    globalEnabled: Boolean,
+    isLoading: Boolean
 ) {
     SettingsSection(title = stringResource(R.string.settings_status_section_title)) {
         SettingsClickableItem(
@@ -455,6 +471,7 @@ private fun StatusNotificationSection(
             title = stringResource(R.string.settings_high_priority_notifications_title),
             checked = highPriority,
             onCheckedChange = onHighPriorityChange,
+            enabled = !isLoading && globalEnabled,
             position = SettingsItemPosition.Middle
         )
         SettingsToggleItem(
@@ -462,6 +479,7 @@ private fun StatusNotificationSection(
             subtitle = stringResource(R.string.settings_status_reactions_subtitle),
             checked = reactions,
             onCheckedChange = onReactionsChange,
+            enabled = !isLoading && globalEnabled,
             position = SettingsItemPosition.Middle
         )
         SettingsClickableItem(
