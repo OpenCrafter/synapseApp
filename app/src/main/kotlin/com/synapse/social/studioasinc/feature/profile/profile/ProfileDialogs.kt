@@ -266,7 +266,7 @@ internal fun PostOptionsSection(
             onShare = {
                 PostShareUtils.sharePost(context, post.id)
             },
-            onReshare = { viewModel.resharePost(post) },
+            onReshare = { if (!state.inFlightReshareIds.contains(post.id)) viewModel.resharePost(post) },
             onCopyLink = {
                 PostShareUtils.copyPostLink(context, post.id)
             },
