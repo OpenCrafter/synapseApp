@@ -520,6 +520,7 @@ private fun PostDetailContent(
                                 )
                                 PostCard(
                                     state = ancestorState,
+                                    isLikeLoading = uiState.commentActionsLoading.contains(ancestor.id),
                                     onLikeClick = { onLikeClick(ancestor.id) },
                                     onCommentClick = { onReplyClick(ancestor) },
                                     onShareClick = { PostShareUtils.shareComment(context, ancestor.content) },
@@ -547,6 +548,7 @@ private fun PostDetailContent(
 
                             PostCard(
                                 state = postCardState,
+                                isLikeLoading = uiState.commentActionsLoading.contains(rootComment.id),
                                 onLikeClick = { onLikeClick(rootComment.id) },
                                 onCommentClick = { onReplyClick(rootComment) },
                                 onShareClick = { PostShareUtils.shareComment(context, rootComment.content) },
