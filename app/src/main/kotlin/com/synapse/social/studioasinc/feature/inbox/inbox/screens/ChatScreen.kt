@@ -1367,7 +1367,7 @@ val currentUserId = currentUserIdState ?: ""
                 selectedFiles = files,
                 context = context,
                 onDismissRequest = {
-                    if (!isMediaUploading) selectedMediaFiles = null
+                    if (!isMediaUploading.value) selectedMediaFiles = null
                 },
                 onSendMedia = { finalFiles, caption, quality ->
                     val validFiles = finalFiles.mapNotNull { pickedFile ->
@@ -1397,7 +1397,7 @@ val currentUserId = currentUserIdState ?: ""
                             }
                         }
                     }
-                    selectedMediaFiles = null
+                    if (!isMediaUploading.value) selectedMediaFiles = null
                 }
             )
         }
