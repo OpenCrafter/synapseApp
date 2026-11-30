@@ -21,6 +21,7 @@ fun SharedPostItem(
     isReshareItem: Boolean = false,
     isVideoActive: Boolean = false,
     isBookmarking: Boolean = false,
+    isLikeLoading: Boolean = false,
     modifier: Modifier = Modifier
 ) {
 
@@ -72,6 +73,7 @@ fun SharedPostItem(
         onReactionSelected = { reaction -> actions.onReactionSelected(post, reaction) },
         isVideoActive = isVideoActive,
         isBookmarking = isBookmarking,
+        isLikeLoading = isLikeLoading,
         modifier = modifier
     )
 }
