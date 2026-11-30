@@ -380,6 +380,8 @@ class PostDetailViewModel @Inject constructor(
     }
 
     fun editComment(commentId: String, content: String) {
+        // Guard against duplicate concurrent edit requests from rapid taps on the same comment.
+        if (_uiState.value.commentActionsLoading.contains(commentId)) return
         viewModelScope.launch {
             _uiState.update { it.copy(commentActionsLoading = it.commentActionsLoading + commentId) }
             _uiState.update { it.copy(commentError = null) }
