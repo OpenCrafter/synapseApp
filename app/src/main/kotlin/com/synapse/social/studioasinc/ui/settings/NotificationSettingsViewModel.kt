@@ -105,7 +105,14 @@ class NotificationSettingsViewModel @Inject constructor(
     }
 
     fun toggleConversationTones(enabled: Boolean) {
-        viewModelScope.launch { soundSettingsRepository.setConversationTonesEnabled(enabled) }
+        viewModelScope.launch {
+            _isLoading.value = true
+            try {
+                soundSettingsRepository.setConversationTonesEnabled(enabled)
+            } finally {
+                _isLoading.value = false
+            }
+        }
     }
 
     fun toggleReminders(enabled: Boolean) {
