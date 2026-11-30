@@ -1367,10 +1367,10 @@ val currentUserId = currentUserIdState ?: ""
                 selectedFiles = files,
                 context = context,
                 onDismissRequest = {
-                    if (!isMediaUploading.value) selectedMediaFiles = null
+                    if (!isMediaUploading) selectedMediaFiles = null
                 },
                 onSendMedia = { finalFiles, caption, quality ->
-                    if (isMediaUploading.value) return@onSendMedia
+                    if (isMediaUploading) return@onSendMedia
                     val validFiles = finalFiles.mapNotNull { pickedFile ->
                         val filePath = com.synapse.social.studioasinc.core.util.FileUtils.validateAndCleanPath(context, pickedFile.uri.toString())
                         if (filePath != null) filePath to pickedFile else null
@@ -1398,7 +1398,7 @@ val currentUserId = currentUserIdState ?: ""
                             }
                         }
                     }
-                    if (!isMediaUploading.value) selectedMediaFiles = null
+                    if (!isMediaUploading) selectedMediaFiles = null
                 }
             )
         }
