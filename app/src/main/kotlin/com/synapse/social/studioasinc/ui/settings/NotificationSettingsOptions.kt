@@ -271,6 +271,7 @@ private fun GeneralNotificationSettingsSection(
             subtitle = if (conversationTonesEnabled) stringResource(R.string.settings_on) else stringResource(R.string.settings_off),
             checked = conversationTonesEnabled,
             onCheckedChange = onConversationTonesChange,
+            enabled = !isLoading,
             position = SettingsItemPosition.Middle
         )
         SettingsToggleItem(
@@ -278,6 +279,7 @@ private fun GeneralNotificationSettingsSection(
             subtitle = if (remindersEnabled) stringResource(R.string.settings_on) else stringResource(R.string.settings_off),
             checked = remindersEnabled,
             onCheckedChange = onRemindersChange,
+            enabled = !isLoading,
             position = SettingsItemPosition.Bottom
         )
     }
