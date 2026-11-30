@@ -636,6 +636,8 @@ class PostDetailViewModel @Inject constructor(
     }
 
     fun pinComment(commentId: String) {
+        // Guard against duplicate concurrent pin requests from rapid taps on the same comment.
+        if (_uiState.value.commentActionsLoading.contains(commentId)) return
         viewModelScope.launch {
             _uiState.update { it.copy(commentActionsLoading = it.commentActionsLoading + commentId) }
             commentRepository.pinComment(commentId).onSuccess {
