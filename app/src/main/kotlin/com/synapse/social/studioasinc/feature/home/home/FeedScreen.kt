@@ -399,7 +399,7 @@ fun FeedScreen(
                 sharePostViewModel.start(post)
                 selectedPost = null
             },
-            onReshare = { viewModel.resharePost(post) },
+            onReshare = { if (!uiState.inFlightReshareIds.contains(post.id)) viewModel.resharePost(post) },
             onCopyLink = { PostShareUtils.copyPostLink(context, post.id) },
             onBookmark = { if (!uiState.inFlightBookmarkIds.contains(post.id)) viewModel.bookmarkPost(post) },
             onToggleComments = { val result = viewModel.toggleComments(post); if (result.isSuccess) { selectedPost = null }; result },
