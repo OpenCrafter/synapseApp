@@ -510,7 +510,8 @@ internal fun ProfileContent(
                         }
                     },
                     onQuoteClick = { currentOnNavigateToQuotePost(postCardState.post.id) },
-                    modifier = Modifier.padding(bottom = Spacing.space8)
+                    modifier = Modifier.padding(bottom = Spacing.space8),
+                    isLikeLoading = state.inFlightReactionIds.contains(postCardState.post.id)
                 )
             }
         }
