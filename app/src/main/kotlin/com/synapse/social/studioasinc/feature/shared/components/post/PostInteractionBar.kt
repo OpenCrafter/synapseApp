@@ -62,6 +62,7 @@ fun PostInteractionBar(
     repostCount: Int = 0,
     viewsCount: Int = 0,
     isBookmarked: Boolean,
+    isBookmarking: Boolean = false,
     isReshared: Boolean = false,
     hideLikeCount: Boolean = false,
     hideViewsCount: Boolean = false,
@@ -308,16 +309,24 @@ fun PostInteractionBar(
             // Bookmark
             if (!isComment) IconButton(
                 onClick = onBookmarkClick,
+                enabled = !isBookmarking,
                 modifier = Modifier.size(Sizes.IconLarge)
             ) {
-                Icon(
-                    imageVector = if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
-                    contentDescription = stringResource(
-                        if (isBookmarked) R.string.unsave_post else R.string.save_post
-                    ),
-                    tint = if (isBookmarked) MaterialTheme.colorScheme.primary else iconColor,
-                    modifier = Modifier.size(Sizes.IconMedium)
-                )
+                if (isBookmarking) {
+                    androidx.compose.material3.CircularProgressIndicator(
+                        modifier = Modifier.size(Sizes.IconSmall),
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Icon(
+                        imageVector = if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                        contentDescription = stringResource(
+                            if (isBookmarked) R.string.unsave_post else R.string.save_post
+                        ),
+                        tint = if (isBookmarked) MaterialTheme.colorScheme.primary else iconColor,
+                        modifier = Modifier.size(Sizes.IconMedium)
+                    )
+                }
             }
 
             // Share

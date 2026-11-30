@@ -591,6 +591,7 @@ private fun PostDetailContent(
                             PostCard(
                                 state = postCardState,
                                 isLikeLoading = uiState.isTogglingReaction,
+                                isBookmarking = uiState.isBookmarking,
                                 onLikeClick = { onPostLike(mergedPost) },
                                 onCommentClick = { onPostComment(mergedPost) },
                                 onShareClick = { onPostShare(mergedPost) },
