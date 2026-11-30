@@ -476,7 +476,11 @@ class ChatMediaDelegate(
             }
         }
         activeUploadJobs[job] = Unit
-        job.invokeOnCompletion { activeUploadJobs.remove(job) }
+        _isMediaUploading.value = true
+        job.invokeOnCompletion {
+            activeUploadJobs.remove(job)
+            _isMediaUploading.value = activeUploadJobs.isNotEmpty()
+        }
     }
 
     fun cleanup() {
