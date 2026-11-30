@@ -222,6 +222,7 @@ fun ChatInputBar(
             backdrop = backdrop,
             onVoiceAction = onVoiceAction,
             showSendButton = inputText.isNotEmpty(),
+            enabled = canSendMessage,
             reducedMotionOverride = reducedMotion,
             onSendMessage = {
                 onSendMessage()
