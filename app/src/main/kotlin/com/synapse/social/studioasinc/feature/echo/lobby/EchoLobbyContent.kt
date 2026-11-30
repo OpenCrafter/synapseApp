@@ -95,6 +95,7 @@ fun EchoLobbyContent(
                         body = stringResource(uiState.error!!.messageRes()),
                         actionLabel = stringResource(R.string.action_retry),
                         onAction = viewModel::refresh,
+                        enabled = !uiState.isRefreshing,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -172,6 +173,7 @@ private fun EchoLobbyMessage(
     body: String,
     actionLabel: String,
     onAction: () -> Unit,
+    enabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -193,6 +195,7 @@ private fun EchoLobbyMessage(
         )
         TextButton(
             onClick = onAction,
+            enabled = enabled,
             modifier = Modifier.padding(top = Spacing.space16)
         ) {
             Text(actionLabel)
