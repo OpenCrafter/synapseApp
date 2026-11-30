@@ -327,7 +327,7 @@ fun ChatInfoScreen(
                     shape = RoundedCornerShape(ChatInfoMetrics.cardCorner),
                     trailingContent = if (uiState.sharedContentErrorRes != null) {
                         {
-                            PressScaleTextButton(onClick = { viewModel.retrySharedContent(chatId) }) {
+                            PressScaleTextButton(onClick = { viewModel.retrySharedContent(chatId) }, enabled = !uiState.isLoadingSharedContent) {
                                 Text(stringResource(R.string.chat_info_retry))
                             }
                         }
@@ -610,7 +610,7 @@ fun ChatInfoScreen(
                     else -> Column(verticalArrangement = Arrangement.spacedBy(Spacing.space8)) {
                         uiState.commonGroupsErrorRes?.let { errorRes ->
                             Text(stringResource(errorRes))
-                            PressScaleTextButton(onClick = { viewModel.retryCommonGroups(userId) }) {
+                            PressScaleTextButton(onClick = { viewModel.retryCommonGroups(userId) }, enabled = !uiState.isLoadingCommonGroups) {
                                 Text(stringResource(R.string.chat_info_retry))
                             }
                         }

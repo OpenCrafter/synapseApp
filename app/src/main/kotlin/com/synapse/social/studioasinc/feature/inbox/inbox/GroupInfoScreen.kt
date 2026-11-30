@@ -1113,8 +1113,8 @@ private fun GroupSettingsSection(
                 title = stringResource(R.string.group_only_admins_message),
                 imageVector = Icons.Filled.Lock,
                 checked = onlyAdminsCanMessage,
-                onCheckedChange = onToggleOnlyAdmins,
                 enabled = !isLoading,
+                onCheckedChange = onToggleOnlyAdmins,
                 position = onlyAdminsPos
             )
         }
@@ -1123,24 +1123,24 @@ private fun GroupSettingsSection(
                 title = stringResource(R.string.group_allow_member_settings),
                 imageVector = Icons.Filled.Tune,
                 checked = allowMemberSettingsEdits,
-                onCheckedChange = onToggleMemberSettings,
                 enabled = !isLoading,
+                onCheckedChange = onToggleMemberSettings,
                 position = memberSettingsPos
             )
             SettingsToggleItem(
                 title = stringResource(R.string.group_require_approval),
                 imageVector = Icons.Filled.HowToReg,
                 checked = requireJoinApproval,
-                onCheckedChange = onToggleApproval,
                 enabled = !isLoading,
+                onCheckedChange = onToggleApproval,
                 position = approvalPos
             )
             SettingsToggleItem(
                 title = stringResource(R.string.group_allow_invites),
                 imageVector = Icons.Filled.Share,
                 checked = allowMemberInvites,
-                onCheckedChange = onToggleInvites,
                 enabled = !isLoading,
+                onCheckedChange = onToggleInvites,
                 position = invitesPos
             )
         }

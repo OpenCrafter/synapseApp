@@ -46,6 +46,7 @@ class ChangeNumberViewModel @Inject constructor(
             _error.value = "Phone number is too short"
             return
         }
+        if (_isLoading.value) return
 
         viewModelScope.launch {
             _isLoading.value = true

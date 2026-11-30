@@ -98,7 +98,7 @@ fun ScheduledPostsScreen(
                             color = MaterialTheme.colorScheme.error
                         )
                         Spacer(modifier = Modifier.height(Spacing.space16))
-                        Button(onClick = { viewModel.loadScheduledPosts() }) {
+                        Button(onClick = { viewModel.loadScheduledPosts() }, enabled = !uiState.isLoading) {
                             Text(stringResource(R.string.retry))
                         }
                     }

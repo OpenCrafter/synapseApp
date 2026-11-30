@@ -227,14 +227,16 @@ fun CallScreenContent(
                             elapsedMs = state.elapsedMs,
                             actions = surfaceActions,
                             debugToolsEnabled = debugToolsEnabled,
-                            isCompact = isCompact
+                            isCompact = isCompact,
+                            isCallControlInFlight = state.isCallControlInFlight
                         )
 
                         CallVisualSurface.VIDEO -> CallVideoContent(
                             session = current,
                             elapsedMs = state.elapsedMs,
                             actions = surfaceActions,
-                            debugToolsEnabled = debugToolsEnabled
+                            debugToolsEnabled = debugToolsEnabled,
+                            isCallControlInFlight = state.isCallControlInFlight
                         )
 
                         // A live call stopped at a permission: the ringing or dialling UI cannot offer

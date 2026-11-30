@@ -44,6 +44,11 @@ class ForgotPasswordViewModel @Inject constructor(
              return
          }
 
+         // Guard against rapid-tap duplicate requests: ignore a second submit while a reset-link
+         // request is already in flight. The flag is checked before launching so concurrent calls
+         // cannot slip through the check-then-launch window.
+         if (state.isLoading) return
+
          viewModelScope.launch {
              _uiState.value = state.copy(isLoading = true, generalError = null)
              sendPasswordResetUseCase(state.email).fold(

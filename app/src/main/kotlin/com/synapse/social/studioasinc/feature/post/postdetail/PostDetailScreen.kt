@@ -266,6 +266,7 @@ fun PostDetailScreen(
         ReportPostDialog(
             onDismiss = { showReportDialog = false; viewModel.clearReportPostStatus() },
             onConfirm = { reason -> viewModel.reportPost(reason) },
+            isLoading = uiState.isReporting,
             error = uiState.reportPostError
         )
     }
@@ -412,7 +413,7 @@ fun PostDetailScreen(
                 postToShare = post
                 sharePostViewModel.start(post)
             },
-            onPostRepost = { _ -> viewModel.toggleReshare() },
+            onPostRepost = { _ -> if (!uiState.isResharing) viewModel.toggleReshare() },
             onPostBookmark = { _ -> viewModel.toggleBookmark() },
             onPostOptionClick = { _ -> showPostOptions = true },
             onPostPollVote = { _, index -> viewModel.votePoll(index) },
@@ -532,6 +533,7 @@ private fun PostDetailContent(
                                     onPollVote = { },
                                     onReactionSelected = { onShowReactions(ancestor) },
                                     onQuoteClick = { onNavigateToQuotePost(ancestor.id) },
+                                    isLikeLoading = uiState.commentActionsLoading.contains(ancestor.id),
                                     modifier = Modifier.fillMaxWidth()
                                 )
                             }
@@ -559,6 +561,7 @@ private fun PostDetailContent(
                                 onPollVote = { },
                                 onReactionSelected = { onShowReactions(rootComment) },
                                 onQuoteClick = { onNavigateToQuotePost(rootComment.id) },
+                                isLikeLoading = uiState.commentActionsLoading.contains(rootComment.id),
                                 modifier = Modifier.fillMaxWidth()
                             )
                         } else {

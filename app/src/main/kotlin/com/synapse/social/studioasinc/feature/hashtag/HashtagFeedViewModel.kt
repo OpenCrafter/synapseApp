@@ -37,7 +37,8 @@ data class HashtagFeedUiState(
     // In-flight guards so a rapid re-tap on the same action cannot launch a second concurrent
     // repository call while the first is still in flight. Set before the coroutine launches to
     // avoid a check-then-launch race; cleared on both success and failure so the user can retry.
-    val isReactingToPost: Boolean = false,
+    // Scoped per post so that a reaction on one post never disables like buttons on other posts.
+    val isReactingToPost: Set<String> = emptySet(),
     val isBookmarking: Boolean = false,
     val isVotingPoll: Boolean = false,
     val isResharing: Boolean = false,
@@ -112,9 +113,9 @@ class HashtagFeedViewModel @Inject constructor(
 
     fun reactToPost(post: Post, reactionType: ReactionType) {
         // Guard against rapid-tap duplicate reactions: ignore a second tap while the first is in flight.
-        if (_uiState.value.isReactingToPost) return
+        if (_uiState.value.isReactingToPost.contains(post.id)) return
         viewModelScope.launch {
-            _uiState.update { it.copy(isReactingToPost = true) }
+            _uiState.update { it.copy(isReactingToPost = it.isReactingToPost + post.id) }
             try {
                 reactToPostUseCase(post, reactionType).collect { result ->
                     result.onSuccess { updatedPost ->
@@ -126,7 +127,7 @@ class HashtagFeedViewModel @Inject constructor(
                     }
                 }
             } finally {
-                _uiState.update { it.copy(isReactingToPost = false) }
+                _uiState.update { it.copy(isReactingToPost = it.isReactingToPost - post.id) }
             }
         }
     }

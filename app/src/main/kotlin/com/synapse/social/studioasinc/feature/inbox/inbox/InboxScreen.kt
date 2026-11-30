@@ -882,7 +882,7 @@ private fun HomeMessages(
             error != null && conversations.isEmpty() -> Column(Modifier.fillMaxSize().padding(Spacing.space24), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Text(error, color = MaterialTheme.colorScheme.error)
                 Spacer(Modifier.height(Spacing.space12))
-                Button(onClick = onRetry) { Text(stringResource(R.string.inbox_retry)) }
+                Button(onClick = onRetry, enabled = !isLoading) { Text(stringResource(R.string.inbox_retry)) }
             }
             conversations.isEmpty() -> Column(Modifier.fillMaxSize().padding(Spacing.space24), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Icon(Icons.Rounded.Archive, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(Spacing.space48))

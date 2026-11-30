@@ -47,6 +47,7 @@ fun CallVideoContent(
     elapsedMs: Long,
     actions: CallActions,
     debugToolsEnabled: Boolean,
+    isCallControlInFlight: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -193,13 +194,14 @@ fun CallVideoContent(
             } else {
                 CallControlPanel(overMedia = true) {
                     CallControlRow(modifier = Modifier.fillMaxWidth()) {
-                        VideoCallControls(session = session, actions = actions)
+                        VideoCallControls(session = session, actions = actions, isCallControlInFlight = isCallControlInFlight)
                     }
                 }
                 Spacer(Modifier.height(Spacing.space24))
                 EndCallButton(
                     modifier = Modifier.align(Alignment.CenterHorizontally),
-                    onClick = actions.onEnd
+                    onClick = actions.onEnd,
+                    enabled = !isCallControlInFlight
                 )
             }
         }
@@ -277,7 +279,7 @@ private fun CallLocalPreview(session: CallSession, modifier: Modifier = Modifier
 }
 
 @Composable
-private fun VideoCallControls(session: CallSession, actions: CallActions) {
+private fun VideoCallControls(session: CallSession, actions: CallActions, isCallControlInFlight: Boolean = false) {
     val content = callMediaTextColor()
 
     CallControlButton(
@@ -285,7 +287,8 @@ private fun VideoCallControls(session: CallSession, actions: CallActions) {
         label = stringResource(R.string.call_control_audio),
         stateDescription = callAudioRouteLabel(session.audioRoute),
         onClick = actions.onOpenAudioSheet,
-        labelColor = content
+        labelColor = content,
+        enabled = !isCallControlInFlight
     )
     CallControlButton(
         icon = if (session.isMuted) CallIcons.micOff else CallIcons.micOn,
@@ -296,7 +299,8 @@ private fun VideoCallControls(session: CallSession, actions: CallActions) {
             else R.string.call_state_microphone_on
         ),
         onClick = actions.onToggleMute,
-        labelColor = content
+        labelColor = content,
+        enabled = !isCallControlInFlight
     )
     CallControlButton(
         icon = if (session.isLocalVideoEnabled) CallIcons.videoOn else CallIcons.videoOff,
@@ -307,7 +311,8 @@ private fun VideoCallControls(session: CallSession, actions: CallActions) {
             else R.string.call_state_camera_off
         ),
         onClick = actions.onToggleCamera,
-        labelColor = content
+        labelColor = content,
+        enabled = !isCallControlInFlight
     )
     CallControlButton(
         icon = CallIcons.flipCamera,
@@ -317,7 +322,8 @@ private fun VideoCallControls(session: CallSession, actions: CallActions) {
             else R.string.call_state_rear_camera
         ),
         onClick = actions.onFlipCamera,
-        labelColor = content
+        labelColor = content,
+        enabled = !isCallControlInFlight
     )
 }
 

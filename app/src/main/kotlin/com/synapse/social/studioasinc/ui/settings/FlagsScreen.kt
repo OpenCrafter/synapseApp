@@ -158,7 +158,6 @@ fun FlagsScreen(
                             // Guarded: prevent concurrent async settings writes while a save is in flight.
                             enabled = !isLoading,
                             onCheckedChange = { viewModel.setMessageSuggestionEnabled(it) },
-                            enabled = !isLoading,
                             position = SettingsItemPosition.Middle
                         )
                         SettingsToggleItem(
@@ -168,7 +167,6 @@ fun FlagsScreen(
                             checked = chatAvatarDisabled,
                             enabled = !isLoading,
                             onCheckedChange = { viewModel.setChatAvatarDisabled(it) },
-                            enabled = !isLoading,
                             position = SettingsItemPosition.Bottom
                         )
                     }

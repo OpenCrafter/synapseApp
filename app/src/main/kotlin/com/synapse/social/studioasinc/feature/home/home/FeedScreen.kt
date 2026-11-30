@@ -313,7 +313,8 @@ fun FeedScreen(
                                     postViewStyle = uiState.postViewStyle,
                                     actions = actions,
                                     isReshareItem = feedItem.reshareId != null,
-                                    isVideoActive = feedItem.uniqueKey == activeVideoKey
+                                    isVideoActive = feedItem.uniqueKey == activeVideoKey,
+                                    isLikeLoading = uiState.inFlightReactionIds.contains(feedItem.post.id)
                                 )
                             }
                             is FeedItem.CommentItem -> {
@@ -441,7 +442,8 @@ fun FeedScreen(
                     // Dialog dismissal is gated on reportSubmitted (success) in the
                     // LaunchedEffect above. On failure the dialog stays open so the user
                     // can retry, and the error snackbar surfaces the failure.
-                }
+                },
+                isLoading = uiState.inFlightReportIds.contains(reportTarget.id)
             )
         }
     }
@@ -478,7 +480,11 @@ private fun FeedCommentItem(
     val onLikeClick = remember(feedItem.id, uiState.inFlightCommentReactionIds) { { if (!uiState.inFlightCommentReactionIds.contains(feedItem.id)) viewModel.reactToComment(feedItem.id, com.synapse.social.studioasinc.domain.model.ReactionType.LIKE) } }
     val onCommentClickAction = remember(feedItem.id, onCommentClick) { { feedItem.parentPostId?.let { onCommentClick(commentState.post) } ?: Unit } }
     val onShareClick = remember(feedItem.id, context) { { PostShareUtils.shareComment(context, feedItem.content) } }
-    val onRepostClick = remember(commentState.post) { { viewModel.resharePost(commentState.post) } }
+    val onRepostClick = remember(commentState.post, uiState.inFlightReshareIds) { {
+        if (!uiState.inFlightReshareIds.contains(commentState.post.id)) {
+            viewModel.resharePost(commentState.post)
+        }
+    } }
     val onQuoteClick = remember(commentState.post) { { viewModel.quotePost(commentState.post, "") } }
     val onBookmarkClick = remember(commentState.post) {
         {
@@ -513,7 +519,8 @@ private fun FeedCommentItem(
         onMediaClick = onMediaClickAction,
         onOptionsClick = onOptionsClickAction,
         onPollVote = onPollVote,
-        onReactionSelected = onReactionSelected
+        onReactionSelected = onReactionSelected,
+        isLikeLoading = uiState.inFlightCommentReactionIds.contains(feedItem.id)
     )
 }
 

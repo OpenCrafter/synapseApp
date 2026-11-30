@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -62,10 +63,12 @@ fun EchoRoomControls(
                     reactionEmojis.forEach { emoji ->
                         val description = stringResource(R.string.echo_room_react_with, emoji)
                         Surface(
-                            onClick = { onReaction(emoji) },
+                            onClick = { if (!state.busy) onReaction(emoji) },
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                            modifier = Modifier.semantics { contentDescription = description }
+                            modifier = Modifier
+                                .graphicsLayer { alpha = if (state.busy) 0.5f else 1f }
+                                .semantics { contentDescription = description }
                         ) {
                             Text(
                                 text = emoji,
@@ -119,6 +122,7 @@ fun EchoRoomControls(
                     )
                     FilledTonalIconButton(
                         onClick = onToggleHand,
+                        enabled = !state.busy,
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
                             containerColor = if (state.handRaised) {
                                 MaterialTheme.colorScheme.primary

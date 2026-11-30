@@ -27,7 +27,12 @@ data class ReelsUiState(
     val isEndReached: Boolean = false,
     val isReportingReel: Boolean = false,
     val isBlockingCreator: Boolean = false,
+    // Reel IDs with a like toggle currently in flight. Scoped per reel so that a rapid tap on one
+    // reel never blocks like taps on a different reel. Observable via UI state so the Like button
+    // can be disabled while the toggle is in flight.
     val likeLoadingReelIds: Set<String> = emptySet(),
+    // Reel IDs with an oppose toggle currently in flight. Scoped per reel. Observable via UI state
+    // so the Oppose button can be disabled while the toggle is in flight.
     val opposeLoadingReelIds: Set<String> = emptySet(),
     val error: String? = null
 )
@@ -139,7 +144,10 @@ class ReelsViewModel @Inject constructor(
                     reel.copy(isLikedByCurrentUser = newLiked, likesCount = newCount)
                 } else reel
             }
-            state.copy(reels = updatedReels, likeLoadingReelIds = state.likeLoadingReelIds + reelId)
+            state.copy(
+                reels = updatedReels,
+                likeLoadingReelIds = state.likeLoadingReelIds + reelId
+            )
         }
 
         viewModelScope.launch {
@@ -179,14 +187,16 @@ class ReelsViewModel @Inject constructor(
         val wasCount = original.opposeCount
 
         _uiState.update { state ->
-            val updatedReels = state.reels.map { reel ->
-                if (reel.id == reelId) {
-                    val newOpposed = !reel.isOpposedByCurrentUser
-                    val newCount = if (newOpposed) reel.opposeCount + 1 else max(0, reel.opposeCount - 1)
-                    reel.copy(isOpposedByCurrentUser = newOpposed, opposeCount = newCount)
-                } else reel
-            }
-            state.copy(reels = updatedReels, opposeLoadingReelIds = state.opposeLoadingReelIds + reelId)
+            state.copy(
+                reels = state.reels.map { reel ->
+                    if (reel.id == reelId) {
+                        val newOpposed = !reel.isOpposedByCurrentUser
+                        val newCount = if (newOpposed) reel.opposeCount + 1 else max(0, reel.opposeCount - 1)
+                        reel.copy(isOpposedByCurrentUser = newOpposed, opposeCount = newCount)
+                    } else reel
+                },
+                opposeLoadingReelIds = state.opposeLoadingReelIds + reelId
+            )
         }
 
         viewModelScope.launch {
