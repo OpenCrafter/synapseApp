@@ -144,6 +144,7 @@ fun FlagsScreen(
                                             onCheckedChange = { checked ->
                                                 if (checked) viewModel.setNavigationPlacement(option)
                                             },
+                                            enabled = !isLoading,
                                             weight = 1f
                                         )
                                     }
