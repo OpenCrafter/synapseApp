@@ -131,6 +131,7 @@ fun VoiceInputHost(
     showSendButton: Boolean,
     onSendMessage: () -> Unit,
     reducedMotionOverride: Boolean,
+    enabled: Boolean = true,
     // The layer the whole conversation was captured into, so the pill can sample the wallpaper and
     // the messages moving behind it. Null keeps the solid container this bar had before.
     backdrop: Backdrop? = null,
@@ -264,7 +265,7 @@ fun VoiceInputHost(
                                 // other surfaces have - over the tint and behind the icon.
                                 modifier = Modifier.fillMaxSize().accentBead()
                             ) {
-                                IconButton(onClick = onSendMessage) {
+                                IconButton(onClick = onSendMessage, enabled = enabled) {
                                     Icon(
                                         imageVector = Icons.Default.ArrowUpward,
                                         contentDescription = stringResource(R.string.chat_action_send),
