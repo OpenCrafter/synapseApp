@@ -84,7 +84,11 @@ data class SearchUiState(
     val resharingBusyPostIds: Set<String> = emptySet(),
     // Post IDs with a vote operation currently in flight. Scoped per post so that a rapid tap
     // never fires duplicate vote requests for the same post.
-    val votingBusyPostIds: Set<String> = emptySet()
+    val votingBusyPostIds: Set<String> = emptySet(),
+    // Post IDs with a reaction toggle currently in flight. Scoped per post so that a rapid tap
+    // never fires duplicate reaction requests for the same post. Consumed by the UI to visually
+    // disable the like/reaction button while the toggle is in flight.
+    val reactingBusyPostIds: Set<String> = emptySet()
 )
 
 @HiltViewModel
@@ -115,7 +119,6 @@ class SearchViewModel @Inject constructor(
     private val unrepostPostUseCase: UnrepostPostUseCase
 ) : BaseViewModel<SearchUiState>(SearchUiState()) {
     private var searchJob: Job? = null
-    private val inFlightReactionPostIds = ConcurrentHashMap<String, Unit>()
     private val inFlightRevokeVotePostIds = ConcurrentHashMap<String, Unit>()
     init {
         loadHistory()
@@ -416,7 +419,11 @@ class SearchViewModel @Inject constructor(
     fun reactToPost(post: com.synapse.social.studioasinc.domain.model.Post, reactionType: com.synapse.social.studioasinc.domain.model.ReactionType) {
         // Guard against rapid-tap duplicate requests: ignore a second tap on the same post while
         // its reaction toggle is in flight. Other posts remain tappable.
-        if (inFlightReactionPostIds.putIfAbsent(post.id, Unit) != null) return
+        if (currentState.reactingBusyPostIds.contains(post.id)) return
+        // Mark busy synchronously before launching so a rapid second tap on the same post
+        // sees reactingBusyPostIds containing post.id and no duplicate concurrent call slips
+        // through the dispatch-delay window.
+        updateState { state -> state.copy(reactingBusyPostIds = state.reactingBusyPostIds + post.id) }
         viewModelScope.launch {
             try {
                 reactToPostUseCase(post, reactionType).collect { result ->
@@ -427,7 +434,7 @@ class SearchViewModel @Inject constructor(
                     }.onFailure { err -> updateState { it.copy(error = err.message) } }
                 }
             } finally {
-                inFlightReactionPostIds.remove(post.id)
+                updateState { state -> state.copy(reactingBusyPostIds = state.reactingBusyPostIds - post.id) }
             }
         }
     }
