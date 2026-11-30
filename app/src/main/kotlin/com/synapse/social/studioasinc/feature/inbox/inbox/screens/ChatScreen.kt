@@ -175,7 +175,7 @@ val currentUserId = currentUserIdState ?: ""
     val chatMessageCornerRadius by viewModel.chatMessageCornerRadius.collectAsState()
     val chatAvatarDisabled by viewModel.chatAvatarDisabled.collectAsState()
     val isDeletingChat by viewModel.isDeletingChat.collectAsState()
-    val isMediaUploading = viewModel.isMediaUploading
+    val isMediaUploading by viewModel.isMediaUploading.collectAsState()
     val wordEffects by viewModel.wordEffects.collectAsState(emptyList())
 
     val participantAvatarUrl = participantProfile?.avatar
@@ -1369,7 +1369,8 @@ val currentUserId = currentUserIdState ?: ""
                 onDismissRequest = {
                     if (!isMediaUploading) selectedMediaFiles = null
                 },
-                onSendMedia = { finalFiles, caption, quality ->
+                onSendMedia = sendMedia@ { finalFiles, caption, quality ->
+                    if (isMediaUploading) return@sendMedia
                     val validFiles = finalFiles.mapNotNull { pickedFile ->
                         val filePath = com.synapse.social.studioasinc.core.util.FileUtils.validateAndCleanPath(context, pickedFile.uri.toString())
                         if (filePath != null) filePath to pickedFile else null
@@ -1397,7 +1398,7 @@ val currentUserId = currentUserIdState ?: ""
                             }
                         }
                     }
-                    selectedMediaFiles = null
+                    if (!isMediaUploading) selectedMediaFiles = null
                 }
             )
         }

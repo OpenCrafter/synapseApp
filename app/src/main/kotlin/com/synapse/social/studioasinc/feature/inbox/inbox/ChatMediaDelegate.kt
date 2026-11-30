@@ -14,6 +14,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -40,8 +43,8 @@ class ChatMediaDelegate(
 
     /** True while any media upload/send job is in flight. Used by ChatScreen to guard the
      *  MediaPreviewDialog dismissal and send button while uploads are running. */
-    val isMediaUploading: Boolean
-        get() = activeUploadJobs.isNotEmpty()
+    private val _isMediaUploading = MutableStateFlow(false)
+    val isMediaUploading: StateFlow<Boolean> = _isMediaUploading.asStateFlow()
 
     suspend fun uploadAndSendVoiceMessageSuspend(
         audioFile: java.io.File,
@@ -166,7 +169,11 @@ class ChatMediaDelegate(
             )
         }
         activeUploadJobs[job] = Unit
-        job.invokeOnCompletion { activeUploadJobs.remove(job) }
+        _isMediaUploading.value = true
+        job.invokeOnCompletion {
+            activeUploadJobs.remove(job)
+            _isMediaUploading.value = activeUploadJobs.isNotEmpty()
+        }
         return job
     }
 
@@ -212,7 +219,11 @@ class ChatMediaDelegate(
             }
         }
         activeUploadJobs[job] = Unit
-        job.invokeOnCompletion { activeUploadJobs.remove(job) }
+        _isMediaUploading.value = true
+        job.invokeOnCompletion {
+            activeUploadJobs.remove(job)
+            _isMediaUploading.value = activeUploadJobs.isNotEmpty()
+        }
     }
 
     fun uploadAndSendMedia(
@@ -299,7 +310,11 @@ class ChatMediaDelegate(
             }
         }
         activeUploadJobs[job] = Unit
-        job.invokeOnCompletion { activeUploadJobs.remove(job) }
+        _isMediaUploading.value = true
+        job.invokeOnCompletion {
+            activeUploadJobs.remove(job)
+            _isMediaUploading.value = activeUploadJobs.isNotEmpty()
+        }
     }
 
     fun uploadAndSendMultipleMedia(
@@ -461,7 +476,11 @@ class ChatMediaDelegate(
             }
         }
         activeUploadJobs[job] = Unit
-        job.invokeOnCompletion { activeUploadJobs.remove(job) }
+        _isMediaUploading.value = true
+        job.invokeOnCompletion {
+            activeUploadJobs.remove(job)
+            _isMediaUploading.value = activeUploadJobs.isNotEmpty()
+        }
     }
 
     fun cleanup() {
