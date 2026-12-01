@@ -128,7 +128,7 @@ fun FlagsScreen(
                                     overflowIndicator = { menuState ->
                                         ButtonGroupDefaults.OverflowIndicator(menuState = menuState)
                                     },
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier.fillMaxWidth().enabled(!isLoading),
                                     expandedRatio = 0f,
                                     horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
                                     verticalAlignment = Alignment.CenterVertically
@@ -210,6 +210,7 @@ fun FlagsScreen(
                                     onValueChange = { paginationLimitInput = it.filter { c -> c.isDigit() } },
                                     modifier = Modifier.width(Sizes.WidthLarge),
                                     singleLine = true,
+                                    enabled = !isLoading,
                                     keyboardOptions = KeyboardOptions(
                                         keyboardType = KeyboardType.Number,
                                         imeAction = ImeAction.Done
