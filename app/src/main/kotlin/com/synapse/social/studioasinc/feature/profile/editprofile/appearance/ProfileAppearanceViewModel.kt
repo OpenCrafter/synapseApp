@@ -130,6 +130,7 @@ class ProfileAppearanceViewModel @Inject constructor(
     }
 
     private fun applyChanges() {
+        if (_uiState.value.isSaving) return
         val pendingUri = _uiState.value.pendingCoverUri ?: return
 
         _uiState.update { it.copy(isSaving = true, uploadState = UploadState.Uploading()) }
@@ -219,6 +220,7 @@ class ProfileAppearanceViewModel @Inject constructor(
     }
 
     private fun removeCover() {
+        if (_uiState.value.isSaving) return
         _uiState.update { it.copy(isSaving = true) }
         viewModelScope.launch {
             val userId = repository.getCurrentUserId()
