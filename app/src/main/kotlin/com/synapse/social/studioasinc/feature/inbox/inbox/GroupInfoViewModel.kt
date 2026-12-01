@@ -532,6 +532,8 @@ class GroupInfoViewModel @Inject constructor(
 
     fun removeMember(userId: String, onResult: (Boolean) -> Unit = {}) {
         val chatId = currentChatId ?: return
+        // Guard against duplicate concurrent remove requests from rapid taps.
+        if (_uiState.value.isRemoving) return
         _uiState.value = _uiState.value.copy(isRemoving = true)
         viewModelScope.launch {
             chatRepository.removeGroupMember(chatId, userId)
