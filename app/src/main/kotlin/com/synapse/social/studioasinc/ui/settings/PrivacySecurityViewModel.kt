@@ -94,6 +94,7 @@ class PrivacySecurityViewModel @Inject constructor(
     }
 
     fun setLastSeenVisibility(visibility: LastSeenVisibility) {
+        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
@@ -110,6 +111,7 @@ class PrivacySecurityViewModel @Inject constructor(
     }
 
     fun setProfilePhotoVisibility(visibility: ProfilePhotoVisibility) {
+        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
@@ -126,6 +128,7 @@ class PrivacySecurityViewModel @Inject constructor(
     }
 
     fun setAboutVisibility(visibility: AboutVisibility) {
+        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
@@ -142,6 +145,7 @@ class PrivacySecurityViewModel @Inject constructor(
     }
 
     fun setStatusVisibility(visibility: StatusVisibility) {
+        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
@@ -158,6 +162,7 @@ class PrivacySecurityViewModel @Inject constructor(
     }
 
     fun setProfileVisibility(visibility: ProfileVisibility) {
+        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
@@ -174,6 +179,7 @@ class PrivacySecurityViewModel @Inject constructor(
     }
 
     fun setContentVisibility(visibility: ContentVisibility) {
+        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
@@ -190,6 +196,7 @@ class PrivacySecurityViewModel @Inject constructor(
     }
 
     fun setGroupPrivacy(privacy: GroupPrivacy) {
+        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
@@ -206,6 +213,7 @@ class PrivacySecurityViewModel @Inject constructor(
     }
 
     fun setDisappearingMessagesTimer(timer: String) {
+        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
@@ -223,6 +231,7 @@ class PrivacySecurityViewModel @Inject constructor(
     }
 
     fun setTwoFactorEnabled(enabled: Boolean) {
+        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
@@ -244,6 +253,7 @@ class PrivacySecurityViewModel @Inject constructor(
     }
 
     fun setBiometricLockEnabled(enabled: Boolean) {
+        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
@@ -264,6 +274,7 @@ class PrivacySecurityViewModel @Inject constructor(
     }
 
     fun setReadReceiptsEnabled(enabled: Boolean) {
+        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
@@ -280,6 +291,7 @@ class PrivacySecurityViewModel @Inject constructor(
     }
 
     fun setAppLockEnabled(enabled: Boolean) {
+        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
@@ -299,6 +311,7 @@ class PrivacySecurityViewModel @Inject constructor(
     }
 
     fun setChatLockEnabled(enabled: Boolean) {
+        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
