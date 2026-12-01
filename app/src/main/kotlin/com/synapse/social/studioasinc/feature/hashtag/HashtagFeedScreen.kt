@@ -142,8 +142,10 @@ fun HashtagFeedScreen(
                     selectedPost = null
                 },
                 onBookmark = {
-                    viewModel.bookmarkPost(post)
-                    selectedPost = null
+                    if (!uiState.isBookmarking) {
+                        viewModel.bookmarkPost(post)
+                        selectedPost = null
+                    }
                 },
                 onToggleComments = {
                     val result = viewModel.toggleComments(post)
