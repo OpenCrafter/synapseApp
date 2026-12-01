@@ -404,7 +404,7 @@ fun GroupInfoScreen(
                             requireJoinApproval = requireJoinApproval,
                             allowMemberInvites = allowMemberInvites,
                             memberCount = members.size,
-                            isLoading = uiState.isLoading,
+                            isLoading = uiState.isLoading || uiState.isUpdatingSettings,
                             onOpenDisappearing = { showDisappearingDialog = true },
                             onToggleOnlyAdmins = { viewModel.toggleOnlyAdminsCanMessage(it) },
                             onToggleMemberSettings = { viewModel.toggleAllowMemberSettingsEdits(it) },
