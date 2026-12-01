@@ -672,11 +672,19 @@ class SearchViewModel @Inject constructor(
         }
         // Guard against duplicate concurrent summarize requests from rapid taps.
         if (currentState.isSummarizing) return
+        // Mark busy synchronously before launching to prevent TOCTOU race:
+        // two rapid taps could both pass the check before either coroutine runs.
+        updateState { it.copy(isSummarizing = true, postSummary = null, summaryError = null) }
         viewModelScope.launch {
-            updateState { it.copy(isSummarizing = true, postSummary = null, summaryError = null) }
-            summarizePostUseCase(content, emptyList())
-                .onSuccess { summary -> updateState { it.copy(isSummarizing = false, postSummary = summary) } }
-                .onFailure { e -> updateState { it.copy(isSummarizing = false, summaryError = e.message ?: "Failed to summarize post.") } }
+            try {
+                summarizePostUseCase(content, emptyList())
+                    .onSuccess { summary -> updateState { it.copy(isSummarizing = false, postSummary = summary) } }
+                    .onFailure { e -> updateState { it.copy(isSummarizing = false, summaryError = e.message ?: "Failed to summarize post.") } }
+            } finally {
+                // Ensure the flag is reset even if the coroutine is cancelled,
+                // otherwise the summarize button stays disabled permanently.
+                updateState { it.copy(isSummarizing = false) }
+            }
         }
     }
 
