@@ -451,7 +451,9 @@ internal fun ProfileContent(
                     post = post,
                     currentProfile = currentProfile,
                     actions = postActions,
-                    isLikeLoading = state.inFlightReactionIds.contains(post.id)
+                    isLikeLoading = state.inFlightReactionIds.contains(post.id),
+                    isRepostLoading = state.inFlightReshareIds.contains(post.id),
+                    isBookmarkLoading = state.inFlightBookmarkIds.contains(post.id)
                 )
             }
         }
