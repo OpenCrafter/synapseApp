@@ -218,15 +218,6 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
     private val _onlyAdminsCanMessage = MutableStateFlow(false)
     val onlyAdminsCanMessage: StateFlow<Boolean> = _onlyAdminsCanMessage.asStateFlow()
 
-    /** True while any message in this chat has delivery status SENDING (an async send is in flight). */
-    val isSending: StateFlow<Boolean> = messages.map { msgs ->
-        msgs.any { it.deliveryStatus == DeliveryStatus.SENDING }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
-
-    val canSendMessage: StateFlow<Boolean> = combine(_onlyAdminsCanMessage, _isCurrentUserAdmin, isSending) { restricted, isAdmin, sending ->
-        (!restricted || isAdmin) && !sending
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
-
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
 
@@ -613,6 +604,16 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
 
     // Public delegated properties
     val messages: StateFlow<List<Message>> = messagingDelegate.messages
+
+    /** True while any message in this chat has delivery status SENDING (an async send is in flight). */
+    val isSending: StateFlow<Boolean> = messages.map { msgs ->
+        msgs.any { it.deliveryStatus == DeliveryStatus.SENDING }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    val canSendMessage: StateFlow<Boolean> = combine(_onlyAdminsCanMessage, _isCurrentUserAdmin, isSending) { restricted, isAdmin, sending ->
+        (!restricted || isAdmin) && !sending
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+
     val chatItems: StateFlow<List<ChatListItem>> = messagingDelegate.chatItems
     val typingStatus: StateFlow<TypingStatus?> = subscriptionDelegate.typingStatus
     val smartReplies: StateFlow<List<String>> = aiDelegate.smartReplies
