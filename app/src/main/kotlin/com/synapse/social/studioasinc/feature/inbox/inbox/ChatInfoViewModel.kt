@@ -417,7 +417,7 @@ class ChatInfoViewModel @Inject constructor(
         val wasClearing = _uiState.update { state ->
             if (state.isClearingChat) state else state.copy(isClearingChat = true)
         }
-        if (wasClearing) return
+        if (wasClearing.isClearingChat) return
         viewModelScope.launch {
             try {
                 clearChatHistoryUseCase(chatId)
