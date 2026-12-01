@@ -844,6 +844,8 @@ class ProfileViewModel @Inject constructor(
     }
 
     fun summarizePost(post: Post) {
+        // Guard against duplicate concurrent summarize requests from rapid taps.
+        if (_state.value.isSummarizing) return
         val content = post.postText.orEmpty().trim()
         if (content.isBlank()) {
             _state.update { it.copy(summaryError = "No text content to summarize.") }
