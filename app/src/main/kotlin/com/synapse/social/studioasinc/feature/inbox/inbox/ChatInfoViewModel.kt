@@ -45,8 +45,12 @@ data class ChatInfoUiState(
     val isMuteUpdating: Boolean = false,
     /** True while the chat lock/unlock operation is in flight; used to disable the toggle switch. */
     val isLocking: Boolean = false,
+    /** True while the block/unblock operation is in flight; used to guard against rapid-tap duplicate requests. */
+    val isBlocking: Boolean = false,
     val disappearingMode: DisappearingMode = DisappearingMode.OFF,
     val isDisappearingModeUpdating: Boolean = false,
+    /** True while the report user operation is in flight; used to guard against rapid-tap duplicate requests. */
+    val isReporting: Boolean = false,
     val mediaCount: Int = 0,
     val linkCount: Int = 0,
     val fileCount: Int = 0,
@@ -342,26 +346,34 @@ class ChatInfoViewModel @Inject constructor(
             onResult(Result.failure(IllegalArgumentException("userId is blank")))
             return
         }
+        // Guard against duplicate concurrent block/unblock requests from rapid taps.
+        if (_uiState.value.isBlocking) return
         val currentlyBlocked = _uiState.value.isBlocked
+        // Mark busy synchronously before launching to prevent TOCTOU race.
+        _uiState.update { it.copy(isBlocking = true) }
         viewModelScope.launch {
-            val result = if (currentlyBlocked) {
-                unblockUserUseCase(userId)
-            } else {
-                blockUserUseCase(userId)
-            }
-            if (result.isSuccess) {
-                _uiState.update {
-                    it.copy(
-                        isBlocked = !currentlyBlocked,
-                        userMessageRes = if (currentlyBlocked) R.string.chat_info_msg_unblocked else R.string.chat_info_msg_blocked
-                    )
+            try {
+                val result = if (currentlyBlocked) {
+                    unblockUserUseCase(userId)
+                } else {
+                    blockUserUseCase(userId)
                 }
-            } else {
-                _uiState.update {
-                    it.copy(errorMessageRes = if (currentlyBlocked) R.string.chat_info_error_unblock else R.string.chat_info_error_block)
+                if (result.isSuccess) {
+                    _uiState.update {
+                        it.copy(
+                            isBlocked = !currentlyBlocked,
+                            userMessageRes = if (currentlyBlocked) R.string.chat_info_msg_unblocked else R.string.chat_info_msg_blocked
+                        )
+                    }
+                } else {
+                    _uiState.update {
+                        it.copy(errorMessageRes = if (currentlyBlocked) R.string.chat_info_error_unblock else R.string.chat_info_error_block)
+                    }
                 }
+                onResult(result)
+            } finally {
+                _uiState.update { it.copy(isBlocking = false) }
             }
-            onResult(result)
         }
     }
 
@@ -377,14 +389,21 @@ class ChatInfoViewModel @Inject constructor(
             onResult(Result.failure(IllegalStateException("reporterId is blank")))
             return
         }
+        // Guard against duplicate concurrent report requests from rapid taps.
+        if (_uiState.value.isReporting) return
+        _uiState.update { it.copy(isReporting = true) }
         viewModelScope.launch {
-            val result = reportUserUseCase(reporterId, reportedUserId, reason).first()
-            if (result.isSuccess) {
-                _uiState.update { it.copy(userMessageRes = R.string.chat_info_msg_reported) }
-            } else {
-                _uiState.update { it.copy(errorMessageRes = R.string.chat_info_error_report_user) }
+            try {
+                val result = reportUserUseCase(reporterId, reportedUserId, reason).first()
+                if (result.isSuccess) {
+                    _uiState.update { it.copy(userMessageRes = R.string.chat_info_msg_reported) }
+                } else {
+                    _uiState.update { it.copy(errorMessageRes = R.string.chat_info_error_report_user) }
+                }
+                onResult(result)
+            } finally {
+                _uiState.update { it.copy(isReporting = false) }
             }
-            onResult(result)
         }
     }
 
