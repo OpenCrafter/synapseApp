@@ -10,6 +10,7 @@ import com.synapse.social.studioasinc.shared.data.mapper.ChatMapper.mergeMonoton
 import com.synapse.social.studioasinc.shared.domain.usecase.chat.PopulateMessageReactionsUseCase
 import com.synapse.social.studioasinc.shared.domain.usecase.chat.ToggleMessageReactionUseCase
 import com.synapse.social.studioasinc.shared.domain.model.User
+import com.synapse.social.studioasinc.shared.domain.model.chat.DeliveryStatus
 import com.synapse.social.studioasinc.shared.domain.model.chat.DisappearingMode
 import com.synapse.social.studioasinc.shared.domain.model.chat.Message
 import com.synapse.social.studioasinc.shared.domain.model.chat.MessageReaction
@@ -217,8 +218,13 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
     private val _onlyAdminsCanMessage = MutableStateFlow(false)
     val onlyAdminsCanMessage: StateFlow<Boolean> = _onlyAdminsCanMessage.asStateFlow()
 
-    val canSendMessage: StateFlow<Boolean> = combine(_onlyAdminsCanMessage, _isCurrentUserAdmin) { restricted, isAdmin ->
-        !restricted || isAdmin
+    /** True while any message in this chat has delivery status SENDING (an async send is in flight). */
+    val isSending: StateFlow<Boolean> = messages.map { msgs ->
+        msgs.any { it.deliveryStatus == DeliveryStatus.SENDING }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    val canSendMessage: StateFlow<Boolean> = combine(_onlyAdminsCanMessage, _isCurrentUserAdmin, isSending) { restricted, isAdmin, sending ->
+        (!restricted || isAdmin) && !sending
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
 
     private val _error = MutableStateFlow<String?>(null)
