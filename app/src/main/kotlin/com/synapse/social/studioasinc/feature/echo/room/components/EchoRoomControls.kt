@@ -157,6 +157,7 @@ fun EchoRoomControls(
 
                 Button(
                     onClick = if (state.isHost) onEnd else onLeave,
+                    enabled = !state.busy,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error,
                         contentColor = MaterialTheme.colorScheme.onError
