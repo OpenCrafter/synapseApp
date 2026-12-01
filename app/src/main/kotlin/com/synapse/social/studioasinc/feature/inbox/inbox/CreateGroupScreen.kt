@@ -213,7 +213,7 @@ fun CreateGroupScreen(
                     }
                 }
                 FLOW_HUB -> FloatingActionButton(
-                    onClick = { createdChatId?.let(onGroupCreated) },
+                    onClick = { if (!creating) createdChatId?.let(onGroupCreated) },
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary
                 ) {
