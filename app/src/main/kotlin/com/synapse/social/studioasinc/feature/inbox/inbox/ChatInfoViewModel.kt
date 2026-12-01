@@ -45,6 +45,8 @@ data class ChatInfoUiState(
     val isMuteUpdating: Boolean = false,
     /** True while the chat lock/unlock operation is in flight; used to disable the toggle switch. */
     val isLocking: Boolean = false,
+    /** True while a report operation is in flight; used to reject rapid-tap duplicate requests. */
+    val isReporting: Boolean = false,
     val disappearingMode: DisappearingMode = DisappearingMode.OFF,
     val isDisappearingModeUpdating: Boolean = false,
     val mediaCount: Int = 0,
@@ -377,12 +379,28 @@ class ChatInfoViewModel @Inject constructor(
             onResult(Result.failure(IllegalStateException("reporterId is blank")))
             return
         }
+        // Guard against rapid-tap duplicate report requests. Atomically check-and-set the flag
+        // so a near-simultaneous second call cannot pass the guard (eliminates TOCTOU race
+        // between reading isReporting and setting it to true).
+        var wasReporting = false
+        _uiState.update { state ->
+            wasReporting = state.isReporting
+            if (state.isReporting) state else state.copy(isReporting = true)
+        }
+        if (wasReporting) return
         viewModelScope.launch {
-            val result = reportUserUseCase(reporterId, reportedUserId, reason).first()
-            if (result.isSuccess) {
-                _uiState.update { it.copy(userMessageRes = R.string.chat_info_msg_reported) }
-            } else {
-                _uiState.update { it.copy(errorMessageRes = R.string.chat_info_error_report_user) }
+            var result: Result<Unit> = Result.failure(IllegalStateException("unexpected"))
+            try {
+                result = reportUserUseCase(reporterId, reportedUserId, reason).first()
+                if (result.isSuccess) {
+                    _uiState.update { it.copy(userMessageRes = R.string.chat_info_msg_reported) }
+                } else {
+                    _uiState.update { it.copy(errorMessageRes = R.string.chat_info_error_report_user) }
+                }
+            } finally {
+                // Reset the flag before invoking the callback so a retry from onResult
+                // is not silently swallowed by the guard.
+                _uiState.update { it.copy(isReporting = false) }
             }
             onResult(result)
         }
