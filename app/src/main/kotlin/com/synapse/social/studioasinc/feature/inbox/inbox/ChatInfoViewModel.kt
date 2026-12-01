@@ -382,9 +382,11 @@ class ChatInfoViewModel @Inject constructor(
         // Guard against rapid-tap duplicate report requests. Atomically check-and-set the flag
         // so a near-simultaneous second call cannot pass the guard (eliminates TOCTOU race
         // between reading isReporting and setting it to true).
-        val wasReporting = _uiState.update { state ->
+        var wasReporting = false
+        _uiState.update { state ->
+            wasReporting = state.isReporting
             if (state.isReporting) state else state.copy(isReporting = true)
-        }.isReporting
+        }
         if (wasReporting) return
         viewModelScope.launch {
             var result: Result<Unit> = Result.failure(IllegalStateException("unexpected"))
