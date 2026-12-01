@@ -662,6 +662,8 @@ class PostDetailViewModel @Inject constructor(
     }
 
     fun summarizePost() {
+        // Guard against duplicate concurrent summarize requests from rapid taps.
+        if (_uiState.value.isSummarizing) return
         val post = _uiState.value.post?.post ?: return
         val content = post.postText.orEmpty().trim()
         if (content.isBlank()) {
