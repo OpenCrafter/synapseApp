@@ -750,6 +750,8 @@ class ProfileViewModel @Inject constructor(
     }
 
     fun reportUser(reportedUserId: String, reason: String) {
+        // Guard against duplicate concurrent report requests from rapid taps.
+        if (_state.value.reportUserLoading) return
         viewModelScope.launch {
             _state.update { it.copy(reportUserLoading = true, reportUserSuccess = false, reportUserError = null) }
             reportUserUseCase(_state.value.currentUserId, reportedUserId, reason).collect { result ->
