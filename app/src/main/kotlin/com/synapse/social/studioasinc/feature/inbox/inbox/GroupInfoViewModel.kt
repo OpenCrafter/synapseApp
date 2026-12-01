@@ -285,6 +285,7 @@ class GroupInfoViewModel @Inject constructor(
 
     fun toggleOnlyAdminsCanMessage(enabled: Boolean) {
         val chatId = currentChatId ?: return
+        if (_uiState.value.isLoading) return
         _uiState.value = _uiState.value.copy(isLoading = true)
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true)
@@ -304,6 +305,7 @@ class GroupInfoViewModel @Inject constructor(
 
     fun toggleAllowMemberInvites(enabled: Boolean) {
         val chatId = currentChatId ?: return
+        if (_uiState.value.isLoading) return
         _uiState.value = _uiState.value.copy(isLoading = true)
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true)
@@ -323,6 +325,7 @@ class GroupInfoViewModel @Inject constructor(
 
     fun toggleRequireJoinApproval(enabled: Boolean) {
         val chatId = currentChatId ?: return
+        if (_uiState.value.isLoading) return
         _uiState.value = _uiState.value.copy(isLoading = true)
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true)
@@ -342,6 +345,7 @@ class GroupInfoViewModel @Inject constructor(
 
     fun toggleAllowMemberSettingsEdits(enabled: Boolean) {
         val chatId = currentChatId ?: return
+        if (_uiState.value.isLoading) return
         _uiState.value = _uiState.value.copy(isLoading = true)
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true)
