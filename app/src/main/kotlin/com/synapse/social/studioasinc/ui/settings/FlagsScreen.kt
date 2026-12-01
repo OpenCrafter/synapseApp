@@ -128,7 +128,7 @@ fun FlagsScreen(
                                     overflowIndicator = { menuState ->
                                         ButtonGroupDefaults.OverflowIndicator(menuState = menuState)
                                     },
-                                    modifier = Modifier.fillMaxWidth().enabled(!isLoading),
+                                    modifier = Modifier.fillMaxWidth(),
                                     expandedRatio = 0f,
                                     horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
                                     verticalAlignment = Alignment.CenterVertically
