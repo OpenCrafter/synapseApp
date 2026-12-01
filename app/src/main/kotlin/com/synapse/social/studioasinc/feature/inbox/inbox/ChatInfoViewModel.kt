@@ -379,24 +379,28 @@ class ChatInfoViewModel @Inject constructor(
             onResult(Result.failure(IllegalStateException("reporterId is blank")))
             return
         }
-        // Guard against rapid-tap duplicate report requests: ignore a second tap while the first
-        // report is in flight, matching the isLocking/isMuteUpdating guard pattern. The flag is
-        // set synchronously before the launch so a near-simultaneous second call cannot pass the
-        // guard (avoids a TOCTOU race between coroutine dispatch and flag assignment).
-        if (_uiState.value.isReporting) return
-        _uiState.update { it.copy(isReporting = true) }
+        // Guard against rapid-tap duplicate report requests. Atomically check-and-set the flag
+        // so a near-simultaneous second call cannot pass the guard (eliminates TOCTOU race
+        // between reading isReporting and setting it to true).
+        val wasReporting = _uiState.update { state ->
+            if (state.isReporting) state else state.copy(isReporting = true)
+        }.isReporting
+        if (wasReporting) return
         viewModelScope.launch {
+            var result: Result<Unit> = Result.failure(IllegalStateException("unexpected"))
             try {
-                val result = reportUserUseCase(reporterId, reportedUserId, reason).first()
+                result = reportUserUseCase(reporterId, reportedUserId, reason).first()
                 if (result.isSuccess) {
                     _uiState.update { it.copy(userMessageRes = R.string.chat_info_msg_reported) }
                 } else {
                     _uiState.update { it.copy(errorMessageRes = R.string.chat_info_error_report_user) }
                 }
-                onResult(result)
             } finally {
+                // Reset the flag before invoking the callback so a retry from onResult
+                // is not silently swallowed by the guard.
                 _uiState.update { it.copy(isReporting = false) }
             }
+            onResult(result)
         }
     }
 
