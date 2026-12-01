@@ -349,10 +349,12 @@ class ChatInfoViewModel @Inject constructor(
         // Guard against rapid-tap duplicate block/unblock requests: ignore a second tap while the
         // first operation is in flight. Atomic check-and-set prevents TOCTOU race between reading
         // isBlockingUser and setting it to true.
-        val wasBlocking = _uiState.update { state ->
+        var wasBlocking = false
+        _uiState.update { state ->
+            wasBlocking = state.isBlockingUser
             if (state.isBlockingUser) state else state.copy(isBlockingUser = true)
         }
-        if (wasBlocking.isBlockingUser) return
+        if (wasBlocking) return
         val currentlyBlocked = _uiState.value.isBlocked
         viewModelScope.launch {
             try {
