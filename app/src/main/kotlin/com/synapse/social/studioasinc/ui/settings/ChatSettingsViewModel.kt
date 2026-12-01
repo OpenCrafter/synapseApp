@@ -96,6 +96,7 @@ class ChatSettingsViewModel @Inject constructor(
         )
 
     fun updateChatFontScale(scale: Float) {
+        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
@@ -115,6 +116,7 @@ class ChatSettingsViewModel @Inject constructor(
     }
 
     fun updateChatMessageCornerRadius(radius: Int) {
+        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
@@ -134,6 +136,7 @@ class ChatSettingsViewModel @Inject constructor(
     }
 
     fun updateChatThemePreset(preset: ChatThemePreset) {
+        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
@@ -153,6 +156,7 @@ class ChatSettingsViewModel @Inject constructor(
     }
 
     fun updateChatWallpaperType(type: WallpaperType) {
+        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
@@ -173,6 +177,7 @@ class ChatSettingsViewModel @Inject constructor(
 
 
     fun updateChatWallpaperValue(value: String?) {
+        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
@@ -192,6 +197,7 @@ class ChatSettingsViewModel @Inject constructor(
     }
 
     fun updateChatWallpaperBlur(blur: Float) {
+        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
@@ -211,6 +217,7 @@ class ChatSettingsViewModel @Inject constructor(
     }
 
     fun updateChatListLayout(layout: ChatListLayout) {
+        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
@@ -230,6 +237,7 @@ class ChatSettingsViewModel @Inject constructor(
     }
 
     fun updateChatSwipeGesture(gesture: ChatSwipeGesture) {
+        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
@@ -249,6 +257,7 @@ class ChatSettingsViewModel @Inject constructor(
     }
 
     fun updateThemeMode(mode: ThemeMode) {
+        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             try {
