@@ -510,7 +510,9 @@ internal fun ProfileContent(
                     },
                     onQuoteClick = { currentOnNavigateToQuotePost(postCardState.post.id) },
                     modifier = Modifier.padding(bottom = Spacing.space8),
-                    isLikeLoading = state.inFlightReactionIds.contains(postCardState.post.id)
+                    isLikeLoading = state.inFlightReactionIds.contains(postCardState.post.id),
+                    isRepostLoading = state.inFlightReshareIds.contains(postCardState.post.id),
+                    isBookmarkLoading = state.inFlightBookmarkIds.contains(postCardState.post.id)
                 )
             }
         }
