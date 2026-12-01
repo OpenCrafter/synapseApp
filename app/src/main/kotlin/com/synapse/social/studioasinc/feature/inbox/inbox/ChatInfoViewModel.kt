@@ -60,7 +60,9 @@ data class ChatInfoUiState(
     @StringRes val commonGroupsErrorRes: Int? = null,
     @StringRes val errorMessageRes: Int? = null,
     val canRetryLoad: Boolean = false,
-    @StringRes val userMessageRes: Int? = null
+    @StringRes val userMessageRes: Int? = null,
+    /** True while a clear chat history operation is in flight; used to reject rapid-tap duplicate requests. */
+    val isClearingChat: Boolean = false
 )
 
 @HiltViewModel
@@ -408,13 +410,25 @@ class ChatInfoViewModel @Inject constructor(
 
     fun clearChat(chatId: String, onCleared: () -> Unit) {
         if (chatId.isBlank()) return
+        // Guard against rapid-tap duplicate clear requests: ignore a second tap while the
+        // first clear operation is in flight, matching the isLocking/isMuteUpdating guard pattern.
+        // Atomically check-and-set the flag so a near-simultaneous second call cannot pass
+        // the guard (eliminates TOCTOU race condition). Mirrors reportUser().
+        val wasClearing = _uiState.update { state ->
+            if (state.isClearingChat) state else state.copy(isClearingChat = true)
+        }
+        if (wasClearing.isClearingChat) return
         viewModelScope.launch {
-            clearChatHistoryUseCase(chatId)
-                .onSuccess {
-                    _uiState.update { it.copy(userMessageRes = R.string.chat_info_msg_cleared) }
-                    onCleared()
-                }
-                .onFailure { _uiState.update { it.copy(errorMessageRes = R.string.chat_info_error_clear_chat) } }
+            try {
+                clearChatHistoryUseCase(chatId)
+                    .onSuccess {
+                        _uiState.update { it.copy(userMessageRes = R.string.chat_info_msg_cleared) }
+                        onCleared()
+                    }
+                    .onFailure { _uiState.update { it.copy(errorMessageRes = R.string.chat_info_error_clear_chat) } }
+            } finally {
+                _uiState.update { it.copy(isClearingChat = false) }
+            }
         }
     }
 
