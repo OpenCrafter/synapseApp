@@ -62,7 +62,9 @@ data class ChatInfoUiState(
     @StringRes val commonGroupsErrorRes: Int? = null,
     @StringRes val errorMessageRes: Int? = null,
     val canRetryLoad: Boolean = false,
-    @StringRes val userMessageRes: Int? = null
+    @StringRes val userMessageRes: Int? = null,
+    /** True while a clear chat history operation is in flight; used to reject rapid-tap duplicate requests. */
+    val isClearingChat: Boolean = false
 )
 
 @HiltViewModel
@@ -110,9 +112,9 @@ class ChatInfoViewModel @Inject constructor(
                 isOnline = false,
                 isBlocked = false,
                 isLocked = false,
+                isBlocking = false,
                 isMuted = false,
                 isMuteUpdating = false,
-                isBlocking = false,
                 disappearingMode = DisappearingMode.OFF,
                 mediaCount = 0,
                 linkCount = 0,
@@ -417,13 +419,21 @@ class ChatInfoViewModel @Inject constructor(
 
     fun clearChat(chatId: String, onCleared: () -> Unit) {
         if (chatId.isBlank()) return
+        // Guard against rapid-tap duplicate clear requests: ignore a second tap while the
+        // first clear operation is in flight, matching the isLocking/isMuteUpdating guard pattern.
+        if (_uiState.value.isClearingChat) return
+        _uiState.value = _uiState.value.copy(isClearingChat = true)
         viewModelScope.launch {
-            clearChatHistoryUseCase(chatId)
-                .onSuccess {
-                    _uiState.update { it.copy(userMessageRes = R.string.chat_info_msg_cleared) }
-                    onCleared()
-                }
-                .onFailure { _uiState.update { it.copy(errorMessageRes = R.string.chat_info_error_clear_chat) } }
+            try {
+                clearChatHistoryUseCase(chatId)
+                    .onSuccess {
+                        _uiState.update { it.copy(userMessageRes = R.string.chat_info_msg_cleared) }
+                        onCleared()
+                    }
+                    .onFailure { _uiState.update { it.copy(errorMessageRes = R.string.chat_info_error_clear_chat) } }
+            } finally {
+                _uiState.update { it.copy(isClearingChat = false) }
+            }
         }
     }
 

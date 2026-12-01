@@ -210,6 +210,7 @@ fun FlagsScreen(
                                     onValueChange = { paginationLimitInput = it.filter { c -> c.isDigit() } },
                                     modifier = Modifier.width(Sizes.WidthLarge),
                                     singleLine = true,
+                                    enabled = !isLoading,
                                     keyboardOptions = KeyboardOptions(
                                         keyboardType = KeyboardType.Number,
                                         imeAction = ImeAction.Done
