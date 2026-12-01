@@ -271,7 +271,9 @@ internal fun PostOptionsSection(
                 PostShareUtils.copyPostLink(context, post.id)
             },
             onBookmark = {
-                viewModel.toggleSave(post)
+                if (!state.inFlightBookmarkIds.contains(post.id)) {
+                    viewModel.toggleSave(post)
+                }
             },
             onToggleComments = { viewModel.toggleComments(post) },
             onReport = { viewModel.reportPost(post.id, context.getString(R.string.toast_reported_from_profile)) },
