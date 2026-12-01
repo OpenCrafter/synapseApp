@@ -45,12 +45,12 @@ data class ChatInfoUiState(
     val isMuteUpdating: Boolean = false,
     /** True while the chat lock/unlock operation is in flight; used to disable the toggle switch. */
     val isLocking: Boolean = false,
-    /** True while a block/unblock operation is in flight; used to reject rapid-tap duplicate requests. */
-    val isBlockingUser: Boolean = false,
-    /** True while a report operation is in flight; used to reject rapid-tap duplicate requests. */
-    val isReporting: Boolean = false,
+    /** True while the block/unblock operation is in flight; used to guard against rapid-tap duplicate requests. */
+    val isBlocking: Boolean = false,
     val disappearingMode: DisappearingMode = DisappearingMode.OFF,
     val isDisappearingModeUpdating: Boolean = false,
+    /** True while the report user operation is in flight; used to guard against rapid-tap duplicate requests. */
+    val isReporting: Boolean = false,
     val mediaCount: Int = 0,
     val linkCount: Int = 0,
     val fileCount: Int = 0,
@@ -112,7 +112,7 @@ class ChatInfoViewModel @Inject constructor(
                 isOnline = false,
                 isBlocked = false,
                 isLocked = false,
-                isBlockingUser = false,
+                isBlocking = false,
                 isMuted = false,
                 isMuteUpdating = false,
                 disappearingMode = DisappearingMode.OFF,
@@ -127,6 +127,7 @@ class ChatInfoViewModel @Inject constructor(
                 commonGroupsErrorRes = null,
                 errorMessageRes = null,
                 canRetryLoad = false,
+                isReporting = false,
                 userMessageRes = null
             )
         }
@@ -349,19 +350,14 @@ class ChatInfoViewModel @Inject constructor(
             onResult(Result.failure(IllegalArgumentException("userId is blank")))
             return
         }
-        // Guard against rapid-tap duplicate block/unblock requests: ignore a second tap while the
-        // first operation is in flight. Atomic check-and-set prevents TOCTOU race between reading
-        // isBlockingUser and setting it to true.
-        var wasBlocking = false
-        _uiState.update { state ->
-            wasBlocking = state.isBlockingUser
-            if (state.isBlockingUser) state else state.copy(isBlockingUser = true)
-        }
-        if (wasBlocking) {
-            onResult(Result.failure(IllegalStateException("block/unblock already in flight")))
+        // Guard against duplicate concurrent block/unblock requests from rapid taps.
+        if (_uiState.value.isBlocking) {
+            onResult(Result.failure(IllegalStateException("Block/unblock already in progress")))
             return
         }
         val currentlyBlocked = _uiState.value.isBlocked
+        // Mark busy synchronously before launching to prevent TOCTOU race.
+        _uiState.update { it.copy(isBlocking = true) }
         viewModelScope.launch {
             try {
                 val result = if (currentlyBlocked) {
@@ -383,7 +379,7 @@ class ChatInfoViewModel @Inject constructor(
                 }
                 onResult(result)
             } finally {
-                _uiState.update { it.copy(isBlockingUser = false) }
+                _uiState.update { it.copy(isBlocking = false) }
             }
         }
     }
@@ -400,30 +396,24 @@ class ChatInfoViewModel @Inject constructor(
             onResult(Result.failure(IllegalStateException("reporterId is blank")))
             return
         }
-        // Guard against rapid-tap duplicate report requests. Atomically check-and-set the flag
-        // so a near-simultaneous second call cannot pass the guard (eliminates TOCTOU race
-        // between reading isReporting and setting it to true).
-        var wasReporting = false
-        _uiState.update { state ->
-            wasReporting = state.isReporting
-            if (state.isReporting) state else state.copy(isReporting = true)
+        // Guard against duplicate concurrent report requests from rapid taps.
+        if (_uiState.value.isReporting) {
+            onResult(Result.failure(IllegalStateException("Report already in progress")))
+            return
         }
-        if (wasReporting) return
+        _uiState.update { it.copy(isReporting = true) }
         viewModelScope.launch {
-            var result: Result<Unit> = Result.failure(IllegalStateException("unexpected"))
             try {
-                result = reportUserUseCase(reporterId, reportedUserId, reason).first()
+                val result = reportUserUseCase(reporterId, reportedUserId, reason).first()
                 if (result.isSuccess) {
                     _uiState.update { it.copy(userMessageRes = R.string.chat_info_msg_reported) }
                 } else {
                     _uiState.update { it.copy(errorMessageRes = R.string.chat_info_error_report_user) }
                 }
+                onResult(result)
             } finally {
-                // Reset the flag before invoking the callback so a retry from onResult
-                // is not silently swallowed by the guard.
                 _uiState.update { it.copy(isReporting = false) }
             }
-            onResult(result)
         }
     }
 
