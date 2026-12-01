@@ -670,6 +670,8 @@ class SearchViewModel @Inject constructor(
             updateState { it.copy(summaryError = "No text content to summarize.") }
             return
         }
+        // Guard against duplicate concurrent summarize requests from rapid taps.
+        if (currentState.isSummarizing) return
         viewModelScope.launch {
             updateState { it.copy(isSummarizing = true, postSummary = null, summaryError = null) }
             summarizePostUseCase(content, emptyList())
