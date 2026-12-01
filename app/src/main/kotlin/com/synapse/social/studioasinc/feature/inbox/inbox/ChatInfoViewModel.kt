@@ -110,6 +110,7 @@ class ChatInfoViewModel @Inject constructor(
                 isOnline = false,
                 isBlocked = false,
                 isLocked = false,
+                isBlockingUser = false,
                 isMuted = false,
                 isMuteUpdating = false,
                 disappearingMode = DisappearingMode.OFF,
@@ -354,7 +355,10 @@ class ChatInfoViewModel @Inject constructor(
             wasBlocking = state.isBlockingUser
             if (state.isBlockingUser) state else state.copy(isBlockingUser = true)
         }
-        if (wasBlocking) return
+        if (wasBlocking) {
+            onResult(Result.failure(IllegalStateException("block/unblock already in flight")))
+            return
+        }
         val currentlyBlocked = _uiState.value.isBlocked
         viewModelScope.launch {
             try {
