@@ -45,6 +45,8 @@ data class ChatInfoUiState(
     val isMuteUpdating: Boolean = false,
     /** True while the chat lock/unlock operation is in flight; used to disable the toggle switch. */
     val isLocking: Boolean = false,
+    /** True while a report operation is in flight; used to reject rapid-tap duplicate requests. */
+    val isReporting: Boolean = false,
     val disappearingMode: DisappearingMode = DisappearingMode.OFF,
     val isDisappearingModeUpdating: Boolean = false,
     val mediaCount: Int = 0,
@@ -377,14 +379,24 @@ class ChatInfoViewModel @Inject constructor(
             onResult(Result.failure(IllegalStateException("reporterId is blank")))
             return
         }
+        // Guard against rapid-tap duplicate report requests: ignore a second tap while the first
+        // report is in flight, matching the isLocking/isMuteUpdating guard pattern. The flag is
+        // set synchronously before the launch so a near-simultaneous second call cannot pass the
+        // guard (avoids a TOCTOU race between coroutine dispatch and flag assignment).
+        if (_uiState.value.isReporting) return
+        _uiState.update { it.copy(isReporting = true) }
         viewModelScope.launch {
-            val result = reportUserUseCase(reporterId, reportedUserId, reason).first()
-            if (result.isSuccess) {
-                _uiState.update { it.copy(userMessageRes = R.string.chat_info_msg_reported) }
-            } else {
-                _uiState.update { it.copy(errorMessageRes = R.string.chat_info_error_report_user) }
+            try {
+                val result = reportUserUseCase(reporterId, reportedUserId, reason).first()
+                if (result.isSuccess) {
+                    _uiState.update { it.copy(userMessageRes = R.string.chat_info_msg_reported) }
+                } else {
+                    _uiState.update { it.copy(errorMessageRes = R.string.chat_info_error_report_user) }
+                }
+                onResult(result)
+            } finally {
+                _uiState.update { it.copy(isReporting = false) }
             }
-            onResult(result)
         }
     }
 
