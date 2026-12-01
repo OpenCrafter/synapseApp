@@ -412,12 +412,8 @@ class ChatInfoViewModel @Inject constructor(
         if (chatId.isBlank()) return
         // Guard against rapid-tap duplicate clear requests: ignore a second tap while the
         // first clear operation is in flight, matching the isLocking/isMuteUpdating guard pattern.
-        // Atomically check-and-set the flag so a near-simultaneous second call cannot pass
-        // the guard (eliminates TOCTOU race condition). Mirrors reportUser().
-        val wasClearing = _uiState.update { state ->
-            if (state.isClearingChat) state else state.copy(isClearingChat = true)
-        }
-        if (wasClearing.isClearingChat) return
+        if (_uiState.value.isClearingChat) return
+        _uiState.value = _uiState.value.copy(isClearingChat = true)
         viewModelScope.launch {
             try {
                 clearChatHistoryUseCase(chatId)
