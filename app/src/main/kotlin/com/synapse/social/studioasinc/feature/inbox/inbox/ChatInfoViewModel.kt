@@ -112,6 +112,7 @@ class ChatInfoViewModel @Inject constructor(
                 isLocked = false,
                 isMuted = false,
                 isMuteUpdating = false,
+                isBlocking = false,
                 disappearingMode = DisappearingMode.OFF,
                 mediaCount = 0,
                 linkCount = 0,
@@ -124,6 +125,7 @@ class ChatInfoViewModel @Inject constructor(
                 commonGroupsErrorRes = null,
                 errorMessageRes = null,
                 canRetryLoad = false,
+                isReporting = false,
                 userMessageRes = null
             )
         }
@@ -347,7 +349,10 @@ class ChatInfoViewModel @Inject constructor(
             return
         }
         // Guard against duplicate concurrent block/unblock requests from rapid taps.
-        if (_uiState.value.isBlocking) return
+        if (_uiState.value.isBlocking) {
+            onResult(Result.failure(IllegalStateException("Block/unblock already in progress")))
+            return
+        }
         val currentlyBlocked = _uiState.value.isBlocked
         // Mark busy synchronously before launching to prevent TOCTOU race.
         _uiState.update { it.copy(isBlocking = true) }
@@ -390,7 +395,10 @@ class ChatInfoViewModel @Inject constructor(
             return
         }
         // Guard against duplicate concurrent report requests from rapid taps.
-        if (_uiState.value.isReporting) return
+        if (_uiState.value.isReporting) {
+            onResult(Result.failure(IllegalStateException("Report already in progress")))
+            return
+        }
         _uiState.update { it.copy(isReporting = true) }
         viewModelScope.launch {
             try {
