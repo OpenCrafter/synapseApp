@@ -596,8 +596,10 @@ class ProfileViewModel @Inject constructor(
     fun revokeVote(post: Post) {
         // Guard against duplicate concurrent revoke-vote requests from rapid taps.
         if (_state.value.isRevokingVote) return
+        // Mark in flight synchronously before launching so a near-simultaneous second tap cannot pass
+        // the guard before the coroutine sets the marker (TOCTOU). Mirrors votePoll()/toggleSave() convention.
+        _state.update { it.copy(isRevokingVote = true) }
         viewModelScope.launch {
-            _state.update { it.copy(isRevokingVote = true) }
             try {
                 revokeVoteUseCase(post).collect { result ->
                     result.onSuccess { updatedPost ->
