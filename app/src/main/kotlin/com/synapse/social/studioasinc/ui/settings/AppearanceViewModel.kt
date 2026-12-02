@@ -67,6 +67,7 @@ class AppearanceViewModel @Inject constructor(
     }
 
     fun setThemeMode(mode: ThemeMode) {
+        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
@@ -109,6 +110,8 @@ class AppearanceViewModel @Inject constructor(
             return
         }
 
+        if (_isLoading.value) return
+
         viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
@@ -125,6 +128,7 @@ class AppearanceViewModel @Inject constructor(
     }
 
     fun setFontScale(scale: FontScale) {
+        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
@@ -158,6 +162,7 @@ class AppearanceViewModel @Inject constructor(
     fun getFontScalePreviewText(scale: FontScale): String = scale.displayName()
 
     fun setPostViewStyle(style: PostViewStyle) {
+        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
