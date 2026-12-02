@@ -621,6 +621,8 @@ class PostDetailViewModel @Inject constructor(
     }
 
     fun hideComment(commentId: String) {
+        // Guard against duplicate concurrent hide requests from rapid taps on the same comment.
+        if (_uiState.value.commentActionsLoading.contains(commentId)) return
         viewModelScope.launch {
             _uiState.update { it.copy(commentActionsLoading = it.commentActionsLoading + commentId) }
             commentRepository.hideComment(commentId).onSuccess {
@@ -632,6 +634,8 @@ class PostDetailViewModel @Inject constructor(
     }
 
     fun pinComment(commentId: String) {
+        // Guard against duplicate concurrent pin requests from rapid taps on the same comment.
+        if (_uiState.value.commentActionsLoading.contains(commentId)) return
         viewModelScope.launch {
             _uiState.update { it.copy(commentActionsLoading = it.commentActionsLoading + commentId) }
             commentRepository.pinComment(commentId).onSuccess {
@@ -658,6 +662,8 @@ class PostDetailViewModel @Inject constructor(
     }
 
     fun summarizePost() {
+        // Guard against duplicate concurrent summarize requests from rapid taps.
+        if (_uiState.value.isSummarizing) return
         val post = _uiState.value.post?.post ?: return
         val content = post.postText.orEmpty().trim()
         if (content.isBlank()) {

@@ -314,7 +314,9 @@ fun FeedScreen(
                                     actions = actions,
                                     isReshareItem = feedItem.reshareId != null,
                                     isVideoActive = feedItem.uniqueKey == activeVideoKey,
-                                    isLikeLoading = uiState.inFlightReactionIds.contains(feedItem.post.id)
+                                    isLikeLoading = uiState.inFlightReactionIds.contains(feedItem.post.id),
+                                    isRepostLoading = uiState.inFlightReshareIds.contains(feedItem.post.id),
+                                    isBookmarkLoading = uiState.inFlightBookmarkIds.contains(feedItem.post.id)
                                 )
                             }
                             is FeedItem.CommentItem -> {
@@ -399,7 +401,7 @@ fun FeedScreen(
                 sharePostViewModel.start(post)
                 selectedPost = null
             },
-            onReshare = { viewModel.resharePost(post) },
+            onReshare = { if (!uiState.inFlightReshareIds.contains(post.id)) viewModel.resharePost(post) },
             onCopyLink = { PostShareUtils.copyPostLink(context, post.id) },
             onBookmark = { if (!uiState.inFlightBookmarkIds.contains(post.id)) viewModel.bookmarkPost(post) },
             onToggleComments = { val result = viewModel.toggleComments(post); if (result.isSuccess) { selectedPost = null }; result },
@@ -520,7 +522,9 @@ private fun FeedCommentItem(
         onOptionsClick = onOptionsClickAction,
         onPollVote = onPollVote,
         onReactionSelected = onReactionSelected,
-        isLikeLoading = uiState.inFlightCommentReactionIds.contains(feedItem.id)
+        isLikeLoading = uiState.inFlightCommentReactionIds.contains(feedItem.id),
+        isRepostLoading = uiState.inFlightReshareIds.contains(commentState.post.id),
+        isBookmarkLoading = uiState.inFlightBookmarkIds.contains(commentState.post.id)
     )
 }
 

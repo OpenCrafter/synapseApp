@@ -404,7 +404,7 @@ fun GroupInfoScreen(
                             requireJoinApproval = requireJoinApproval,
                             allowMemberInvites = allowMemberInvites,
                             memberCount = members.size,
-                            isLoading = uiState.isLoading,
+                            isLoading = uiState.isLoading || uiState.isUpdatingSettings,
                             onOpenDisappearing = { showDisappearingDialog = true },
                             onToggleOnlyAdmins = { viewModel.toggleOnlyAdminsCanMessage(it) },
                             onToggleMemberSettings = { viewModel.toggleAllowMemberSettingsEdits(it) },
@@ -582,7 +582,8 @@ fun GroupInfoScreen(
                             // On failure the dialog stays open so the user can retry;
                             // the error is surfaced via the existing errorRes snackbar.
                         }
-                    }
+                    },
+                    enabled = !isRemoving
                 ) {
                     Text(stringResource(R.string.action_remove), color = MaterialTheme.colorScheme.error)
                 }

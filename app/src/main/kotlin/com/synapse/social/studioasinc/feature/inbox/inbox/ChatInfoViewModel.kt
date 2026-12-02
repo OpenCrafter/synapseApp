@@ -45,8 +45,12 @@ data class ChatInfoUiState(
     val isMuteUpdating: Boolean = false,
     /** True while the chat lock/unlock operation is in flight; used to disable the toggle switch. */
     val isLocking: Boolean = false,
+    /** True while the block/unblock operation is in flight; used to guard against rapid-tap duplicate requests. */
+    val isBlocking: Boolean = false,
     val disappearingMode: DisappearingMode = DisappearingMode.OFF,
     val isDisappearingModeUpdating: Boolean = false,
+    /** True while the report user operation is in flight; used to guard against rapid-tap duplicate requests. */
+    val isReporting: Boolean = false,
     val mediaCount: Int = 0,
     val linkCount: Int = 0,
     val fileCount: Int = 0,
@@ -58,7 +62,9 @@ data class ChatInfoUiState(
     @StringRes val commonGroupsErrorRes: Int? = null,
     @StringRes val errorMessageRes: Int? = null,
     val canRetryLoad: Boolean = false,
-    @StringRes val userMessageRes: Int? = null
+    @StringRes val userMessageRes: Int? = null,
+    /** True while a clear chat history operation is in flight; used to reject rapid-tap duplicate requests. */
+    val isClearingChat: Boolean = false
 )
 
 @HiltViewModel
@@ -106,6 +112,7 @@ class ChatInfoViewModel @Inject constructor(
                 isOnline = false,
                 isBlocked = false,
                 isLocked = false,
+                isBlocking = false,
                 isMuted = false,
                 isMuteUpdating = false,
                 disappearingMode = DisappearingMode.OFF,
@@ -120,6 +127,7 @@ class ChatInfoViewModel @Inject constructor(
                 commonGroupsErrorRes = null,
                 errorMessageRes = null,
                 canRetryLoad = false,
+                isReporting = false,
                 userMessageRes = null
             )
         }
@@ -342,26 +350,37 @@ class ChatInfoViewModel @Inject constructor(
             onResult(Result.failure(IllegalArgumentException("userId is blank")))
             return
         }
+        // Guard against duplicate concurrent block/unblock requests from rapid taps.
+        if (_uiState.value.isBlocking) {
+            onResult(Result.failure(IllegalStateException("Block/unblock already in progress")))
+            return
+        }
         val currentlyBlocked = _uiState.value.isBlocked
+        // Mark busy synchronously before launching to prevent TOCTOU race.
+        _uiState.update { it.copy(isBlocking = true) }
         viewModelScope.launch {
-            val result = if (currentlyBlocked) {
-                unblockUserUseCase(userId)
-            } else {
-                blockUserUseCase(userId)
-            }
-            if (result.isSuccess) {
-                _uiState.update {
-                    it.copy(
-                        isBlocked = !currentlyBlocked,
-                        userMessageRes = if (currentlyBlocked) R.string.chat_info_msg_unblocked else R.string.chat_info_msg_blocked
-                    )
+            try {
+                val result = if (currentlyBlocked) {
+                    unblockUserUseCase(userId)
+                } else {
+                    blockUserUseCase(userId)
                 }
-            } else {
-                _uiState.update {
-                    it.copy(errorMessageRes = if (currentlyBlocked) R.string.chat_info_error_unblock else R.string.chat_info_error_block)
+                if (result.isSuccess) {
+                    _uiState.update {
+                        it.copy(
+                            isBlocked = !currentlyBlocked,
+                            userMessageRes = if (currentlyBlocked) R.string.chat_info_msg_unblocked else R.string.chat_info_msg_blocked
+                        )
+                    }
+                } else {
+                    _uiState.update {
+                        it.copy(errorMessageRes = if (currentlyBlocked) R.string.chat_info_error_unblock else R.string.chat_info_error_block)
+                    }
                 }
+                onResult(result)
+            } finally {
+                _uiState.update { it.copy(isBlocking = false) }
             }
-            onResult(result)
         }
     }
 
@@ -377,26 +396,44 @@ class ChatInfoViewModel @Inject constructor(
             onResult(Result.failure(IllegalStateException("reporterId is blank")))
             return
         }
+        // Guard against duplicate concurrent report requests from rapid taps.
+        if (_uiState.value.isReporting) {
+            onResult(Result.failure(IllegalStateException("Report already in progress")))
+            return
+        }
+        _uiState.update { it.copy(isReporting = true) }
         viewModelScope.launch {
-            val result = reportUserUseCase(reporterId, reportedUserId, reason).first()
-            if (result.isSuccess) {
-                _uiState.update { it.copy(userMessageRes = R.string.chat_info_msg_reported) }
-            } else {
-                _uiState.update { it.copy(errorMessageRes = R.string.chat_info_error_report_user) }
+            try {
+                val result = reportUserUseCase(reporterId, reportedUserId, reason).first()
+                if (result.isSuccess) {
+                    _uiState.update { it.copy(userMessageRes = R.string.chat_info_msg_reported) }
+                } else {
+                    _uiState.update { it.copy(errorMessageRes = R.string.chat_info_error_report_user) }
+                }
+                onResult(result)
+            } finally {
+                _uiState.update { it.copy(isReporting = false) }
             }
-            onResult(result)
         }
     }
 
     fun clearChat(chatId: String, onCleared: () -> Unit) {
         if (chatId.isBlank()) return
+        // Guard against rapid-tap duplicate clear requests: ignore a second tap while the
+        // first clear operation is in flight, matching the isLocking/isMuteUpdating guard pattern.
+        if (_uiState.value.isClearingChat) return
+        _uiState.value = _uiState.value.copy(isClearingChat = true)
         viewModelScope.launch {
-            clearChatHistoryUseCase(chatId)
-                .onSuccess {
-                    _uiState.update { it.copy(userMessageRes = R.string.chat_info_msg_cleared) }
-                    onCleared()
-                }
-                .onFailure { _uiState.update { it.copy(errorMessageRes = R.string.chat_info_error_clear_chat) } }
+            try {
+                clearChatHistoryUseCase(chatId)
+                    .onSuccess {
+                        _uiState.update { it.copy(userMessageRes = R.string.chat_info_msg_cleared) }
+                        onCleared()
+                    }
+                    .onFailure { _uiState.update { it.copy(errorMessageRes = R.string.chat_info_error_clear_chat) } }
+            } finally {
+                _uiState.update { it.copy(isClearingChat = false) }
+            }
         }
     }
 

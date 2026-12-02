@@ -101,6 +101,8 @@ fun PostCard(
     onUsernameSelected: (String) -> Unit = {},
     modifier: Modifier = Modifier,
     isLikeLoading: Boolean = false,
+    isBookmarkLoading: Boolean = false,
+    isRepostLoading: Boolean = false,
     showOptions: Boolean = true,
     isVideoActive: Boolean = false
 ) {
@@ -259,7 +261,9 @@ fun PostCard(
                         repostCount = state.repostCount,
                         viewsCount = state.viewsCount,
                         isBookmarked = state.isBookmarked,
+                        isBookmarkLoading = isBookmarkLoading,
                         isReshared = state.isReshared,
+                        isRepostLoading = isRepostLoading,
                         hideLikeCount = state.hideLikeCount,
                         hideViewsCount = state.hideViewsCount,
                         isLoading = isLikeLoading,
@@ -339,7 +343,9 @@ fun PostCard(
                     repostCount = state.repostCount,
                     viewsCount = 0,
                     isBookmarked = state.isBookmarked,
+                    isBookmarkLoading = isBookmarkLoading,
                     isReshared = state.isReshared,
+                    isRepostLoading = isRepostLoading,
                     hideLikeCount = true,
                     hideViewsCount = true,
                     isLoading = isLikeLoading,

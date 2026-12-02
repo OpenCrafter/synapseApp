@@ -54,9 +54,10 @@ class FlagsViewModel @Inject constructor(
     val error: StateFlow<String?> = _error.asStateFlow()
 
     fun setNavigationPlacement(placement: NavigationPlacement) {
+        if (_isLoading.value) return
+        _isLoading.value = true
+        _error.value = null
         viewModelScope.launch {
-            _isLoading.value = true
-            _error.value = null
             try {
                 settingsRepository.setNavigationPlacement(placement)
             } catch (e: Exception) {
@@ -69,9 +70,10 @@ class FlagsViewModel @Inject constructor(
     }
 
     fun setMessageSuggestionEnabled(enabled: Boolean) {
+        if (_isLoading.value) return
+        _isLoading.value = true
+        _error.value = null
         viewModelScope.launch {
-            _isLoading.value = true
-            _error.value = null
             try {
                 settingsRepository.setMessageSuggestionEnabled(enabled)
             } catch (e: Exception) {
@@ -84,9 +86,10 @@ class FlagsViewModel @Inject constructor(
     }
 
     fun setChatAvatarDisabled(disabled: Boolean) {
+        if (_isLoading.value) return
+        _isLoading.value = true
+        _error.value = null
         viewModelScope.launch {
-            _isLoading.value = true
-            _error.value = null
             try {
                 settingsRepository.setChatAvatarDisabled(disabled)
             } catch (e: Exception) {
@@ -99,9 +102,10 @@ class FlagsViewModel @Inject constructor(
     }
 
     fun setChatMessagePaginationLimit(limit: Int) {
+        if (_isLoading.value) return
+        _isLoading.value = true
+        _error.value = null
         viewModelScope.launch {
-            _isLoading.value = true
-            _error.value = null
             try {
                 settingsRepository.setChatMessagePaginationLimit(limit)
             } catch (e: Exception) {

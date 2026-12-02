@@ -369,7 +369,9 @@ fun SearchScreen(
                                                 SharedPostItem(
                                                     post = post,
                                                     actions = actions,
-                                                    isLikeLoading = uiState.reactingBusyPostIds.contains(post.id)
+                                                    isLikeLoading = uiState.reactingBusyPostIds.contains(post.id),
+                                                    isRepostLoading = uiState.resharingBusyPostIds.contains(post.id),
+                                                    isBookmarkLoading = uiState.bookmarkBusyPostIds.contains(post.id)
                                                 )
                                             }
                                         }
@@ -490,7 +492,9 @@ onMediaClick = { post, index ->
                                                         SharedPostItem(
                                                             post = post,
                                                             actions = actions,
-                                                            isLikeLoading = uiState.reactingBusyPostIds.contains(post.id)
+                                                            isLikeLoading = uiState.reactingBusyPostIds.contains(post.id),
+                                                            isRepostLoading = uiState.resharingBusyPostIds.contains(post.id),
+                                                            isBookmarkLoading = uiState.bookmarkBusyPostIds.contains(post.id)
                                                         )
                                                     }
                                                 }
@@ -519,7 +523,7 @@ onMediaClick = { post, index ->
                 PostShareUtils.sharePost(context, post.id)
                 selectedPost = null
             },
-            onReshare = { viewModel.resharePost(post); selectedPost = null },
+            onReshare = { if (post.id !in uiState.resharingBusyPostIds) { viewModel.resharePost(post); selectedPost = null } },
             onCopyLink = {
                 PostShareUtils.copyPostLink(context, post.id)
                 selectedPost = null
