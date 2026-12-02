@@ -336,5 +336,3 @@ class CreateGroupViewModel @Inject constructor(
             }
         }
     }
-        }
-    }
