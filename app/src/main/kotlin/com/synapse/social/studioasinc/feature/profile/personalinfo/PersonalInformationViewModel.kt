@@ -113,10 +113,10 @@ class PersonalInformationViewModel @Inject constructor(
 
     private fun saveProfile() {
         val state = _uiState.value
-        if (!state.hasChanges || state.isSaving) return
+        if (!state.hasChanges || _uiState.value.isSaving) return
+        _uiState.update { it.copy(isSaving = true, error = null) }
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isSaving = true, error = null) }
             val userId = repository.getCurrentUserId()
             if (userId == null) {
                 _uiState.update { it.copy(isSaving = false, error = "User not logged in") }
