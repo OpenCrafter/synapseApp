@@ -285,6 +285,8 @@ class GroupInfoViewModel @Inject constructor(
 
     fun toggleOnlyAdminsCanMessage(enabled: Boolean) {
         val chatId = currentChatId ?: return
+        // Guard against rapid-tap duplicate requests: ignore while a toggle is already in flight.
+        if (_uiState.value.isLoading) return
         _uiState.value = _uiState.value.copy(isLoading = true)
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true)
@@ -304,6 +306,8 @@ class GroupInfoViewModel @Inject constructor(
 
     fun toggleAllowMemberInvites(enabled: Boolean) {
         val chatId = currentChatId ?: return
+        // Guard against rapid-tap duplicate requests: ignore while a toggle is already in flight.
+        if (_uiState.value.isLoading) return
         _uiState.value = _uiState.value.copy(isLoading = true)
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true)
@@ -323,6 +327,8 @@ class GroupInfoViewModel @Inject constructor(
 
     fun toggleRequireJoinApproval(enabled: Boolean) {
         val chatId = currentChatId ?: return
+        // Guard against rapid-tap duplicate requests: ignore while a toggle is already in flight.
+        if (_uiState.value.isLoading) return
         _uiState.value = _uiState.value.copy(isLoading = true)
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true)
@@ -342,6 +348,8 @@ class GroupInfoViewModel @Inject constructor(
 
     fun toggleAllowMemberSettingsEdits(enabled: Boolean) {
         val chatId = currentChatId ?: return
+        // Guard against rapid-tap duplicate requests: ignore while a toggle is already in flight.
+        if (_uiState.value.isLoading) return
         _uiState.value = _uiState.value.copy(isLoading = true)
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true)
@@ -361,6 +369,8 @@ class GroupInfoViewModel @Inject constructor(
 
     fun setDisappearingMode(mode: DisappearingMode, onResult: (Boolean) -> Unit) {
         val chatId = currentChatId ?: return
+        // Guard against rapid-tap duplicate requests: ignore while a mode update is already in flight.
+        if (_uiState.value.isUpdatingDisappearingMode) return
         _uiState.value = _uiState.value.copy(isUpdatingDisappearingMode = true)
         viewModelScope.launch {
             chatRepository.setDisappearingMode(chatId, mode)
@@ -385,6 +395,8 @@ class GroupInfoViewModel @Inject constructor(
     fun toggleMute() {
         val chatId = currentChatId ?: return
         val newMuted = !_uiState.value.isMuted
+        // Guard against rapid-tap duplicate requests: ignore while a mute update is already in flight.
+        if (_uiState.value.isMuteUpdating) return
         _uiState.value = _uiState.value.copy(isMuteUpdating = true)
         viewModelScope.launch {
             try {
