@@ -95,8 +95,8 @@ class NotificationSettingsViewModel @Inject constructor(
     fun toggleSoundEffects(enabled: Boolean) {
         if (_isLoading.value) return
         _isLoading.value = true
+        _error.value = null
         viewModelScope.launch {
-            _error.value = null
             try {
                 soundSettingsRepository.setMasterEnabled(enabled)
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -113,8 +113,8 @@ class NotificationSettingsViewModel @Inject constructor(
     fun toggleMessageTones(enabled: Boolean) {
         if (_isLoading.value) return
         _isLoading.value = true
+        _error.value = null
         viewModelScope.launch {
-            _error.value = null
             try {
                 soundSettingsRepository.setMessageTonesEnabled(enabled)
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -131,8 +131,8 @@ class NotificationSettingsViewModel @Inject constructor(
     fun toggleCallTones(enabled: Boolean) {
         if (_isLoading.value) return
         _isLoading.value = true
+        _error.value = null
         viewModelScope.launch {
-            _error.value = null
             try {
                 soundSettingsRepository.setCallTonesEnabled(enabled)
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -149,8 +149,8 @@ class NotificationSettingsViewModel @Inject constructor(
     fun toggleConversationTones(enabled: Boolean) {
         if (_isLoading.value) return
         _isLoading.value = true
+        _error.value = null
         viewModelScope.launch {
-            _error.value = null
             try {
                 soundSettingsRepository.setConversationTonesEnabled(enabled)
             } catch (e: kotlinx.coroutines.CancellationException) {
