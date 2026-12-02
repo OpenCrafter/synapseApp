@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 @HiltViewModel
@@ -28,6 +29,11 @@ class AppearanceViewModel @Inject constructor(
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
+    private val _setThemeModeInFlight = AtomicBoolean(false)
+    private val _setDynamicColorEnabledInFlight = AtomicBoolean(false)
+    private val _setFontScaleInFlight = AtomicBoolean(false)
+    private val _setPostViewStyleInFlight = AtomicBoolean(false)
 
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
@@ -67,9 +73,10 @@ class AppearanceViewModel @Inject constructor(
     }
 
     fun setThemeMode(mode: ThemeMode) {
+        if (!_setThemeModeInFlight.compareAndSet(false, true)) return
+        _isLoading.value = true
+        _error.value = null
         viewModelScope.launch {
-            _isLoading.value = true
-            _error.value = null
             try {
                 settingsRepository.setThemeMode(mode)
 
@@ -79,6 +86,7 @@ class AppearanceViewModel @Inject constructor(
                 android.util.Log.e("AppearanceViewModel", "Failed to set theme mode", e)
                 _error.value = "Failed to update theme mode"
             } finally {
+                _setThemeModeInFlight.set(false)
                 _isLoading.value = false
             }
         }
@@ -109,9 +117,11 @@ class AppearanceViewModel @Inject constructor(
             return
         }
 
+        if (!_setDynamicColorEnabledInFlight.compareAndSet(false, true)) return
+        _isLoading.value = true
+        _error.value = null
+
         viewModelScope.launch {
-            _isLoading.value = true
-            _error.value = null
             try {
                 settingsRepository.setDynamicColorEnabled(enabled)
                 android.util.Log.d("AppearanceViewModel", "Dynamic color ${if (enabled) "enabled" else "disabled"}")
@@ -119,15 +129,17 @@ class AppearanceViewModel @Inject constructor(
                 android.util.Log.e("AppearanceViewModel", "Failed to toggle dynamic color", e)
                 _error.value = "Failed to update dynamic color"
             } finally {
+                _setDynamicColorEnabledInFlight.set(false)
                 _isLoading.value = false
             }
         }
     }
 
     fun setFontScale(scale: FontScale) {
+        if (!_setFontScaleInFlight.compareAndSet(false, true)) return
+        _isLoading.value = true
+        _error.value = null
         viewModelScope.launch {
-            _isLoading.value = true
-            _error.value = null
             try {
                 settingsRepository.setFontScale(scale)
                 android.util.Log.d("AppearanceViewModel", "Font scale set to: $scale")
@@ -135,6 +147,7 @@ class AppearanceViewModel @Inject constructor(
                 android.util.Log.e("AppearanceViewModel", "Failed to set font scale", e)
                 _error.value = "Failed to update font scale"
             } finally {
+                _setFontScaleInFlight.set(false)
                 _isLoading.value = false
             }
         }
@@ -158,9 +171,10 @@ class AppearanceViewModel @Inject constructor(
     fun getFontScalePreviewText(scale: FontScale): String = scale.displayName()
 
     fun setPostViewStyle(style: PostViewStyle) {
+        if (!_setPostViewStyleInFlight.compareAndSet(false, true)) return
+        _isLoading.value = true
+        _error.value = null
         viewModelScope.launch {
-            _isLoading.value = true
-            _error.value = null
             try {
                 settingsRepository.setPostViewStyle(style)
                 android.util.Log.d("AppearanceViewModel", "Post view style set to: $style")
@@ -168,6 +182,7 @@ class AppearanceViewModel @Inject constructor(
                 android.util.Log.e("AppearanceViewModel", "Failed to set post view style", e)
                 _error.value = "Failed to update post view style"
             } finally {
+                _setPostViewStyleInFlight.set(false)
                 _isLoading.value = false
             }
         }
