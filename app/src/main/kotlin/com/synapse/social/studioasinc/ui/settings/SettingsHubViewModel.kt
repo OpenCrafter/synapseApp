@@ -49,6 +49,9 @@ class SettingsHubViewModel @Inject constructor(
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
+    private val _isSaving = MutableStateFlow(false)
+    val isSaving: StateFlow<Boolean> = _isSaving.asStateFlow()
+
     /** Ids of the rows that have something waiting behind them, e.g. an unread release. */
     private val _unreadCategoryIds = MutableStateFlow<Set<String>>(emptySet())
     val unreadCategoryIds: StateFlow<Set<String>> = _unreadCategoryIds.asStateFlow()
@@ -152,6 +155,17 @@ class SettingsHubViewModel @Inject constructor(
     }
 
     fun onActionClick(action: SettingsAction) {
+        // Guard against rapid-tap duplicate global-notifications updates: only one
+        // setGlobalNotificationsEnabled() call may be in flight at a time.
+        if (action is SettingsAction.Toggle &&
+            action.key == "notifications_global" &&
+            _isSaving.value
+        ) {
+            return
+        }
+        if (action is SettingsAction.Toggle && action.key == "notifications_global") {
+            _isSaving.value = true
+        }
         viewModelScope.launch {
             when (action) {
                 is SettingsAction.Toggle -> {
@@ -166,6 +180,8 @@ class SettingsHubViewModel @Inject constructor(
                             settingsRepository.setGlobalNotificationsEnabled(!current)
                         } catch (_: Exception) {
                             android.util.Log.e("SettingsHubViewModel", "Failed to update global notifications preference.")
+                        } finally {
+                            _isSaving.value = false
                         }
                     } else {
                         android.util.Log.d("SettingsHubViewModel", "Unhandled toggle action key: ${action.key}")
