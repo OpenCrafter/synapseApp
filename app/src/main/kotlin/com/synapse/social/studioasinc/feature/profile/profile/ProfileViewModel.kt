@@ -105,6 +105,12 @@ data class ProfileScreenState(
     val blockError: String? = null,
     val isBlocking: Boolean = false,
     val isMuting: Boolean = false,
+    // True while a lock/unlock profile action is in flight; used to disable the action button and
+    // prevent duplicate lock/unlock requests on rapid tap.
+    val isLocking: Boolean = false,
+    // True while an archive/restore profile action is in flight; used to disable the action button
+    // and prevent duplicate archive/restore requests on rapid tap.
+    val isArchiving: Boolean = false,
     val isRevokingVote: Boolean = false,
     val isVotePollInFlight: Boolean = false,
     // True while a toggle-comments action on a profile post is in flight; used to disable the
@@ -712,14 +718,28 @@ class ProfileViewModel @Inject constructor(
     }
 
     fun lockProfile(isLocked: Boolean) {
+        // Guard against duplicate concurrent lock/unlock requests from rapid taps.
+        if (_state.value.isLocking) return
         viewModelScope.launch {
-            lockProfileUseCase(_state.value.currentUserId, isLocked).collect {}
+            _state.update { it.copy(isLocking = true) }
+            try {
+                lockProfileUseCase(_state.value.currentUserId, isLocked).collect {}
+            } finally {
+                _state.update { it.copy(isLocking = false) }
+            }
         }
     }
 
     fun archiveProfile(isArchived: Boolean) {
+        // Guard against duplicate concurrent archive/restore requests from rapid taps.
+        if (_state.value.isArchiving) return
         viewModelScope.launch {
-            archiveProfileUseCase(_state.value.currentUserId, isArchived).collect {}
+            _state.update { it.copy(isArchiving = true) }
+            try {
+                archiveProfileUseCase(_state.value.currentUserId, isArchived).collect {}
+            } finally {
+                _state.update { it.copy(isArchiving = false) }
+            }
         }
     }
 
