@@ -307,6 +307,10 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
     private val loadingQuotedMessageIds = ConcurrentHashMap<String, Unit>()
     private val inFlightVoteIds = ConcurrentHashMap<String, Unit>()
     private val markViewOnceConsumedInFlight = ConcurrentHashMap<String, Unit>()
+    // True while blockCurrentChatParticipant is in flight; guards against duplicate concurrent
+    // block requests on rapid tap. Set before the coroutine launches to avoid a TOCTOU race.
+    private val _isBlocking = MutableStateFlow(false)
+    val isBlocking: StateFlow<Boolean> = _isBlocking.asStateFlow()
     // True while unblockCurrentChatParticipant is in flight; guards against duplicate concurrent
     // unblock requests on rapid tap. Set before the coroutine launches to avoid a TOCTOU race.
     private val _isUnblocking = MutableStateFlow(false)
@@ -1320,15 +1324,23 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
         if (participantUserId.isBlank()) {
             return onResult(Result.failure(IllegalStateException("Contact is unavailable")))
         }
+        // Guard against duplicate concurrent block requests from rapid tap. Set synchronously
+        // before launching to avoid a TOCTOU race where two near-simultaneous taps both pass.
+        if (_isBlocking.value) return
+        _isBlocking.value = true
         viewModelScope.launch {
-            val result = blockUserUseCase(participantUserId)
-            if (result.isSuccess) {
-                // The conversation must show the blocked state immediately, and the messaging layer
-                // must stop accepting messages from this account from this moment on.
-                _chatBlockStatus.value = BlockStatus.BLOCKED_BY_ME
-                chatRepository.invalidateBlockRules()
+            try {
+                val result = blockUserUseCase(participantUserId)
+                if (result.isSuccess) {
+                    // The conversation must show the blocked state immediately, and the messaging layer
+                    // must stop accepting messages from this account from this moment on.
+                    _chatBlockStatus.value = BlockStatus.BLOCKED_BY_ME
+                    chatRepository.invalidateBlockRules()
+                }
+                onResult(result)
+            } finally {
+                _isBlocking.value = false
             }
-            onResult(result)
         }
     }
 
