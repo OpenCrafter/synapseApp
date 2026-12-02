@@ -108,10 +108,16 @@ class LockProfileViewModel @Inject constructor(
             _uiState.update { it.copy(error = "User not logged in") }
             return
         }
+        // Guard against rapid-tap duplicate save requests: ignore a second tap while a save
+        // operation is already in flight.
+        if (_uiState.value.isLoading) return
         val isLocked = _uiState.value.isPrivate
 
+        // Set loading flag synchronously before launching to close the TOCTOU window where
+        // two rapid taps could both pass the guard before either coroutine sets isLoading.
+        _uiState.update { it.copy(isLoading = true) }
+
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
             lockProfileUseCase(userId, isLocked).collect { result ->
                 result.onSuccess {
                     persistedIsPrivate = isLocked
