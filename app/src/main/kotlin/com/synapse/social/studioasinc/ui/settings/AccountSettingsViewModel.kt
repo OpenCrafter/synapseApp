@@ -131,7 +131,7 @@ class AccountSettingsViewModel @Inject constructor(
             } else {
                 val e = result.exceptionOrNull()
                 android.util.Log.e("AccountSettingsViewModel", "Failed to disconnect $provider", e)
-                _error.value = "Failed to disconnect ${provider.displayName}: ${e.message}"
+                _error.value = "Failed to disconnect ${provider.displayName}: ${e?.message}"
                 _isLoading.value = false
             }
         }
