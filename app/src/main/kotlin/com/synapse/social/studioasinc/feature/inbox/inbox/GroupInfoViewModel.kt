@@ -77,7 +77,15 @@ data class GroupInfoUiState(
     val isLoadingContacts: Boolean = false,
     /** True while the add-members request is in flight; used to disable the confirm button and
      *  prevent the sheet from being dismissed before the result is known. */
-    val isAddingMembers: Boolean = false
+    val isAddingMembers: Boolean = false,
+    /** True while an admins-only-message toggle is in flight; used to disable the toggle and prevent double-tap. */
+    val isUpdatingAdminsOnlyMessage: Boolean = false,
+    /** True while a member-invites toggle is in flight; used to disable the toggle and prevent double-tap. */
+    val isUpdatingMemberInvites: Boolean = false,
+    /** True while a require-join-approval toggle is in flight; used to disable the toggle and prevent double-tap. */
+    val isUpdatingJoinApproval: Boolean = false,
+    /** True while a member-settings-edits toggle is in flight; used to disable the toggle and prevent double-tap. */
+    val isUpdatingMemberSettingsEdits: Boolean = false
 )
 
 @HiltViewModel
@@ -285,82 +293,88 @@ class GroupInfoViewModel @Inject constructor(
 
     fun toggleOnlyAdminsCanMessage(enabled: Boolean) {
         val chatId = currentChatId ?: return
-        _uiState.value = _uiState.value.copy(isLoading = true)
+        // Guard against rapid-tap duplicate requests: ignore while this toggle is already in flight.
+        if (_uiState.value.isUpdatingAdminsOnlyMessage) return
+        _uiState.value = _uiState.value.copy(isUpdatingAdminsOnlyMessage = true)
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true)
             chatRepository.toggleOnlyAdminsCanMessage(chatId, enabled)
                 .onSuccess {
                     _uiState.value = _uiState.value.copy(
                         groupInfo = _uiState.value.groupInfo?.copy(onlyAdminsCanMessage = enabled),
                         errorRes = null,
-                        isLoading = false
+                        isUpdatingAdminsOnlyMessage = false
                     )
                 }
                 .onFailure {
-                    _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_create, isLoading = false)
+                    _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_create, isUpdatingAdminsOnlyMessage = false)
                 }
         }
     }
 
     fun toggleAllowMemberInvites(enabled: Boolean) {
         val chatId = currentChatId ?: return
-        _uiState.value = _uiState.value.copy(isLoading = true)
+        // Guard against rapid-tap duplicate requests: ignore while this toggle is already in flight.
+        if (_uiState.value.isUpdatingMemberInvites) return
+        _uiState.value = _uiState.value.copy(isUpdatingMemberInvites = true)
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true)
             chatRepository.updateGroupPrivacy(chatId, allowMemberInvites = enabled)
                 .onSuccess {
                     _uiState.value = _uiState.value.copy(
                         groupInfo = _uiState.value.groupInfo?.copy(allowMemberInvites = enabled),
                         errorRes = null,
-                        isLoading = false
+                        isUpdatingMemberInvites = false
                     )
                 }
                 .onFailure {
-                    _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_create, isLoading = false)
+                    _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_create, isUpdatingMemberInvites = false)
                 }
         }
     }
 
     fun toggleRequireJoinApproval(enabled: Boolean) {
         val chatId = currentChatId ?: return
-        _uiState.value = _uiState.value.copy(isLoading = true)
+        // Guard against rapid-tap duplicate requests: ignore while this toggle is already in flight.
+        if (_uiState.value.isUpdatingJoinApproval) return
+        _uiState.value = _uiState.value.copy(isUpdatingJoinApproval = true)
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true)
             chatRepository.updateGroupPrivacy(chatId, requireJoinApproval = enabled)
                 .onSuccess {
                     _uiState.value = _uiState.value.copy(
                         groupInfo = _uiState.value.groupInfo?.copy(requireJoinApproval = enabled),
                         errorRes = null,
-                        isLoading = false
+                        isUpdatingJoinApproval = false
                     )
                 }
                 .onFailure {
-                    _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_create, isLoading = false)
+                    _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_create, isUpdatingJoinApproval = false)
                 }
         }
     }
 
     fun toggleAllowMemberSettingsEdits(enabled: Boolean) {
         val chatId = currentChatId ?: return
-        _uiState.value = _uiState.value.copy(isLoading = true)
+        // Guard against rapid-tap duplicate requests: ignore while this toggle is already in flight.
+        if (_uiState.value.isUpdatingMemberSettingsEdits) return
+        _uiState.value = _uiState.value.copy(isUpdatingMemberSettingsEdits = true)
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true)
             chatRepository.updateGroupPrivacy(chatId, allowMemberSettingsEdits = enabled)
                 .onSuccess {
                     _uiState.value = _uiState.value.copy(
                         groupInfo = _uiState.value.groupInfo?.copy(allowMemberSettingsEdits = enabled),
                         errorRes = null,
-                        isLoading = false
+                        isUpdatingMemberSettingsEdits = false
                     )
                 }
                 .onFailure {
-                    _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_create, isLoading = false)
+                    _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_create, isUpdatingMemberSettingsEdits = false)
                 }
         }
     }
 
     fun setDisappearingMode(mode: DisappearingMode, onResult: (Boolean) -> Unit) {
         val chatId = currentChatId ?: return
+        // Guard against rapid-tap duplicate requests: ignore while a mode update is already in flight.
+        if (_uiState.value.isUpdatingDisappearingMode) return
         _uiState.value = _uiState.value.copy(isUpdatingDisappearingMode = true)
         viewModelScope.launch {
             chatRepository.setDisappearingMode(chatId, mode)
@@ -385,6 +399,8 @@ class GroupInfoViewModel @Inject constructor(
     fun toggleMute() {
         val chatId = currentChatId ?: return
         val newMuted = !_uiState.value.isMuted
+        // Guard against rapid-tap duplicate requests: ignore while a mute update is already in flight.
+        if (_uiState.value.isMuteUpdating) return
         _uiState.value = _uiState.value.copy(isMuteUpdating = true)
         viewModelScope.launch {
             try {
