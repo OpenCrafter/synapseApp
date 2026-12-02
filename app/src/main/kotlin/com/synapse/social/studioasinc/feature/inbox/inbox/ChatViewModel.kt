@@ -307,6 +307,10 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
     private val loadingQuotedMessageIds = ConcurrentHashMap<String, Unit>()
     private val inFlightVoteIds = ConcurrentHashMap<String, Unit>()
     private val markViewOnceConsumedInFlight = ConcurrentHashMap<String, Unit>()
+    // True while unblockCurrentChatParticipant is in flight; guards against duplicate concurrent
+    // unblock requests on rapid tap. Set before the coroutine launches to avoid a TOCTOU race.
+    private val _isUnblocking = MutableStateFlow(false)
+    val isUnblocking: StateFlow<Boolean> = _isUnblocking.asStateFlow()
     private val historyPaginationMutex = Mutex()
     private val activeMessageSyncs = ConcurrentHashMap<String, Deferred<Unit>>()
     private val emptyChatSyncCursors = ConcurrentHashMap<String, Pair<String, String>>()
@@ -1342,14 +1346,22 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
         if (participantUserId.isBlank()) {
             return onResult(Result.failure(IllegalStateException("Contact is unavailable")))
         }
+        // Guard against duplicate concurrent unblock requests from rapid tap. Set synchronously
+        // before launching to avoid a TOCTOU race where two near-simultaneous taps both pass.
+        if (_isUnblocking.value) return
+        _isUnblocking.value = true
         viewModelScope.launch {
-            val result = unblockUserUseCase(participantUserId)
-            if (result.isSuccess) {
-                val status = getBlockStatusUseCase(participantUserId).getOrDefault(BlockStatus.NONE)
-                _chatBlockStatus.value = status
-                chatRepository.invalidateBlockRules()
+            try {
+                val result = unblockUserUseCase(participantUserId)
+                if (result.isSuccess) {
+                    val status = getBlockStatusUseCase(participantUserId).getOrDefault(BlockStatus.NONE)
+                    _chatBlockStatus.value = status
+                    chatRepository.invalidateBlockRules()
+                }
+                onResult(result)
+            } finally {
+                _isUnblocking.value = false
             }
-            onResult(result)
         }
     }
 
