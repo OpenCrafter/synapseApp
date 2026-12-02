@@ -70,8 +70,9 @@ class FavouritesViewModel @Inject constructor(
     }
 
     fun toggleShowFavouritesInChatList() {
+        if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 val current = _showFavouritesInChatList.value
@@ -91,8 +92,9 @@ class FavouritesViewModel @Inject constructor(
     }
 
     fun toggleShowFavouriteBadge() {
+        if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 val current = _showFavouriteBadge.value
