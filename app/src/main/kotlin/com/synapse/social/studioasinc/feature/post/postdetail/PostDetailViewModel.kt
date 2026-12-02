@@ -225,64 +225,69 @@ class PostDetailViewModel @Inject constructor(
     }
 
     fun toggleCommentReaction(commentId: String, reactionType: ReactionType) {
-        viewModelScope.launch {
-            // Repeated-tap protection: ignore taps while an action for this comment is already in flight.
-            if (_uiState.value.commentActionsLoading.contains(commentId)) return@launch
+        // Guard against duplicate concurrent comment-reaction requests from rapid taps. The check
+        // and the flag assignment are performed synchronously *before* viewModelScope.launch so the
+        // check-and-set is atomic, matching the convention from #1629/#1618/#1619/#1578.
+        if (_uiState.value.commentActionsLoading.contains(commentId)) return
 
-            val currentRootComment = _uiState.value.rootComment
-            val isRootComment = currentRootComment?.id == commentId
-            val wasLiked = currentRootComment?.userReaction == reactionType
+        val currentRootComment = _uiState.value.rootComment
+        val isRootComment = currentRootComment?.id == commentId
+        val wasLiked = currentRootComment?.userReaction == reactionType
 
-            // Optimistic update so the UI reflects the toggle immediately. This matters most for the
-            // root comment (notification entry path), which is rendered from uiState.rootComment and
-            // is not refreshed by the paging reload that invalidateComments() triggers.
-            var optimisticRootComment: CommentWithUser? = null
-            if (isRootComment && currentRootComment != null) {
-                val newReaction = if (wasLiked) null else reactionType
-                val countChange = if (wasLiked) -1 else 1
-                val updatedSummary = currentRootComment.reactionSummary.toMutableMap()
-                if (wasLiked) {
-                    updatedSummary[reactionType] = maxOf(0, updatedSummary[reactionType] ?: 1) - 1
-                } else {
-                    currentRootComment.userReaction?.let { oldType ->
-                        updatedSummary[oldType] = maxOf(0, updatedSummary[oldType] ?: 1) - 1
-                    }
-                    updatedSummary[reactionType] = (updatedSummary[reactionType] ?: 0) + 1
+        // Optimistic update so the UI reflects the toggle immediately. This matters most for the
+        // root comment (notification entry path), which is rendered from uiState.rootComment and
+        // is not refreshed by the paging reload that invalidateComments() triggers.
+        var optimisticRootComment: CommentWithUser? = null
+        if (isRootComment && currentRootComment != null) {
+            val newReaction = if (wasLiked) null else reactionType
+            val countChange = if (wasLiked) -1 else 1
+            val updatedSummary = currentRootComment.reactionSummary.toMutableMap()
+            if (wasLiked) {
+                updatedSummary[reactionType] = maxOf(0, updatedSummary[reactionType] ?: 1) - 1
+            } else {
+                currentRootComment.userReaction?.let { oldType ->
+                    updatedSummary[oldType] = maxOf(0, updatedSummary[oldType] ?: 1) - 1
                 }
-                optimisticRootComment = currentRootComment.copy(
-                    likesCount = maxOf(0, currentRootComment.likesCount + countChange),
-                    userReaction = newReaction,
-                    reactionSummary = updatedSummary
-                )
+                updatedSummary[reactionType] = (updatedSummary[reactionType] ?: 0) + 1
             }
+            optimisticRootComment = currentRootComment.copy(
+                likesCount = maxOf(0, currentRootComment.likesCount + countChange),
+                userReaction = newReaction,
+                reactionSummary = updatedSummary
+            )
+        }
 
-            _uiState.update { it.copy(
-                rootComment = if (isRootComment) optimisticRootComment else it.rootComment,
-                commentActionsLoading = it.commentActionsLoading + commentId
-            )}
+        _uiState.update { it.copy(
+            rootComment = if (isRootComment) optimisticRootComment else it.rootComment,
+            commentActionsLoading = it.commentActionsLoading + commentId
+        )}
 
-            reactionRepository.toggleReaction(commentId, "comment", reactionType).onSuccess { _ ->
-                invalidateComments()
-                // When the toggled comment is the root comment (notification entry path), reload it so
-                // uiState.rootComment reflects the authoritative server state instead of only the paging
-                // list that invalidateComments() refreshes.
-                if (isRootComment) {
-                    runCatching { commentRepository.getComment(commentId) }
-                        .getOrNull()
-                        ?.onSuccess { freshComment ->
-                            _uiState.update { it.copy(rootComment = freshComment) }
-                        }
+        viewModelScope.launch {
+            try {
+                reactionRepository.toggleReaction(commentId, "comment", reactionType).onSuccess { _ ->
+                    invalidateComments()
+                    // When the toggled comment is the root comment (notification entry path), reload it so
+                    // uiState.rootComment reflects the authoritative server state instead of only the paging
+                    // list that invalidateComments() refreshes.
+                    if (isRootComment) {
+                        runCatching { commentRepository.getComment(commentId) }
+                            .getOrNull()
+                            ?.onSuccess { freshComment ->
+                                _uiState.update { it.copy(rootComment = freshComment) }
+                            }
+                    }
+                }.onFailure { e ->
+                    // Revert the optimistic root-comment update on failure so the UI does not show a lie.
+                    if (isRootComment) {
+                        _uiState.update { it.copy(rootComment = currentRootComment) }
+                    }
+                    _uiState.update { it.copy(error = e.message ?: "Failed to update like") }
                 }
+            } finally {
+                // Clear the in-flight flag on both success and failure so a subsequent tap is not
+                // permanently blocked. This is the matching release side of the acquire performed
+                // before launch above.
                 _uiState.update { it.copy(commentActionsLoading = it.commentActionsLoading - commentId) }
-            }.onFailure { e ->
-                // Revert the optimistic root-comment update on failure so the UI does not show a lie.
-                if (isRootComment) {
-                    _uiState.update { it.copy(rootComment = currentRootComment) }
-                }
-                _uiState.update { it.copy(
-                    commentActionsLoading = it.commentActionsLoading - commentId,
-                    error = e.message ?: "Failed to update like"
-                )}
             }
         }
     }
