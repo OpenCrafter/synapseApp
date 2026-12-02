@@ -108,6 +108,9 @@ class LockProfileViewModel @Inject constructor(
             _uiState.update { it.copy(error = "User not logged in") }
             return
         }
+        // Guard against rapid-tap duplicate save requests: ignore a second tap while a save
+        // operation is already in flight.
+        if (_uiState.value.isLoading) return
         val isLocked = _uiState.value.isPrivate
 
         viewModelScope.launch {
