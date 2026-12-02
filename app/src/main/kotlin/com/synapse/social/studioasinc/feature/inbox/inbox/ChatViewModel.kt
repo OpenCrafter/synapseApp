@@ -175,6 +175,11 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
     private val _reportLoading = MutableStateFlow(false)
     val reportLoading: StateFlow<Boolean> = _reportLoading.asStateFlow()
 
+    // True while block/unblock participant is in flight. Prevents duplicate block/unblock requests
+    // from rapid taps while the first operation is still pending.
+    private val _isBlockingParticipant = MutableStateFlow(false)
+    val isBlockingParticipant: StateFlow<Boolean> = _isBlockingParticipant.asStateFlow()
+
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
 
@@ -1311,15 +1316,24 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
         if (participantUserId.isBlank()) {
             return onResult(Result.failure(IllegalStateException("Contact is unavailable")))
         }
+        // Guard against duplicate concurrent block/unblock requests from rapid taps.
+        if (_isBlockingParticipant.value) {
+            return onResult(Result.failure(IllegalStateException("Block/unblock already in progress")))
+        }
+        _isBlockingParticipant.value = true
         viewModelScope.launch {
-            val result = blockUserUseCase(participantUserId)
-            if (result.isSuccess) {
-                // The conversation must show the blocked state immediately, and the messaging layer
-                // must stop accepting messages from this account from this moment on.
-                _chatBlockStatus.value = BlockStatus.BLOCKED_BY_ME
-                chatRepository.invalidateBlockRules()
+            try {
+                val result = blockUserUseCase(participantUserId)
+                if (result.isSuccess) {
+                    // The conversation must show the blocked state immediately, and the messaging layer
+                    // must stop accepting messages from this account from this moment on.
+                    _chatBlockStatus.value = BlockStatus.BLOCKED_BY_ME
+                    chatRepository.invalidateBlockRules()
+                }
+                onResult(result)
+            } finally {
+                _isBlockingParticipant.value = false
             }
-            onResult(result)
         }
     }
 
@@ -1337,14 +1351,23 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
         if (participantUserId.isBlank()) {
             return onResult(Result.failure(IllegalStateException("Contact is unavailable")))
         }
+        // Guard against duplicate concurrent block/unblock requests from rapid taps.
+        if (_isBlockingParticipant.value) {
+            return onResult(Result.failure(IllegalStateException("Block/unblock already in progress")))
+        }
+        _isBlockingParticipant.value = true
         viewModelScope.launch {
-            val result = unblockUserUseCase(participantUserId)
-            if (result.isSuccess) {
-                val status = getBlockStatusUseCase(participantUserId).getOrDefault(BlockStatus.NONE)
-                _chatBlockStatus.value = status
-                chatRepository.invalidateBlockRules()
+            try {
+                val result = unblockUserUseCase(participantUserId)
+                if (result.isSuccess) {
+                    val status = getBlockStatusUseCase(participantUserId).getOrDefault(BlockStatus.NONE)
+                    _chatBlockStatus.value = status
+                    chatRepository.invalidateBlockRules()
+                }
+                onResult(result)
+            } finally {
+                _isBlockingParticipant.value = false
             }
-            onResult(result)
         }
     }
 
