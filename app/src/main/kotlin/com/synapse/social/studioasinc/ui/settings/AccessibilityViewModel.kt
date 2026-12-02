@@ -9,9 +9,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 @HiltViewModel
@@ -51,21 +51,19 @@ class AccessibilityViewModel @Inject constructor(
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
 
-    private val _inFlight = MutableStateFlow(emptySet<String>())
-    val isLoading: StateFlow<Boolean> = _inFlight
-        .map { it.isNotEmpty() }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = false
-        )
+    private val _isLoading = MutableStateFlow(false)
+    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
+    private val _increaseContrastInFlight = AtomicBoolean(false)
+    private val _highContrastTextInFlight = AtomicBoolean(false)
+    private val _reduceAnimationsInFlight = AtomicBoolean(false)
+    private val _autoplayAnimationsInFlight = AtomicBoolean(false)
 
     fun updateIncreaseContrast(enabled: Boolean) {
-        val key = "updateIncreaseContrast"
-        if (_inFlight.value.contains(key)) return
-        _inFlight.value = _inFlight.value + key
+        if (!_increaseContrastInFlight.compareAndSet(false, true)) return
+        _isLoading.value = true
+        _error.value = null
         viewModelScope.launch {
-            _error.value = null
             try {
                 val result = syncAccessibilitySettingsUseCase.updateIncreaseContrast(enabled)
                 result.onFailure { error ->
@@ -76,17 +74,17 @@ class AccessibilityViewModel @Inject constructor(
                 _error.value = "Failed to save increase contrast setting"
                 android.util.Log.e("AccessibilityViewModel", "updateIncreaseContrast failed", e)
             } finally {
-                _inFlight.value = _inFlight.value - key
+                _increaseContrastInFlight.set(false)
+                _isLoading.value = false
             }
         }
     }
 
     fun updateHighContrastText(enabled: Boolean) {
-        val key = "updateHighContrastText"
-        if (_inFlight.value.contains(key)) return
-        _inFlight.value = _inFlight.value + key
+        if (!_highContrastTextInFlight.compareAndSet(false, true)) return
+        _isLoading.value = true
+        _error.value = null
         viewModelScope.launch {
-            _error.value = null
             try {
                 val result = syncAccessibilitySettingsUseCase.updateHighContrastText(enabled)
                 result.onFailure { error ->
@@ -97,17 +95,17 @@ class AccessibilityViewModel @Inject constructor(
                 _error.value = "Failed to save high contrast text setting"
                 android.util.Log.e("AccessibilityViewModel", "updateHighContrastText failed", e)
             } finally {
-                _inFlight.value = _inFlight.value - key
+                _highContrastTextInFlight.set(false)
+                _isLoading.value = false
             }
         }
     }
 
     fun updateReduceAnimations(enabled: Boolean) {
-        val key = "updateReduceAnimations"
-        if (_inFlight.value.contains(key)) return
-        _inFlight.value = _inFlight.value + key
+        if (!_reduceAnimationsInFlight.compareAndSet(false, true)) return
+        _isLoading.value = true
+        _error.value = null
         viewModelScope.launch {
-            _error.value = null
             try {
                 val result = syncAccessibilitySettingsUseCase.updateReduceAnimations(enabled)
                 result.onFailure { error ->
@@ -118,17 +116,17 @@ class AccessibilityViewModel @Inject constructor(
                 _error.value = "Failed to save reduce animations setting"
                 android.util.Log.e("AccessibilityViewModel", "updateReduceAnimations failed", e)
             } finally {
-                _inFlight.value = _inFlight.value - key
+                _reduceAnimationsInFlight.set(false)
+                _isLoading.value = false
             }
         }
     }
 
     fun updateAutoplayAnimations(enabled: Boolean) {
-        val key = "updateAutoplayAnimations"
-        if (_inFlight.value.contains(key)) return
-        _inFlight.value = _inFlight.value + key
+        if (!_autoplayAnimationsInFlight.compareAndSet(false, true)) return
+        _isLoading.value = true
+        _error.value = null
         viewModelScope.launch {
-            _error.value = null
             try {
                 val result = syncAccessibilitySettingsUseCase.updateAutoplayAnimations(enabled)
                 result.onFailure { error ->
@@ -139,7 +137,8 @@ class AccessibilityViewModel @Inject constructor(
                 _error.value = "Failed to save autoplay animations setting"
                 android.util.Log.e("AccessibilityViewModel", "updateAutoplayAnimations failed", e)
             } finally {
-                _inFlight.value = _inFlight.value - key
+                _autoplayAnimationsInFlight.set(false)
+                _isLoading.value = false
             }
         }
     }
