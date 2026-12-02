@@ -327,10 +327,12 @@ class CreateGroupViewModel @Inject constructor(
         if (_saveStatus.value is GroupHubSaveStatus.Saving) return
         _saveStatus.value = GroupHubSaveStatus.Saving
         viewModelScope.launch {
-            chatRepository.removeGroupMember(chatId, userId).onSuccess {
+            val result = chatRepository.removeGroupMember(chatId, userId)
+            result.onSuccess {
                 loadGroupMembers(chatId)
                 _saveStatus.value = GroupHubSaveStatus.Success()
-            }.onFailure { error ->
+            }
+            result.onFailure { error ->
                 _error.value = GroupCreationError.UPDATE_MEMBER_FAILED
                 _saveStatus.value = GroupHubSaveStatus.Failure(error.message ?: "Failed to remove member")
             }
