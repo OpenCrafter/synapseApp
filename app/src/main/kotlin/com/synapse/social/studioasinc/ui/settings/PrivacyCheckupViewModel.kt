@@ -57,8 +57,9 @@ class PrivacyCheckupViewModel @Inject constructor(
     }
 
     fun setSilenceUnknownCallers(enabled: Boolean) {
+        if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 settingsRepository.setSilenceUnknownCallers(enabled)
