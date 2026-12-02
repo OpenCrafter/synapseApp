@@ -39,6 +39,12 @@ class FavouritesViewModel @Inject constructor(
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
+    // Separate guard flag for toggle operations, isolated from _isLoading which is
+    // also written by the loadFavouritesSettings collector (which would otherwise
+    // reset the guard mid-flight when a repository write triggers a flow emission).
+    private val _isToggling = MutableStateFlow(false)
+    val isToggling: StateFlow<Boolean> = _isToggling.asStateFlow()
+
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
 
@@ -70,9 +76,11 @@ class FavouritesViewModel @Inject constructor(
     }
 
     fun toggleShowFavouritesInChatList() {
+        if (_isToggling.value) return
+        _isToggling.value = true
+        _isLoading.value = true
+        _error.value = null
         viewModelScope.launch {
-            _isLoading.value = true
-            _error.value = null
             try {
                 val current = _showFavouritesInChatList.value
                 settingsRepository.setShowFavouritesInChatList(!current)
@@ -85,15 +93,18 @@ class FavouritesViewModel @Inject constructor(
                 _error.value = "Failed to update show favourites in chat list"
                 Log.e("FavouritesViewModel", "Failed to update show favourites in chat list", e)
             } finally {
+                _isToggling.value = false
                 _isLoading.value = false
             }
         }
     }
 
     fun toggleShowFavouriteBadge() {
+        if (_isToggling.value) return
+        _isToggling.value = true
+        _isLoading.value = true
+        _error.value = null
         viewModelScope.launch {
-            _isLoading.value = true
-            _error.value = null
             try {
                 val current = _showFavouriteBadge.value
                 settingsRepository.setShowFavouriteBadge(!current)
@@ -103,6 +114,7 @@ class FavouritesViewModel @Inject constructor(
                 _error.value = "Failed to update show favourite badge"
                 Log.e("FavouritesViewModel", "Failed to update show favourite badge", e)
             } finally {
+                _isToggling.value = false
                 _isLoading.value = false
             }
         }
