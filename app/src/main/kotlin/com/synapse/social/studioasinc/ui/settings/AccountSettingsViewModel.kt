@@ -57,8 +57,9 @@ class AccountSettingsViewModel @Inject constructor(
     }
 
     fun toggleSecurityNotifications(enabled: Boolean) {
+        if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             // Optimistic update
             _securityNotificationsEnabled.value = enabled
 
@@ -74,57 +75,65 @@ class AccountSettingsViewModel @Inject constructor(
     }
 
     private fun loadLinkedAccounts() {
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
-            accountRepository.getLinkedIdentities()
-                .onSuccess { providers ->
-                    _linkedAccounts.value = LinkedAccountsState(
-                        googleLinked = providers.contains("google"),
-                        facebookLinked = providers.contains("facebook"),
-                        appleLinked = providers.contains("apple")
-                    )
-                    android.util.Log.d("AccountSettingsViewModel", "Loaded ${providers.size} linked accounts")
-                    _isLoading.value = false
-                }
-                .onFailure { e ->
-                    android.util.Log.e("AccountSettingsViewModel", "Failed to load linked accounts", e)
-                    _error.value = "Failed to load linked accounts: ${e.message}"
-                    _isLoading.value = false
-                }
+            refreshLinkedAccounts()
+            _isLoading.value = false
+        }
+    }
+
+    private suspend fun refreshLinkedAccounts() {
+        val result = accountRepository.getLinkedIdentities()
+        if (result.isSuccess) {
+            val providers = result.getOrElse { emptyList<String>() }
+            _linkedAccounts.value = LinkedAccountsState(
+                googleLinked = providers.contains("google"),
+                facebookLinked = providers.contains("facebook"),
+                appleLinked = providers.contains("apple")
+            )
+            android.util.Log.d("AccountSettingsViewModel", "Loaded ${providers.size} linked accounts")
+        } else {
+            val e = result.exceptionOrNull()
+            android.util.Log.e("AccountSettingsViewModel", "Failed to load linked accounts", e)
+            _error.value = "Failed to load linked accounts: ${e?.message}"
         }
     }
 
     fun connectSocialAccount(provider: SocialProvider) {
+        if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
 
-            accountRepository.linkIdentity(provider)
-                .onSuccess {
-                    loadLinkedAccounts()
-                }
-                .onFailure { e ->
-                    android.util.Log.e("AccountSettingsViewModel", "Failed to connect $provider", e)
-                    _error.value = "Failed to connect ${provider.displayName}: ${e.message}"
-                    _isLoading.value = false
-                }
+            val result = accountRepository.linkIdentity(provider)
+            if (result.isSuccess) {
+                refreshLinkedAccounts()
+                _isLoading.value = false
+            } else {
+                val e = result.exceptionOrNull()
+                android.util.Log.e("AccountSettingsViewModel", "Failed to connect $provider", e)
+                _error.value = "Failed to connect ${provider.displayName}: ${e?.message}"
+                _isLoading.value = false
+            }
         }
     }
 
     fun disconnectSocialAccount(provider: SocialProvider) {
+        if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
 
-            accountRepository.unlinkIdentity(provider)
-                .onSuccess {
-                    loadLinkedAccounts()
-                }
-                .onFailure { e ->
-                    android.util.Log.e("AccountSettingsViewModel", "Failed to disconnect $provider", e)
-                    _error.value = "Failed to disconnect ${provider.displayName}: ${e.message}"
-                    _isLoading.value = false
-                }
+            val result = accountRepository.unlinkIdentity(provider)
+            if (result.isSuccess) {
+                refreshLinkedAccounts()
+                _isLoading.value = false
+            } else {
+                val e = result.exceptionOrNull()
+                android.util.Log.e("AccountSettingsViewModel", "Failed to disconnect $provider", e)
+                _error.value = "Failed to disconnect ${provider.displayName}: ${e?.message}"
+                _isLoading.value = false
+            }
         }
     }
 
@@ -138,29 +147,27 @@ class AccountSettingsViewModel @Inject constructor(
     }
 
     fun changeEmail(newEmail: String, password: String) {
+        if (_isLoading.value) return
+        _error.value = null
+
+        if (!isValidEmail(newEmail)) {
+            _error.value = "Invalid email format"
+            return
+        }
+
+        if (password.isBlank()) {
+            _error.value = "Password is required"
+            return
+        }
+
+        val currentEmail = authRepository.getCurrentUserEmail()
+        if (currentEmail == null) {
+            _error.value = "User email not found. Please sign in again."
+            return
+        }
+
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
-            _error.value = null
-
-            if (!isValidEmail(newEmail)) {
-                _error.value = "Invalid email format"
-                _isLoading.value = false
-                return@launch
-            }
-
-            if (password.isBlank()) {
-                _error.value = "Password is required"
-                _isLoading.value = false
-                return@launch
-            }
-
-            val currentEmail = authRepository.getCurrentUserEmail()
-            if (currentEmail == null) {
-                _error.value = "User email not found. Please sign in again."
-                _isLoading.value = false
-                return@launch
-            }
-
             // Verify password by re-authenticating
             authRepository.signIn(currentEmail, password)
                 .onSuccess {
@@ -199,35 +206,32 @@ class AccountSettingsViewModel @Inject constructor(
     }
 
     fun changePassword(currentPassword: String, newPassword: String, confirmPassword: String) {
+        if (_isLoading.value) return
+        _error.value = null
+
+        if (currentPassword.isBlank()) {
+            _error.value = "Current password is required"
+            return
+        }
+
+        if (newPassword.length < 8) {
+            _error.value = "New password must be at least 8 characters"
+            return
+        }
+
+        if (newPassword != confirmPassword) {
+            _error.value = "Passwords do not match"
+            return
+        }
+
+        val email = authRepository.getCurrentUserEmail()
+        if (email == null) {
+            _error.value = "User email not found. Please sign in again."
+            return
+        }
+
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
-            _error.value = null
-
-            if (currentPassword.isBlank()) {
-                _error.value = "Current password is required"
-                _isLoading.value = false
-                return@launch
-            }
-
-            if (newPassword.length < 8) {
-                _error.value = "New password must be at least 8 characters"
-                _isLoading.value = false
-                return@launch
-            }
-
-            if (newPassword != confirmPassword) {
-                _error.value = "Passwords do not match"
-                _isLoading.value = false
-                return@launch
-            }
-
-            val email = authRepository.getCurrentUserEmail()
-            if (email == null) {
-                _error.value = "User email not found. Please sign in again."
-                _isLoading.value = false
-                return@launch
-            }
-
             // Verify current password
             authRepository.signIn(email, currentPassword)
                 .onSuccess {
@@ -276,8 +280,9 @@ class AccountSettingsViewModel @Inject constructor(
     }
 
     fun deleteAccount(confirmationText: String) {
+        if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
 
             if (confirmationText != DELETE_ACCOUNT_CONFIRMATION) {
