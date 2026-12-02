@@ -90,6 +90,8 @@ class CreateGroupViewModel @Inject constructor(
     val isLoadingRequests: StateFlow<Boolean> = _isLoadingRequests.asStateFlow()
     private val _isUpdatingInvite = MutableStateFlow(false)
     val isUpdatingInvite: StateFlow<Boolean> = _isUpdatingInvite.asStateFlow()
+    private val _isRemovingMember = MutableStateFlow(false)
+    val isRemovingMember: StateFlow<Boolean> = _isRemovingMember.asStateFlow()
 
     private val _requestActionInProgress = MutableStateFlow<Set<String>>(emptySet())
     val requestActionInProgress: StateFlow<Set<String>> = _requestActionInProgress.asStateFlow()
@@ -323,15 +325,23 @@ class CreateGroupViewModel @Inject constructor(
 
     fun removeGroupMember(userId: String) {
         val chatId = _createdChatId.value ?: return
+        if (_isRemovingMember.value) return
+        _isRemovingMember.value = true
         _saveStatus.value = GroupHubSaveStatus.Saving
         viewModelScope.launch {
-            chatRepository.removeGroupMember(chatId, userId).onSuccess {
-                loadGroupMembers(chatId)
-                _saveStatus.value = GroupHubSaveStatus.Success()
-            }.onFailure { error ->
-                _error.value = GroupCreationError.UPDATE_MEMBER_FAILED
-                _saveStatus.value = GroupHubSaveStatus.Failure(error.message ?: "Failed to remove member")
-            }
+            try {
+                val result = chatRepository.removeGroupMember(chatId, userId)
+                result.onSuccess {
+                    loadGroupMembers(chatId)
+                    _saveStatus.value = GroupHubSaveStatus.Success()
+                }
+                result.onFailure { error ->
+                    _error.value = GroupCreationError.UPDATE_MEMBER_FAILED
+                    _saveStatus.value = GroupHubSaveStatus.Failure(error.message ?: "Failed to remove member")
+                }
+            } finally {
+                _isRemovingMember.value = false
             }
         }
     }
+}
