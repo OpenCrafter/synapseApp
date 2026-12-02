@@ -722,12 +722,14 @@ class ProfileViewModel @Inject constructor(
     fun lockProfile(isLocked: Boolean) {
         // Guard against duplicate concurrent lock/unlock requests from rapid taps.
         if (_state.value.isLockingProfile) return
+        val currentUserId = _state.value.currentUserId
+        if (currentUserId.isBlank()) return
         // Mark in flight synchronously before launching so a near-simultaneous second tap cannot pass
         // the guard before the coroutine sets the marker (TOCTOU).
         _state.update { it.copy(isLockingProfile = true) }
         viewModelScope.launch {
             try {
-                lockProfileUseCase(_state.value.currentUserId, isLocked).collect {}
+                lockProfileUseCase(currentUserId, isLocked).collect {}
             } finally {
                 _state.update { it.copy(isLockingProfile = false) }
             }
@@ -737,12 +739,14 @@ class ProfileViewModel @Inject constructor(
     fun archiveProfile(isArchived: Boolean) {
         // Guard against duplicate concurrent archive/restore requests from rapid taps.
         if (_state.value.isArchivingProfile) return
+        val currentUserId = _state.value.currentUserId
+        if (currentUserId.isBlank()) return
         // Mark in flight synchronously before launching so a near-simultaneous second tap cannot pass
         // the guard before the coroutine sets the marker (TOCTOU).
         _state.update { it.copy(isArchivingProfile = true) }
         viewModelScope.launch {
             try {
-                archiveProfileUseCase(_state.value.currentUserId, isArchived).collect {}
+                archiveProfileUseCase(currentUserId, isArchived).collect {}
             } finally {
                 _state.update { it.copy(isArchivingProfile = false) }
             }
