@@ -95,8 +95,8 @@ class PrivacySecurityViewModel @Inject constructor(
 
     fun setLastSeenVisibility(visibility: LastSeenVisibility) {
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 settingsRepository.setLastSeenVisibility(visibility)
@@ -112,8 +112,8 @@ class PrivacySecurityViewModel @Inject constructor(
 
     fun setProfilePhotoVisibility(visibility: ProfilePhotoVisibility) {
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 settingsRepository.setProfilePhotoVisibility(visibility)
@@ -129,8 +129,8 @@ class PrivacySecurityViewModel @Inject constructor(
 
     fun setAboutVisibility(visibility: AboutVisibility) {
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 settingsRepository.setAboutVisibility(visibility)
@@ -146,8 +146,8 @@ class PrivacySecurityViewModel @Inject constructor(
 
     fun setStatusVisibility(visibility: StatusVisibility) {
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 settingsRepository.setStatusVisibility(visibility)
@@ -163,8 +163,8 @@ class PrivacySecurityViewModel @Inject constructor(
 
     fun setProfileVisibility(visibility: ProfileVisibility) {
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 settingsRepository.setProfileVisibility(visibility)
@@ -180,8 +180,8 @@ class PrivacySecurityViewModel @Inject constructor(
 
     fun setContentVisibility(visibility: ContentVisibility) {
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 settingsRepository.setContentVisibility(visibility)
@@ -197,8 +197,8 @@ class PrivacySecurityViewModel @Inject constructor(
 
     fun setGroupPrivacy(privacy: GroupPrivacy) {
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 settingsRepository.setGroupPrivacy(privacy)
@@ -214,8 +214,8 @@ class PrivacySecurityViewModel @Inject constructor(
 
     fun setDisappearingMessagesTimer(timer: String) {
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 _disappearingMessagesTimer.value = timer
@@ -232,8 +232,8 @@ class PrivacySecurityViewModel @Inject constructor(
 
     fun setTwoFactorEnabled(enabled: Boolean) {
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 if (enabled) {
@@ -254,8 +254,8 @@ class PrivacySecurityViewModel @Inject constructor(
 
     fun setBiometricLockEnabled(enabled: Boolean) {
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 if (enabled && !canAuthenticateBiometrics()) {
@@ -275,8 +275,8 @@ class PrivacySecurityViewModel @Inject constructor(
 
     fun setReadReceiptsEnabled(enabled: Boolean) {
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 settingsRepository.setReadReceiptsEnabled(enabled)
@@ -292,8 +292,8 @@ class PrivacySecurityViewModel @Inject constructor(
 
     fun setAppLockEnabled(enabled: Boolean) {
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 if (enabled && !canAuthenticateBiometrics()) {
@@ -312,8 +312,8 @@ class PrivacySecurityViewModel @Inject constructor(
 
     fun setChatLockEnabled(enabled: Boolean) {
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 if (enabled && !canAuthenticateBiometrics()) {
