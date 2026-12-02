@@ -45,6 +45,7 @@ class SettingsViewModel @Inject constructor(
     val isUpdatingProvider: StateFlow<Boolean> = _isUpdatingProvider.asStateFlow()
 
     fun resetE2EE() {
+        if (_isResettingE2EE.value) return
         viewModelScope.launch {
             _isResettingE2EE.value = true
             try {
