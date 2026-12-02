@@ -548,23 +548,33 @@ class GroupInfoViewModel @Inject constructor(
 
     fun removeMember(userId: String, onResult: (Boolean) -> Unit = {}) {
         val chatId = currentChatId ?: return
+        // Guard against duplicate concurrent remove requests from rapid taps.
+        if (_uiState.value.isRemoving) return
         _uiState.value = _uiState.value.copy(isRemoving = true)
         viewModelScope.launch {
-            chatRepository.removeGroupMember(chatId, userId)
-                .onSuccess {
-                    val remaining = _uiState.value.members.filterNot { it.first.uid == userId }
-                    _uiState.value = _uiState.value.copy(
-                        members = remaining,
-                        filteredMembers = _uiState.value.filteredMembers.filterNot { it.first.uid == userId },
-                        errorRes = null,
-                        isRemoving = false
-                    )
-                    onResult(true)
+            try {
+                chatRepository.removeGroupMember(chatId, userId)
+                    .onSuccess {
+                        val remaining = _uiState.value.members.filterNot { it.first.uid == userId }
+                        _uiState.value = _uiState.value.copy(
+                            members = remaining,
+                            filteredMembers = _uiState.value.filteredMembers.filterNot { it.first.uid == userId },
+                            errorRes = null,
+                            isRemoving = false
+                        )
+                        onResult(true)
+                    }
+                    .onFailure {
+                        _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_member_update, isRemoving = false)
+                        onResult(false)
+                    }
+            } finally {
+                // Always reset isRemoving, even if removeGroupMember throws instead of
+                // returning Result.failure, so the Remove button and dialog are not bricked.
+                if (_uiState.value.isRemoving) {
+                    _uiState.value = _uiState.value.copy(isRemoving = false)
                 }
-                .onFailure {
-                    _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_member_update, isRemoving = false)
-                    onResult(false)
-                }
+            }
         }
     }
 
