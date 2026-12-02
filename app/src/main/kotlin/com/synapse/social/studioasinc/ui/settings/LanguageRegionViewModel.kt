@@ -193,8 +193,8 @@ class LanguageRegionViewModel @Inject constructor(
 
     fun setLanguage(languageOption: LanguageOption) {
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 // Save language preference
