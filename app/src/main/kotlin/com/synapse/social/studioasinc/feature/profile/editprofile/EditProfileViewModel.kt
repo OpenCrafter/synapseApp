@@ -520,10 +520,10 @@ class EditProfileViewModel @Inject constructor(
             return
         }
 
-        if (state.isSaving) return
+        if (_uiState.value.isSaving) return
+        _uiState.update { it.copy(isSaving = true, error = null) }
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isSaving = true, error = null) }
             val userId = repository.getCurrentUserId()
 
             if (userId == null) {
