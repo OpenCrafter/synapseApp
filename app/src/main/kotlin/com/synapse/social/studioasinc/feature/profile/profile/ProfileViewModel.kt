@@ -122,6 +122,12 @@ data class ProfileScreenState(
     val postSummary: String? = null,
     val summaryError: String? = null,
     val navigateToLockProfile: Boolean = false,
+    // True while a lock/unlock profile action is in flight; used to disable the action button and
+    // prevent duplicate requests on rapid tap.
+    val isLockingProfile: Boolean = false,
+    // True while an archive/restore profile action is in flight; used to disable the action button and
+    // prevent duplicate requests on rapid tap.
+    val isArchivingProfile: Boolean = false,
     val isRemovingPhoto: Boolean = false,
     val profilePhotoRemoved: Boolean = false,
     val coverPhotoRemoved: Boolean = false,
@@ -714,14 +720,32 @@ class ProfileViewModel @Inject constructor(
     }
 
     fun lockProfile(isLocked: Boolean) {
+        // Guard against duplicate concurrent lock/unlock requests from rapid taps.
+        if (_state.value.isLockingProfile) return
+        // Mark in flight synchronously before launching so a near-simultaneous second tap cannot pass
+        // the guard before the coroutine sets the marker (TOCTOU).
+        _state.update { it.copy(isLockingProfile = true) }
         viewModelScope.launch {
-            lockProfileUseCase(_state.value.currentUserId, isLocked).collect {}
+            try {
+                lockProfileUseCase(_state.value.currentUserId, isLocked).collect {}
+            } finally {
+                _state.update { it.copy(isLockingProfile = false) }
+            }
         }
     }
 
     fun archiveProfile(isArchived: Boolean) {
+        // Guard against duplicate concurrent archive/restore requests from rapid taps.
+        if (_state.value.isArchivingProfile) return
+        // Mark in flight synchronously before launching so a near-simultaneous second tap cannot pass
+        // the guard before the coroutine sets the marker (TOCTOU).
+        _state.update { it.copy(isArchivingProfile = true) }
         viewModelScope.launch {
-            archiveProfileUseCase(_state.value.currentUserId, isArchived).collect {}
+            try {
+                archiveProfileUseCase(_state.value.currentUserId, isArchived).collect {}
+            } finally {
+                _state.update { it.copy(isArchivingProfile = false) }
+            }
         }
     }
 
