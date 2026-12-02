@@ -773,8 +773,10 @@ class ProfileViewModel @Inject constructor(
     fun muteUser(mutedUserId: String) {
         // Guard against duplicate concurrent mute requests from rapid taps.
         if (_state.value.isMuting) return
+        // Mark in flight synchronously before launching so a near-simultaneous second tap cannot pass
+        // the guard before the coroutine sets the marker (TOCTOU). Mirrors votePoll()/toggleSave()/reportUser() convention.
+        _state.update { it.copy(isMuting = true) }
         viewModelScope.launch {
-            _state.update { it.copy(isMuting = true) }
             try {
                 muteUserUseCase(_state.value.currentUserId, mutedUserId).collect {}
             } finally {
