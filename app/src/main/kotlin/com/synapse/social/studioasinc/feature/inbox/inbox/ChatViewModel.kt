@@ -1283,7 +1283,7 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
             return onResult(Result.failure(IllegalArgumentException("A report reason is required")))
         }
         // Guard against duplicate concurrent report requests from rapid taps.
-        if (_reportLoading.value) return onResult(Result.failure(IllegalStateException("Report already in progress")))
+        if (_reportLoading.value) return
         _reportLoading.value = true
         viewModelScope.launch {
             try {
