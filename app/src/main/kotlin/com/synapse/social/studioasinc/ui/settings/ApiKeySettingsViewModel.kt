@@ -73,6 +73,8 @@ class ApiKeySettingsViewModel @Inject constructor(
             return
         }
 
+        if (_isLoading.value) return
+
         _addApiKeyStatus.value = AddApiKeyStatus.Adding
         viewModelScope.launch {
             _isLoading.value = true
@@ -128,6 +130,7 @@ class ApiKeySettingsViewModel @Inject constructor(
     }
 
     fun updatePreferredProvider(provider: String) {
+        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             try {
@@ -142,6 +145,7 @@ class ApiKeySettingsViewModel @Inject constructor(
     }
 
     fun updateFallbackSetting(fallbackToPlatform: Boolean) {
+        if (_isLoading.value) return
         viewModelScope.launch {
              _isLoading.value = true
              try {
@@ -156,12 +160,16 @@ class ApiKeySettingsViewModel @Inject constructor(
     }
 
     fun updateCustomModel(model: String?) {
+        if (_isLoading.value) return
         viewModelScope.launch {
+            _isLoading.value = true
             try {
                 apiKeySettingsService.updateCustomModel(model)
                 _providerSettings.value = apiKeySettingsService.getProviderSettings()
             } catch (e: Exception) {
                 _error.value = "Failed to update custom model"
+            } finally {
+                _isLoading.value = false
             }
         }
     }
