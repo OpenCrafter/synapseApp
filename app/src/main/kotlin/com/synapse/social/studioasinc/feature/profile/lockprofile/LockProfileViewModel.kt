@@ -82,17 +82,28 @@ class LockProfileViewModel @Inject constructor(
     }
 
     fun respondToRequest(requesterUid: String, accept: Boolean) {
+        // Guard against duplicate concurrent respond-to-request calls from rapid taps.
+        if (_uiState.value.respondingToRequestId != null) return
+        _uiState.update { it.copy(respondingToRequestId = requesterUid, requestsError = null) }
         viewModelScope.launch {
-            _uiState.update { it.copy(respondingToRequestId = requesterUid, requestsError = null) }
-            respondToFollowRequestUseCase(requesterUid, accept).onSuccess {
-                _uiState.update { state ->
-                    state.copy(
-                        followRequests = state.followRequests.filterNot { it.requesterId == requesterUid },
-                        respondingToRequestId = null
-                    )
+            try {
+                respondToFollowRequestUseCase(requesterUid, accept).onSuccess {
+                    _uiState.update { state ->
+                        state.copy(
+                            followRequests = state.followRequests.filterNot { it.requesterId == requesterUid },
+                            respondingToRequestId = null
+                        )
+                    }
+                }.onFailure { error ->
+                    _uiState.update { it.copy(respondingToRequestId = null, requestsError = error.message) }
                 }
-            }.onFailure { error ->
-                _uiState.update { it.copy(respondingToRequestId = null, requestsError = error.message) }
+            } finally {
+                // Clear in-flight marker if still set for this requester
+                _uiState.update { state ->
+                    if (state.respondingToRequestId == requesterUid) {
+                        state.copy(respondingToRequestId = null)
+                    } else state
+                }
             }
         }
     }
