@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -25,8 +26,14 @@ class ChatSettingsViewModel @Inject constructor(
     private val syncChatSettingsUseCase: SyncChatSettingsUseCase
 ) : ViewModel() {
 
-    private val _isLoading = MutableStateFlow(false)
-    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+    private val _inFlight = MutableStateFlow(emptySet<String>())
+    val isLoading: StateFlow<Boolean> = _inFlight
+        .map { it.isNotEmpty() }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = false
+        )
 
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
@@ -96,9 +103,10 @@ class ChatSettingsViewModel @Inject constructor(
         )
 
     fun updateChatFontScale(scale: Float) {
-        if (_isLoading.value) return
+        val key = "updateChatFontScale"
+        if (_inFlight.value.contains(key)) return
+        _inFlight.value = _inFlight.value + key
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 val result = syncChatSettingsUseCase.updateFontScale(scale)
@@ -110,15 +118,16 @@ class ChatSettingsViewModel @Inject constructor(
                 _error.value = "Failed to save chat font scale"
                 Log.e("ChatSettingsViewModel", "updateFontScale failed", e)
             } finally {
-                _isLoading.value = false
+                _inFlight.value = _inFlight.value - key
             }
         }
     }
 
     fun updateChatMessageCornerRadius(radius: Int) {
-        if (_isLoading.value) return
+        val key = "updateChatMessageCornerRadius"
+        if (_inFlight.value.contains(key)) return
+        _inFlight.value = _inFlight.value + key
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 val result = syncChatSettingsUseCase.updateMessageCornerRadius(radius)
@@ -130,15 +139,16 @@ class ChatSettingsViewModel @Inject constructor(
                 _error.value = "Failed to save chat message corner radius"
                 Log.e("ChatSettingsViewModel", "updateMessageCornerRadius failed", e)
             } finally {
-                _isLoading.value = false
+                _inFlight.value = _inFlight.value - key
             }
         }
     }
 
     fun updateChatThemePreset(preset: ChatThemePreset) {
-        if (_isLoading.value) return
+        val key = "updateChatThemePreset"
+        if (_inFlight.value.contains(key)) return
+        _inFlight.value = _inFlight.value + key
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 val result = syncChatSettingsUseCase.updateThemePreset(preset)
@@ -150,15 +160,16 @@ class ChatSettingsViewModel @Inject constructor(
                 _error.value = "Failed to save chat theme preset"
                 Log.e("ChatSettingsViewModel", "updateThemePreset failed", e)
             } finally {
-                _isLoading.value = false
+                _inFlight.value = _inFlight.value - key
             }
         }
     }
 
     fun updateChatWallpaperType(type: WallpaperType) {
-        if (_isLoading.value) return
+        val key = "updateChatWallpaperType"
+        if (_inFlight.value.contains(key)) return
+        _inFlight.value = _inFlight.value + key
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 val result = syncChatSettingsUseCase.updateWallpaperType(type)
@@ -170,16 +181,17 @@ class ChatSettingsViewModel @Inject constructor(
                 _error.value = "Failed to save chat wallpaper type"
                 Log.e("ChatSettingsViewModel", "updateWallpaperType failed", e)
             } finally {
-                _isLoading.value = false
+                _inFlight.value = _inFlight.value - key
             }
         }
     }
 
 
     fun updateChatWallpaperValue(value: String?) {
-        if (_isLoading.value) return
+        val key = "updateChatWallpaperValue"
+        if (_inFlight.value.contains(key)) return
+        _inFlight.value = _inFlight.value + key
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 val result = syncChatSettingsUseCase.updateWallpaperValue(value)
@@ -191,15 +203,16 @@ class ChatSettingsViewModel @Inject constructor(
                 _error.value = "Failed to save chat wallpaper value"
                 Log.e("ChatSettingsViewModel", "updateWallpaperValue failed", e)
             } finally {
-                _isLoading.value = false
+                _inFlight.value = _inFlight.value - key
             }
         }
     }
 
     fun updateChatWallpaperBlur(blur: Float) {
-        if (_isLoading.value) return
+        val key = "updateChatWallpaperBlur"
+        if (_inFlight.value.contains(key)) return
+        _inFlight.value = _inFlight.value + key
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 val result = syncChatSettingsUseCase.updateWallpaperBlur(blur)
@@ -211,15 +224,16 @@ class ChatSettingsViewModel @Inject constructor(
                 _error.value = "Failed to save chat wallpaper blur"
                 Log.e("ChatSettingsViewModel", "updateWallpaperBlur failed", e)
             } finally {
-                _isLoading.value = false
+                _inFlight.value = _inFlight.value - key
             }
         }
     }
 
     fun updateChatListLayout(layout: ChatListLayout) {
-        if (_isLoading.value) return
+        val key = "updateChatListLayout"
+        if (_inFlight.value.contains(key)) return
+        _inFlight.value = _inFlight.value + key
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 val result = syncChatSettingsUseCase.updateListLayout(layout)
@@ -231,15 +245,16 @@ class ChatSettingsViewModel @Inject constructor(
                 _error.value = "Failed to save chat list layout"
                 Log.e("ChatSettingsViewModel", "updateListLayout failed", e)
             } finally {
-                _isLoading.value = false
+                _inFlight.value = _inFlight.value - key
             }
         }
     }
 
     fun updateChatSwipeGesture(gesture: ChatSwipeGesture) {
-        if (_isLoading.value) return
+        val key = "updateChatSwipeGesture"
+        if (_inFlight.value.contains(key)) return
+        _inFlight.value = _inFlight.value + key
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 val result = syncChatSettingsUseCase.updateSwipeGesture(gesture)
@@ -251,19 +266,24 @@ class ChatSettingsViewModel @Inject constructor(
                 _error.value = "Failed to save chat swipe gesture"
                 Log.e("ChatSettingsViewModel", "updateSwipeGesture failed", e)
             } finally {
-                _isLoading.value = false
+                _inFlight.value = _inFlight.value - key
             }
         }
     }
 
     fun updateThemeMode(mode: ThemeMode) {
-        if (_isLoading.value) return
+        val key = "updateThemeMode"
+        if (_inFlight.value.contains(key)) return
+        _inFlight.value = _inFlight.value + key
         viewModelScope.launch {
-            _isLoading.value = true
+            _error.value = null
             try {
                 observeChatSettingsUseCase.updateThemeMode(mode)
+            } catch (e: Exception) {
+                _error.value = "Failed to save theme mode"
+                Log.e("ChatSettingsViewModel", "updateThemeMode failed", e)
             } finally {
-                _isLoading.value = false
+                _inFlight.value = _inFlight.value - key
             }
         }
     }
