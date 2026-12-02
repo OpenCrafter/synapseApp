@@ -45,6 +45,8 @@ data class ChatInfoUiState(
     val isMuteUpdating: Boolean = false,
     /** True while the chat lock/unlock operation is in flight; used to disable the toggle switch. */
     val isLocking: Boolean = false,
+    /** True while a block/unblock operation is in flight; used to guard against rapid-tap duplicate requests. */
+    val isBlockingUser: Boolean = false,
     val disappearingMode: DisappearingMode = DisappearingMode.OFF,
     val isDisappearingModeUpdating: Boolean = false,
     val mediaCount: Int = 0,
@@ -342,26 +344,33 @@ class ChatInfoViewModel @Inject constructor(
             onResult(Result.failure(IllegalArgumentException("userId is blank")))
             return
         }
+        // Guard against duplicate concurrent block/unblock requests from rapid taps.
+        if (_uiState.value.isBlockingUser) return
         val currentlyBlocked = _uiState.value.isBlocked
+        _uiState.update { it.copy(isBlockingUser = true) }
         viewModelScope.launch {
-            val result = if (currentlyBlocked) {
-                unblockUserUseCase(userId)
-            } else {
-                blockUserUseCase(userId)
-            }
-            if (result.isSuccess) {
-                _uiState.update {
-                    it.copy(
-                        isBlocked = !currentlyBlocked,
-                        userMessageRes = if (currentlyBlocked) R.string.chat_info_msg_unblocked else R.string.chat_info_msg_blocked
-                    )
+            try {
+                val result = if (currentlyBlocked) {
+                    unblockUserUseCase(userId)
+                } else {
+                    blockUserUseCase(userId)
                 }
-            } else {
-                _uiState.update {
-                    it.copy(errorMessageRes = if (currentlyBlocked) R.string.chat_info_error_unblock else R.string.chat_info_error_block)
+                if (result.isSuccess) {
+                    _uiState.update {
+                        it.copy(
+                            isBlocked = !currentlyBlocked,
+                            userMessageRes = if (currentlyBlocked) R.string.chat_info_msg_unblocked else R.string.chat_info_msg_blocked
+                        )
+                    }
+                } else {
+                    _uiState.update {
+                        it.copy(errorMessageRes = if (currentlyBlocked) R.string.chat_info_error_unblock else R.string.chat_info_error_block)
+                    }
                 }
+                onResult(result)
+            } finally {
+                _uiState.update { it.copy(isBlockingUser = false) }
             }
-            onResult(result)
         }
     }
 
