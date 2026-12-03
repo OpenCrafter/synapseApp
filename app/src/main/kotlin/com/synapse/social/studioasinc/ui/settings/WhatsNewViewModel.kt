@@ -72,6 +72,7 @@ class WhatsNewViewModel @Inject constructor(
     }
 
     private fun load(forceRefresh: Boolean) {
+        if (_uiState.value.isLoading || _uiState.value.isRefreshing) return
         viewModelScope.launch {
             _uiState.update {
                 if (forceRefresh) it.copy(isRefreshing = true) else it.copy(isLoading = true)
