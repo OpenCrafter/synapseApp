@@ -82,8 +82,10 @@ class LockProfileViewModel @Inject constructor(
     }
 
     fun respondToRequest(requesterUid: String, accept: Boolean) {
+        if (_uiState.value.respondingToRequestId != null) return
+        _uiState.value = _uiState.value.copy(respondingToRequestId = requesterUid, requestsError = null)
+
         viewModelScope.launch {
-            _uiState.update { it.copy(respondingToRequestId = requesterUid, requestsError = null) }
             respondToFollowRequestUseCase(requesterUid, accept).onSuccess {
                 _uiState.update { state ->
                     state.copy(
