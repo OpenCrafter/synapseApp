@@ -255,6 +255,11 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
     private val _isDeletingChat = MutableStateFlow(false)
     val isDeletingChat: StateFlow<Boolean> = _isDeletingChat.asStateFlow()
 
+    // True while `clearCurrentChat` is in flight. Guards against rapid-tap duplicate
+    // clear-chat-history requests.
+    private val _isClearingChat = MutableStateFlow(false)
+    val isClearingChat: StateFlow<Boolean> = _isClearingChat.asStateFlow()
+
     // True while any media upload/send job is in flight. Used by ChatScreen to keep the
     // MediaPreviewDialog open and guard its dismissal/send until uploads complete.
     val isMediaUploading: Boolean
@@ -1462,13 +1467,22 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
     fun clearCurrentChat(onResult: (Result<Unit>) -> Unit) {
         val chatId = currentChatId
             ?: return onResult(Result.failure(IllegalStateException("No active chat")))
+        if (_isClearingChat.value) {
+            onResult(Result.success(Unit))
+            return
+        }
+        _isClearingChat.value = true
         viewModelScope.launch {
-            val result = clearChatHistoryUseCase(chatId)
-            if (result.isSuccess) {
-                messagingDelegate.clearMessages()
-                _hasMoreMessages.value = false
+            try {
+                val result = clearChatHistoryUseCase(chatId)
+                if (result.isSuccess) {
+                    messagingDelegate.clearMessages()
+                    _hasMoreMessages.value = false
+                }
+                onResult(result)
+            } finally {
+                _isClearingChat.value = false
             }
-            onResult(result)
         }
     }
 
