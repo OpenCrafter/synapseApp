@@ -93,19 +93,59 @@ class NotificationSettingsViewModel @Inject constructor(
     }
 
     fun toggleSoundEffects(enabled: Boolean) {
-        viewModelScope.launch { soundSettingsRepository.setMasterEnabled(enabled) }
+        if (_isLoading.value) return
+        viewModelScope.launch {
+            _isLoading.value = true
+            try {
+                soundSettingsRepository.setMasterEnabled(enabled)
+            } catch (e: Exception) {
+                _error.value = "Failed to update sound effects"
+            } finally {
+                _isLoading.value = false
+            }
+        }
     }
 
     fun toggleMessageTones(enabled: Boolean) {
-        viewModelScope.launch { soundSettingsRepository.setMessageTonesEnabled(enabled) }
+        if (_isLoading.value) return
+        viewModelScope.launch {
+            _isLoading.value = true
+            try {
+                soundSettingsRepository.setMessageTonesEnabled(enabled)
+            } catch (e: Exception) {
+                _error.value = "Failed to update message tones"
+            } finally {
+                _isLoading.value = false
+            }
+        }
     }
 
     fun toggleCallTones(enabled: Boolean) {
-        viewModelScope.launch { soundSettingsRepository.setCallTonesEnabled(enabled) }
+        if (_isLoading.value) return
+        viewModelScope.launch {
+            _isLoading.value = true
+            try {
+                soundSettingsRepository.setCallTonesEnabled(enabled)
+            } catch (e: Exception) {
+                _error.value = "Failed to update call tones"
+            } finally {
+                _isLoading.value = false
+            }
+        }
     }
 
     fun toggleConversationTones(enabled: Boolean) {
-        viewModelScope.launch { soundSettingsRepository.setConversationTonesEnabled(enabled) }
+        if (_isLoading.value) return
+        viewModelScope.launch {
+            _isLoading.value = true
+            try {
+                soundSettingsRepository.setConversationTonesEnabled(enabled)
+            } catch (e: Exception) {
+                _error.value = "Failed to update conversation tones"
+            } finally {
+                _isLoading.value = false
+            }
+        }
     }
 
     fun toggleReminders(enabled: Boolean) {
