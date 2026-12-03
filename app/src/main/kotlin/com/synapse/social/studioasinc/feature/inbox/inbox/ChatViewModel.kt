@@ -1442,8 +1442,10 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
         val chatId = currentChatId
             ?: return onResult(Result.failure(IllegalStateException("No active chat")))
         if (_isDeletingChat.value) return
+        // Mark deleting synchronously before launching to prevent a TOCTOU race: a rapid
+        // second tap could otherwise pass the guard before the flag is raised.
+        _isDeletingChat.value = true
         viewModelScope.launch {
-            _isDeletingChat.value = true
             try {
                 val result = chatRepository.deleteConversation(chatId)
                 if (result.isSuccess) {
