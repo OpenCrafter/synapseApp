@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 @HiltViewModel
@@ -31,6 +32,7 @@ class SocialLinksViewModel @Inject constructor(
     private var initialDiscord: String = ""
     private var initialWebsite: String = ""
     private var initialPublicEmail: String = ""
+    private val isSaveInProgress = AtomicBoolean(false)
 
     init {
         loadProfile()
@@ -218,55 +220,60 @@ class SocialLinksViewModel @Inject constructor(
             return
         }
         if (!state.hasChanges || state.isSaving) return
+        if (!isSaveInProgress.compareAndSet(false, true)) return
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isSaving = true, error = null) }
-            val userId = repository.getCurrentUserId()
-            if (userId == null) {
-                _uiState.update { it.copy(isSaving = false, error = "User not logged in") }
-                return@launch
-            }
-
-            val github = state.githubProfile.trim().let { if (it.isNotEmpty()) normalizeGithub(it) else null }
-            val discord = state.discordTag.trim().ifEmpty { null }
-            val website = state.personalWebsite.trim().let { if (it.isNotEmpty()) normalizeUrl(it) else null }
-            val email = state.publicEmail.trim().ifEmpty { null }
-
-            val updateData = mutableMapOf<String, Any?>()
-            updateData["github_profile"] = github
-            updateData["discord_tag"] = discord
-            updateData["personal_website"] = website
-            updateData["public_email"] = email
-
-            val result = repository.updateProfile(userId, updateData)
-            result.fold(
-                onSuccess = {
-                    initialGithub = github ?: ""
-                    initialDiscord = discord ?: ""
-                    initialWebsite = website ?: ""
-                    initialPublicEmail = email ?: ""
-
-                    _uiState.update {
-                        it.copy(
-                            isSaving = false,
-                            hasChanges = false,
-                            githubProfile = initialGithub,
-                            discordTag = initialDiscord,
-                            personalWebsite = initialWebsite,
-                            publicEmail = initialPublicEmail
-                        )
-                    }
-                    _navigationEvents.emit(SocialLinksNavigation.NavigateBack)
-                },
-                onFailure = { error ->
-                    _uiState.update {
-                        it.copy(
-                            isSaving = false,
-                            error = error.message ?: "Failed to save social links"
-                        )
-                    }
+            try {
+                _uiState.update { it.copy(isSaving = true, error = null) }
+                val userId = repository.getCurrentUserId()
+                if (userId == null) {
+                    _uiState.update { it.copy(isSaving = false, error = "User not logged in") }
+                    return@launch
                 }
-            )
+
+                val github = state.githubProfile.trim().let { if (it.isNotEmpty()) normalizeGithub(it) else null }
+                val discord = state.discordTag.trim().ifEmpty { null }
+                val website = state.personalWebsite.trim().let { if (it.isNotEmpty()) normalizeUrl(it) else null }
+                val email = state.publicEmail.trim().ifEmpty { null }
+
+                val updateData = mutableMapOf<String, Any?>()
+                updateData["github_profile"] = github
+                updateData["discord_tag"] = discord
+                updateData["personal_website"] = website
+                updateData["public_email"] = email
+
+                val result = repository.updateProfile(userId, updateData)
+                result.fold(
+                    onSuccess = {
+                        initialGithub = github ?: ""
+                        initialDiscord = discord ?: ""
+                        initialWebsite = website ?: ""
+                        initialPublicEmail = email ?: ""
+
+                        _uiState.update {
+                            it.copy(
+                                isSaving = false,
+                                hasChanges = false,
+                                githubProfile = initialGithub,
+                                discordTag = initialDiscord,
+                                personalWebsite = initialWebsite,
+                                publicEmail = initialPublicEmail
+                            )
+                        }
+                        _navigationEvents.emit(SocialLinksNavigation.NavigateBack)
+                    },
+                    onFailure = { error ->
+                        _uiState.update {
+                            it.copy(
+                                isSaving = false,
+                                error = error.message ?: "Failed to save social links"
+                            )
+                        }
+                    }
+                )
+            } finally {
+                isSaveInProgress.set(false)
+            }
         }
     }
 
