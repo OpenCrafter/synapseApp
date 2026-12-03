@@ -44,8 +44,10 @@ class GroupInviteViewModel @Inject constructor(
 
     fun requestToJoin(code: String) {
         if (_state.value.isJoining) return
+        // Mark joining synchronously before launching to prevent TOCTOU race: a rapid
+        // second tap could otherwise pass the guard before the flag is raised.
+        _state.value = _state.value.copy(isJoining = true, error = false)
         viewModelScope.launch {
-            _state.value = _state.value.copy(isJoining = true, error = false)
             groupCreationRepository.requestGroupJoinByInvite(code).onSuccess { outcome ->
                 _state.value = _state.value.copy(isJoining = false, outcome = outcome)
             }.onFailure {
