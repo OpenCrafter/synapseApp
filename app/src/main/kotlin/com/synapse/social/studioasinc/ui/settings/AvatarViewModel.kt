@@ -74,6 +74,7 @@ class AvatarViewModel @Inject constructor(
     }
 
     fun uploadPhoto(uri: Uri) {
+        if (_uiState.value.isUploading) return
         _uiState.value = _uiState.value.copy(isUploading = true, error = null, successMessage = null)
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
@@ -133,6 +134,7 @@ class AvatarViewModel @Inject constructor(
     }
 
     fun uploadBitmap(bitmap: Bitmap) {
+        if (_uiState.value.isUploading) return
         _uiState.value = _uiState.value.copy(isUploading = true, error = null, successMessage = null)
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
@@ -198,6 +200,7 @@ class AvatarViewModel @Inject constructor(
     }
 
     fun removeProfilePhoto(onSuccess: () -> Unit, onError: (String) -> Unit) {
+        if (_isRemoving.value) return
         viewModelScope.launch {
             _isRemoving.value = true
             try {
