@@ -108,10 +108,11 @@ class LockProfileViewModel @Inject constructor(
             _uiState.update { it.copy(error = "User not logged in") }
             return
         }
+        if (_uiState.value.isLoading) return
         val isLocked = _uiState.value.isPrivate
+        _uiState.value = _uiState.value.copy(isLoading = true)
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
             lockProfileUseCase(userId, isLocked).collect { result ->
                 result.onSuccess {
                     persistedIsPrivate = isLocked
