@@ -75,6 +75,8 @@ class CreateGroupViewModel @Inject constructor(
     val isCreating: StateFlow<Boolean> = _isCreating.asStateFlow()
     private val _isChangingRole = MutableStateFlow(false)
     val isChangingRole: StateFlow<Boolean> = _isChangingRole.asStateFlow()
+    private val _isRemovingMember = MutableStateFlow(false)
+    val isRemovingMember: StateFlow<Boolean> = _isRemovingMember.asStateFlow()
     private val _error = MutableStateFlow<GroupCreationError?>(null)
     val error: StateFlow<GroupCreationError?> = _error.asStateFlow()
 
@@ -323,15 +325,22 @@ class CreateGroupViewModel @Inject constructor(
 
     fun removeGroupMember(userId: String) {
         val chatId = _createdChatId.value ?: return
+        // Guard against duplicate concurrent remove requests from rapid taps.
+        if (_isRemovingMember.value) return
+        _isRemovingMember.value = true
         _saveStatus.value = GroupHubSaveStatus.Saving
         viewModelScope.launch {
-            chatRepository.removeGroupMember(chatId, userId).onSuccess {
-                loadGroupMembers(chatId)
-                _saveStatus.value = GroupHubSaveStatus.Success()
-            }.onFailure { error ->
-                _error.value = GroupCreationError.UPDATE_MEMBER_FAILED
-                _saveStatus.value = GroupHubSaveStatus.Failure(error.message ?: "Failed to remove member")
-            }
+            try {
+                chatRepository.removeGroupMember(chatId, userId).onSuccess {
+                    loadGroupMembers(chatId)
+                    _saveStatus.value = GroupHubSaveStatus.Success()
+                }.onFailure { error ->
+                    _error.value = GroupCreationError.UPDATE_MEMBER_FAILED
+                    _saveStatus.value = GroupHubSaveStatus.Failure(error.message ?: "Failed to remove member")
+                }
+            } finally {
+                _isRemovingMember.value = false
             }
         }
     }
+}
