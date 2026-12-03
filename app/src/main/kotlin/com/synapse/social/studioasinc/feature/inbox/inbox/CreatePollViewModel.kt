@@ -91,8 +91,12 @@ class CreatePollViewModel @Inject constructor(
             return
         }
 
+        // Mark sending synchronously before launching so a near-simultaneous second tap cannot
+        // pass the guard before the flag is raised (TOCTOU). Mirrors ProfileViewModel.reactToPost
+        // and FeedViewModel.performReaction convention.
+        _uiState.update { it.copy(isSending = true, errorRes = null) }
+
         viewModelScope.launch {
-            _uiState.update { it.copy(isSending = true, errorRes = null) }
             createPollUseCase(
                 chatId = chatId,
                 question = question,
