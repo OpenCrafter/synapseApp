@@ -93,59 +93,19 @@ class NotificationSettingsViewModel @Inject constructor(
     }
 
     fun toggleSoundEffects(enabled: Boolean) {
-        if (_isLoading.value) return
-        viewModelScope.launch {
-            _isLoading.value = true
-            try {
-                soundSettingsRepository.setMasterEnabled(enabled)
-            } catch (e: Exception) {
-                _error.value = "Failed to update sound effects"
-            } finally {
-                _isLoading.value = false
-            }
-        }
+        viewModelScope.launch { soundSettingsRepository.setMasterEnabled(enabled) }
     }
 
     fun toggleMessageTones(enabled: Boolean) {
-        if (_isLoading.value) return
-        viewModelScope.launch {
-            _isLoading.value = true
-            try {
-                soundSettingsRepository.setMessageTonesEnabled(enabled)
-            } catch (e: Exception) {
-                _error.value = "Failed to update message tones"
-            } finally {
-                _isLoading.value = false
-            }
-        }
+        viewModelScope.launch { soundSettingsRepository.setMessageTonesEnabled(enabled) }
     }
 
     fun toggleCallTones(enabled: Boolean) {
-        if (_isLoading.value) return
-        viewModelScope.launch {
-            _isLoading.value = true
-            try {
-                soundSettingsRepository.setCallTonesEnabled(enabled)
-            } catch (e: Exception) {
-                _error.value = "Failed to update call tones"
-            } finally {
-                _isLoading.value = false
-            }
-        }
+        viewModelScope.launch { soundSettingsRepository.setCallTonesEnabled(enabled) }
     }
 
     fun toggleConversationTones(enabled: Boolean) {
-        if (_isLoading.value) return
-        viewModelScope.launch {
-            _isLoading.value = true
-            try {
-                soundSettingsRepository.setConversationTonesEnabled(enabled)
-            } catch (e: Exception) {
-                _error.value = "Failed to update conversation tones"
-            } finally {
-                _isLoading.value = false
-            }
-        }
+        viewModelScope.launch { soundSettingsRepository.setConversationTonesEnabled(enabled) }
     }
 
     fun toggleReminders(enabled: Boolean) {
