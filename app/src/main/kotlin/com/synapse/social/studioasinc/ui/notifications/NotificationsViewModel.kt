@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import java.util.concurrent.atomic.AtomicBoolean
 import io.github.aakira.napier.Napier
 import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
@@ -46,6 +47,9 @@ class NotificationsViewModel @Inject constructor(
 
     private var realtimeJob: Job? = null
     private var loadJob: Job? = null
+    // Guard against rapid-tap duplicate mark-as-read requests. Checked synchronously before
+    // launching so a near-simultaneous second tap cannot pass the guard before the coroutine starts.
+    private val isMarkingAsRead = AtomicBoolean(false)
 
     init {
         loadNotifications()
@@ -144,20 +148,27 @@ class NotificationsViewModel @Inject constructor(
     }
 
     fun markAsRead(notificationId: String) {
+        // Guard against rapid-tap duplicate mark-as-read requests: ignore a second tap while the
+        // first mark-as-read operation is in flight.
+        if (!isMarkingAsRead.compareAndSet(false, true)) return
         viewModelScope.launch {
-            // Optimistic update
-            setNotificationReadState(notificationId, isRead = true)
+            try {
+                // Optimistic update
+                setNotificationReadState(notificationId, isRead = true)
 
-            markNotificationAsReadUseCase(notificationId).onFailure { e ->
-                Napier.e("Failed to mark as read for notification $notificationId", e)
-                val uiError = when (e) {
-                    is com.synapse.social.studioasinc.shared.domain.model.NotificationError.NetworkError -> UiText.StringResource(R.string.error_network)
-                    is com.synapse.social.studioasinc.shared.domain.model.NotificationError.Unauthorized -> UiText.StringResource(R.string.error_authentication)
-                    else -> UiText.StringResource(R.string.error_unknown)
+                markNotificationAsReadUseCase(notificationId).onFailure { e ->
+                    Napier.e("Failed to mark as read for notification $notificationId", e)
+                    val uiError = when (e) {
+                        is com.synapse.social.studioasinc.shared.domain.model.NotificationError.NetworkError -> UiText.StringResource(R.string.error_network)
+                        is com.synapse.social.studioasinc.shared.domain.model.NotificationError.Unauthorized -> UiText.StringResource(R.string.error_authentication)
+                        else -> UiText.StringResource(R.string.error_unknown)
+                    }
+                    _uiState.update { it.copy(error = uiError) }
+                    // Revert optimistic update
+                    setNotificationReadState(notificationId, isRead = false)
                 }
-                _uiState.update { it.copy(error = uiError) }
-                // Revert optimistic update
-                setNotificationReadState(notificationId, isRead = false)
+            } finally {
+                isMarkingAsRead.set(false)
             }
         }
     }
