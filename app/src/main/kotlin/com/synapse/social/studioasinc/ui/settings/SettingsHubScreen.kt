@@ -127,6 +127,7 @@ fun SettingsHubScreen(
                     ) {
                         SettingsCommandPaletteResults(
                             results = searchResults,
+                            isLoading = isLoading,
                             onActionClick = viewModel::onActionClick,
                             onNavigate = { route ->
                                 val dest = SettingsDestination.fromRoute(route)
@@ -189,6 +190,7 @@ fun SettingsSearchBar(
 @Composable
 fun SettingsCommandPaletteResults(
     results: List<SettingsNode>,
+    isLoading: Boolean,
     onActionClick: (com.synapse.social.studioasinc.shared.domain.model.settings.SettingsAction) -> Unit,
     onNavigate: (String) -> Unit
 ) {
@@ -212,6 +214,7 @@ fun SettingsCommandPaletteResults(
                 SettingsListItem(
                     title = node.title,
                     subtitle = node.subtitle,
+                    enabled = !isLoading,
                     onClick = if (toggleAction != null) {
                         null
                     } else {
@@ -227,6 +230,7 @@ fun SettingsCommandPaletteResults(
                         {
                             Switch(
                                 checked = toggleAction.currentValue,
+                                enabled = !isLoading,
                                 onCheckedChange = { onActionClick(toggleAction) }
                             )
                         }
