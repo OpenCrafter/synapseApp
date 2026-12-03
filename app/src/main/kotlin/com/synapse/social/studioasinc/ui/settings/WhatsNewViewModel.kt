@@ -48,6 +48,11 @@ class WhatsNewViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(WhatsNewUiState())
     val uiState: StateFlow<WhatsNewUiState> = _uiState.asStateFlow()
 
+    // Tracks whether a release-feed load coroutine is actively in flight. Checked synchronously
+    // before launching so concurrent rapid-tap calls cannot slip through a check-then-launch race.
+    // Reset in `finally` so the user can retry after success or failure.
+    private var isLoadInFlight = false
+
     init {
         load(forceRefresh = false)
     }
@@ -72,28 +77,33 @@ class WhatsNewViewModel @Inject constructor(
     }
 
     private fun load(forceRefresh: Boolean) {
-        if (_uiState.value.isLoading || _uiState.value.isRefreshing) return
+        if (isLoadInFlight) return
+        isLoadInFlight = true
         viewModelScope.launch {
-            _uiState.update {
-                if (forceRefresh) it.copy(isRefreshing = true) else it.copy(isLoading = true)
-            }
-            val result = try {
-                getReleaseFeedUseCase(BuildConfig.VERSION_NAME, forceRefresh)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            }
-            result.fold(
-                onSuccess = { feed -> acknowledgeNewest(feed.releases, feed.unreadTag, feed.source) },
-                onFailure = { failure ->
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            isRefreshing = false,
-                            errorMessage = failure.toUiText()
-                        )
-                    }
+            try {
+                _uiState.update {
+                    if (forceRefresh) it.copy(isRefreshing = true) else it.copy(isLoading = true)
                 }
-            )
+                val result = try {
+                    getReleaseFeedUseCase(BuildConfig.VERSION_NAME, forceRefresh)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                }
+                result.fold(
+                    onSuccess = { feed -> acknowledgeNewest(feed.releases, feed.unreadTag, feed.source) },
+                    onFailure = { failure ->
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                isRefreshing = false,
+                                errorMessage = failure.toUiText()
+                            )
+                        }
+                    }
+                )
+            } finally {
+                isLoadInFlight = false
+            }
         }
     }
 
