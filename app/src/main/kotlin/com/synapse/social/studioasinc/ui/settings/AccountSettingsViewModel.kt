@@ -57,7 +57,6 @@ class AccountSettingsViewModel @Inject constructor(
     }
 
     fun toggleSecurityNotifications(enabled: Boolean) {
-        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             // Optimistic update
@@ -96,7 +95,6 @@ class AccountSettingsViewModel @Inject constructor(
     }
 
     fun connectSocialAccount(provider: SocialProvider) {
-        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
@@ -114,7 +112,6 @@ class AccountSettingsViewModel @Inject constructor(
     }
 
     fun disconnectSocialAccount(provider: SocialProvider) {
-        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
@@ -141,7 +138,6 @@ class AccountSettingsViewModel @Inject constructor(
     }
 
     fun changeEmail(newEmail: String, password: String) {
-        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
@@ -203,7 +199,6 @@ class AccountSettingsViewModel @Inject constructor(
     }
 
     fun changePassword(currentPassword: String, newPassword: String, confirmPassword: String) {
-        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
@@ -281,7 +276,6 @@ class AccountSettingsViewModel @Inject constructor(
     }
 
     fun deleteAccount(confirmationText: String) {
-        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
