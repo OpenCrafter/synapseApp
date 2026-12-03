@@ -51,7 +51,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -118,6 +117,10 @@ data class ProfileScreenState(
     val isReportingPost: Boolean = false,
     val reportPostSuccess: Boolean = false,
     val reportPostError: String? = null,
+    // True while a quote-post action on a profile post is in flight; used to disable the
+    // action button and prevent duplicate requests on rapid tap.
+    val isQuotingPost: Boolean = false,
+    val quotePostError: String? = null,
     val isSummarizing: Boolean = false,
     val postSummary: String? = null,
     val summaryError: String? = null,
@@ -507,9 +510,19 @@ class ProfileViewModel @Inject constructor(
     }
 
     fun quotePost(post: Post, text: String) {
+        // Guard against rapid-tap duplicate requests: ignore a second tap while a quote request is in flight.
+        if (_state.value.isQuotingPost) return
+        _state.update { it.copy(isQuotingPost = true, quotePostError = null) }
+
         viewModelScope.launch {
-            postRepository.quotePost(post.id, text).onSuccess {
-                // Refresh or update state if needed
+            try {
+                postRepository.quotePost(post.id, text).onSuccess {
+                    // Refresh or update state if needed
+                }.onFailure { e ->
+                    _state.update { it.copy(quotePostError = e.message ?: "Failed to quote post") }
+                }
+            } finally {
+                _state.update { it.copy(isQuotingPost = false) }
             }
         }
     }
