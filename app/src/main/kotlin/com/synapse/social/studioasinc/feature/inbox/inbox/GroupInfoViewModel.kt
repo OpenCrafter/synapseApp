@@ -204,6 +204,8 @@ class GroupInfoViewModel @Inject constructor(
 
     fun updateGroupName(name: String, onResult: () -> Unit) {
         val chatId = currentChatId ?: return
+        // Guard against duplicate concurrent group-name update requests from rapid taps.
+        if (_uiState.value.isUpdatingName) return
         _uiState.value = _uiState.value.copy(isUpdatingName = true)
         viewModelScope.launch {
             chatRepository.updateGroupInfo(chatId, name = name)
