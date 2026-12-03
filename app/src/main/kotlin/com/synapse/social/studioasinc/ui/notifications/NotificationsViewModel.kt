@@ -19,7 +19,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
-import java.util.concurrent.atomic.AtomicBoolean
 import io.github.aakira.napier.Napier
 import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
@@ -47,9 +46,11 @@ class NotificationsViewModel @Inject constructor(
 
     private var realtimeJob: Job? = null
     private var loadJob: Job? = null
-    // Guard against rapid-tap duplicate mark-as-read requests. Checked synchronously before
-    // launching so a near-simultaneous second tap cannot pass the guard before the coroutine starts.
-    private val isMarkingAsRead = AtomicBoolean(false)
+    // Guard against rapid-tap duplicate mark-as-read requests, keyed per notificationId so that
+    // marking different notifications concurrently is allowed while duplicate taps on the same
+    // notification are blocked. Checked synchronously before launching so a near-simultaneous second
+    // tap on the same notification cannot pass the guard before the coroutine starts.
+    private val markAsReadInFlight = mutableSetOf<String>()
 
     init {
         loadNotifications()
@@ -148,9 +149,10 @@ class NotificationsViewModel @Inject constructor(
     }
 
     fun markAsRead(notificationId: String) {
-        // Guard against rapid-tap duplicate mark-as-read requests: ignore a second tap while the
-        // first mark-as-read operation is in flight.
-        if (!isMarkingAsRead.compareAndSet(false, true)) return
+        // Guard against rapid-tap duplicate mark-as-read requests on the same notification.
+        // Different notifications can be marked concurrently; only duplicate taps on the same
+        // notification are blocked while its call is in flight.
+        if (!markAsReadInFlight.add(notificationId)) return
         viewModelScope.launch {
             try {
                 // Optimistic update
@@ -168,7 +170,7 @@ class NotificationsViewModel @Inject constructor(
                     setNotificationReadState(notificationId, isRead = false)
                 }
             } finally {
-                isMarkingAsRead.set(false)
+                markAsReadInFlight.remove(notificationId)
             }
         }
     }
