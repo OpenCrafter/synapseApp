@@ -25,6 +25,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.minus
+import java.util.concurrent.ConcurrentHashMap
 
 @Immutable
 data class NotificationsUiState(
@@ -50,7 +51,7 @@ class NotificationsViewModel @Inject constructor(
     // marking different notifications concurrently is allowed while duplicate taps on the same
     // notification are blocked. Checked synchronously before launching so a near-simultaneous second
     // tap on the same notification cannot pass the guard before the coroutine starts.
-    private val markAsReadInFlight = mutableSetOf<String>()
+    private val markAsReadInFlight = ConcurrentHashMap.newKeySet<String>()
 
     init {
         loadNotifications()
