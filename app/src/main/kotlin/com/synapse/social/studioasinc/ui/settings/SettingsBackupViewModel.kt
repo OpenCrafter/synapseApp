@@ -127,158 +127,189 @@ class SettingsBackupViewModel @Inject constructor(
         }
     }
 
-    fun createLocalBackup() = viewModelScope.launch {
-        if (_uiState.value.isBusy) return@launch
+    fun createLocalBackup() {
+        if (_uiState.value.isBusy) return
         _uiState.update { it.copy(isBusy = true, localErrorResource = null) }
-        backupManager.createLocalBackup().fold(
-            onSuccess = { metadata ->
-                _uiState.update { it.copy(isBusy = false, localBackup = metadata, localBackupStale = false, localErrorResource = null) }
-                emit(R.string.backup_local_created)
-            },
-            onFailure = { error -> fail(error, cloud = false) }
-        )
+        viewModelScope.launch {
+            backupManager.createLocalBackup().fold(
+                onSuccess = { metadata ->
+                    _uiState.update { it.copy(isBusy = false, localBackup = metadata, localBackupStale = false, localErrorResource = null) }
+                    emit(R.string.backup_local_created)
+                },
+                onFailure = { error -> fail(error, cloud = false) }
+            )
+        }
     }
 
-    fun exportCurrentBackup(uri: Uri) = viewModelScope.launch {
-        if (_uiState.value.isBusy) return@launch
+    fun exportCurrentBackup(uri: Uri) {
+        if (_uiState.value.isBusy) return
         _uiState.update { it.copy(isBusy = true, localErrorResource = null) }
-        backupManager.exportCurrentBackup(uri).fold(
-            onSuccess = { metadata ->
-                _uiState.update { it.copy(isBusy = false, localErrorResource = null) }
-                emit(R.string.backup_export_success)
-            },
-            onFailure = { error -> fail(error, cloud = false) }
-        )
+        viewModelScope.launch {
+            backupManager.exportCurrentBackup(uri).fold(
+                onSuccess = { metadata ->
+                    _uiState.update { it.copy(isBusy = false, localErrorResource = null) }
+                    emit(R.string.backup_export_success)
+                },
+                onFailure = { error -> fail(error, cloud = false) }
+            )
+        }
     }
 
-    fun importBackup(uri: Uri) = viewModelScope.launch {
-        if (_uiState.value.isBusy) return@launch
+    fun importBackup(uri: Uri) {
+        if (_uiState.value.isBusy) return
         _uiState.update { it.copy(isBusy = true, localErrorResource = null) }
-        backupManager.importBackup(uri).fold(
-            onSuccess = { metadata ->
-                _uiState.update {
-                    it.copy(
-                        isBusy = false,
-                        localErrorResource = null,
-                        pendingRestore = PendingSettingsRestore(metadata.backup, RestoreBackupSource.FILE)
-                    )
-                }
-                emit(R.string.backup_import_ready)
-            },
-            onFailure = { error -> fail(error, cloud = false) }
-        )
-    }
-
-    fun requestLocalRestore() = viewModelScope.launch {
-        if (_uiState.value.isBusy) return@launch
-        _uiState.update { it.copy(isBusy = true, localErrorResource = null) }
-        backupManager.loadLocalBackup().fold(
-            onSuccess = { metadata ->
-                _uiState.update {
-                    it.copy(
-                        isBusy = false,
-                        localBackup = metadata,
-                        pendingRestore = metadata?.let { PendingSettingsRestore(it.backup, RestoreBackupSource.LOCAL) }
-                    )
-                }
-                if (metadata == null) emit(R.string.backup_no_local_backup)
-            },
-            onFailure = { error -> fail(error, cloud = false) }
-        )
-    }
-
-    fun requestCloudRestore() = viewModelScope.launch {
-        if (!prepareCloudAction()) return@launch
-        _uiState.update { it.copy(isBusy = true, cloudStatus = CloudBackupUiStatus.SYNCING, cloudErrorResource = null) }
-        backupManager.loadCloudBackup().fold(
-            onSuccess = { remote ->
-                if (remote == null) {
-                    _uiState.update { it.copy(isBusy = false, cloudStatus = CloudBackupUiStatus.NO_BACKUP, cloudBackupExists = false) }
-                    emit(R.string.backup_no_cloud_backup)
-                } else {
+        viewModelScope.launch {
+            backupManager.importBackup(uri).fold(
+                onSuccess = { metadata ->
                     _uiState.update {
                         it.copy(
                             isBusy = false,
-                            cloudStatus = CloudBackupUiStatus.READY,
-                            cloudBackupExists = true,
-                            cloudBackupTimestamp = remote.backup.timestamp,
-                            cloudBackupVersion = remote.backup.version,
-                            pendingRestore = PendingSettingsRestore(
-                                backup = remote.backup,
-                                source = RestoreBackupSource.CLOUD,
-                                userId = remote.userId,
-                                cloudRevision = remote.updatedAt
-                            )
+                            localErrorResource = null,
+                            pendingRestore = PendingSettingsRestore(metadata.backup, RestoreBackupSource.FILE)
                         )
                     }
-                }
-            },
-            onFailure = { error -> fail(error, cloud = true) }
-        )
+                    emit(R.string.backup_import_ready)
+                },
+                onFailure = { error -> fail(error, cloud = false) }
+            )
+        }
     }
 
-    fun confirmRestore() = viewModelScope.launch {
-        val pending = _uiState.value.pendingRestore ?: return@launch
-        if (_uiState.value.isBusy) return@launch
+    fun requestLocalRestore() {
+        if (_uiState.value.isBusy) return
+        _uiState.update { it.copy(isBusy = true, localErrorResource = null) }
+        viewModelScope.launch {
+            backupManager.loadLocalBackup().fold(
+                onSuccess = { metadata ->
+                    _uiState.update {
+                        it.copy(
+                            isBusy = false,
+                            localBackup = metadata,
+                            pendingRestore = metadata?.let { PendingSettingsRestore(it.backup, RestoreBackupSource.LOCAL) }
+                        )
+                    }
+                    if (metadata == null) emit(R.string.backup_no_local_backup)
+                },
+                onFailure = { error -> fail(error, cloud = false) }
+            )
+        }
+    }
+
+    fun requestCloudRestore() {
+        if (_uiState.value.isBusy) return
+        if (!prepareCloudAction()) return
+        _uiState.update { it.copy(isBusy = true, cloudStatus = CloudBackupUiStatus.SYNCING, cloudErrorResource = null) }
+        viewModelScope.launch {
+            backupManager.loadCloudBackup().fold(
+                onSuccess = { remote ->
+                    if (remote == null) {
+                        _uiState.update { it.copy(isBusy = false, cloudStatus = CloudBackupUiStatus.NO_BACKUP, cloudBackupExists = false) }
+                        emit(R.string.backup_no_cloud_backup)
+                    } else {
+                        _uiState.update {
+                            it.copy(
+                                isBusy = false,
+                                cloudStatus = CloudBackupUiStatus.READY,
+                                cloudBackupExists = true,
+                                cloudBackupTimestamp = remote.backup.timestamp,
+                                cloudBackupVersion = remote.backup.version,
+                                pendingRestore = PendingSettingsRestore(
+                                    backup = remote.backup,
+                                    source = RestoreBackupSource.CLOUD,
+                                    userId = remote.userId,
+                                    cloudRevision = remote.updatedAt
+                                )
+                            )
+                        }
+                    }
+                },
+                onFailure = { error -> fail(error, cloud = true) }
+            )
+        }
+    }
+
+    fun confirmRestore() {
+        val pending = _uiState.value.pendingRestore ?: return
+        if (_uiState.value.isBusy) return
         val cloudRestore = if (pending.source == RestoreBackupSource.CLOUD) {
             val userId = pending.userId
             if (userId == null) {
                 fail(SettingsBackupAccountChangedException(), cloud = true)
-                return@launch
+                return
             }
             val cloudRevision = pending.cloudRevision
             if (cloudRevision == null) {
                 fail(SettingsBackupCloudChangedException(), cloud = true)
-                return@launch
+                return
             }
             userId to cloudRevision
         } else null
         _uiState.update { it.copy(isBusy = true, localErrorResource = null) }
-        val result = if (cloudRestore == null) {
-            backupManager.restoreLocalBackup(pending.backup)
-        } else {
-            backupManager.restoreCloudBackup(cloudRestore.first, pending.backup, cloudRestore.second)
+        viewModelScope.launch {
+            val result = if (cloudRestore == null) {
+                backupManager.restoreLocalBackup(pending.backup)
+            } else {
+                backupManager.restoreCloudBackup(cloudRestore.first, pending.backup, cloudRestore.second)
+            }
+            result.fold(
+                onSuccess = {
+                    _uiState.update { it.copy(isBusy = false, pendingRestore = null, localErrorResource = null) }
+                    if (pending.source == RestoreBackupSource.CLOUD) refresh() else refreshLocalMetadata()
+                    emit(R.string.backup_restore_success)
+                },
+                onFailure = { error -> fail(error, cloud = pending.source == RestoreBackupSource.CLOUD) }
+            )
         }
-        result.fold(
-            onSuccess = {
-                _uiState.update { it.copy(isBusy = false, pendingRestore = null, localErrorResource = null) }
-                if (pending.source == RestoreBackupSource.CLOUD) refresh() else refreshLocalMetadata()
-                emit(R.string.backup_restore_success)
-            },
-            onFailure = { error -> fail(error, cloud = pending.source == RestoreBackupSource.CLOUD) }
-        )
     }
 
     fun dismissRestorePreview() {
         _uiState.update { it.copy(pendingRestore = null) }
     }
 
-    fun backupNowToCloud() = viewModelScope.launch {
-        if (!prepareCloudAction()) return@launch
+    fun backupNowToCloud() {
+        if (_uiState.value.isBusy) return
+        if (!prepareCloudAction()) return
         _uiState.update { it.copy(isBusy = true, cloudStatus = CloudBackupUiStatus.SYNCING, cloudErrorResource = null) }
-        backupManager.uploadCurrentSettingsToCloud().fold(
-            onSuccess = { backup ->
-                val userId = backupManager.currentUserId()
-                _uiState.update {
-                    it.copy(
-                        isBusy = false,
-                        cloudStatus = CloudBackupUiStatus.READY,
-                        cloudBackupExists = true,
-                        cloudBackupTimestamp = backup.timestamp,
-                        cloudBackupVersion = backup.version,
-                        lastSuccessfulSyncAt = userId?.let(backupManager::lastSuccessfulSyncAt),
-                        conflict = null,
-                        cloudErrorResource = null
-                    )
-                }
-                refreshLocalMetadata()
-                emit(R.string.backup_cloud_created)
-            },
-            onFailure = { error -> fail(error, cloud = true) }
-        )
+        viewModelScope.launch {
+            backupManager.uploadCurrentSettingsToCloud().fold(
+                onSuccess = { backup ->
+                    val userId = backupManager.currentUserId()
+                    _uiState.update {
+                        it.copy(
+                            isBusy = false,
+                            cloudStatus = CloudBackupUiStatus.READY,
+                            cloudBackupExists = true,
+                            cloudBackupTimestamp = backup.timestamp,
+                            cloudBackupVersion = backup.version,
+                            lastSuccessfulSyncAt = userId?.let(backupManager::lastSuccessfulSyncAt),
+                            conflict = null,
+                            cloudErrorResource = null
+                        )
+                    }
+                    refreshLocalMetadata()
+                    emit(R.string.backup_cloud_created)
+                },
+                onFailure = { error -> fail(error, cloud = true) }
+            )
+        }
     }
 
-    fun syncNow() = viewModelScope.launch { syncCloud(showSuccess = true) }
+    fun syncNow() {
+        if (_uiState.value.isBusy) return
+        if (!prepareCloudAction()) return
+        _uiState.update { it.copy(isBusy = true, cloudStatus = CloudBackupUiStatus.SYNCING, cloudErrorResource = null) }
+        viewModelScope.launch {
+            val current = _uiState.value
+            if (current.mode != BackupDestinationMode.CLOUD) {
+                _uiState.update { it.copy(isBusy = false) }
+                return@launch
+            }
+            backupManager.syncCloudSettings().fold(
+                onSuccess = { outcome -> applySyncOutcome(outcome, showSuccess = true) },
+                onFailure = { error -> fail(error, cloud = true) }
+            )
+        }
+    }
 
     fun dismissConflict() {
         _uiState.update {
@@ -289,14 +320,16 @@ class SettingsBackupViewModel @Inject constructor(
         }
     }
 
-    fun resolveConflict(useCloudCopy: Boolean) = viewModelScope.launch {
-        val conflict = _uiState.value.conflict ?: return@launch
-        if (_uiState.value.isBusy || (useCloudCopy && conflict.cloudBackup == null)) return@launch
+    fun resolveConflict(useCloudCopy: Boolean) {
+        val conflict = _uiState.value.conflict ?: return
+        if (_uiState.value.isBusy || (useCloudCopy && conflict.cloudBackup == null)) return
         _uiState.update { it.copy(isBusy = true, cloudStatus = CloudBackupUiStatus.SYNCING) }
-        backupManager.resolveCloudConflict(conflict, useCloudCopy).fold(
-            onSuccess = { outcome -> applySyncOutcome(outcome, showSuccess = true) },
-            onFailure = { error -> fail(error, cloud = true) }
-        )
+        viewModelScope.launch {
+            backupManager.resolveCloudConflict(conflict, useCloudCopy).fold(
+                onSuccess = { outcome -> applySyncOutcome(outcome, showSuccess = true) },
+                onFailure = { error -> fail(error, cloud = true) }
+            )
+        }
     }
 
     private suspend fun syncCloud(showSuccess: Boolean) {
