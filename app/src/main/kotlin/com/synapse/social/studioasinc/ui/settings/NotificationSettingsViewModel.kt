@@ -94,8 +94,8 @@ class NotificationSettingsViewModel @Inject constructor(
 
     fun toggleSoundEffects(enabled: Boolean) {
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             try {
                 soundSettingsRepository.setMasterEnabled(enabled)
             } catch (e: Exception) {
@@ -108,8 +108,8 @@ class NotificationSettingsViewModel @Inject constructor(
 
     fun toggleMessageTones(enabled: Boolean) {
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             try {
                 soundSettingsRepository.setMessageTonesEnabled(enabled)
             } catch (e: Exception) {
@@ -122,8 +122,8 @@ class NotificationSettingsViewModel @Inject constructor(
 
     fun toggleCallTones(enabled: Boolean) {
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             try {
                 soundSettingsRepository.setCallTonesEnabled(enabled)
             } catch (e: Exception) {
@@ -136,8 +136,8 @@ class NotificationSettingsViewModel @Inject constructor(
 
     fun toggleConversationTones(enabled: Boolean) {
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             try {
                 soundSettingsRepository.setConversationTonesEnabled(enabled)
             } catch (e: Exception) {
