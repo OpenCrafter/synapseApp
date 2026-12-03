@@ -54,6 +54,7 @@ class AccessibilityViewModel @Inject constructor(
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
     fun updateIncreaseContrast(enabled: Boolean) {
+        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
@@ -73,6 +74,7 @@ class AccessibilityViewModel @Inject constructor(
     }
 
     fun updateHighContrastText(enabled: Boolean) {
+        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
@@ -92,6 +94,7 @@ class AccessibilityViewModel @Inject constructor(
     }
 
     fun updateReduceAnimations(enabled: Boolean) {
+        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
@@ -111,6 +114,7 @@ class AccessibilityViewModel @Inject constructor(
     }
 
     fun updateAutoplayAnimations(enabled: Boolean) {
+        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
