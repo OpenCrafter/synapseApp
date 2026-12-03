@@ -32,6 +32,8 @@ class ChatFoldersViewModel @Inject constructor(
 
     private val _saveStatus = MutableStateFlow<FolderSaveStatus>(FolderSaveStatus.Idle)
     val saveStatus: StateFlow<FolderSaveStatus> = _saveStatus.asStateFlow()
+    private val _isSaving = MutableStateFlow(false)
+    val isSaving: StateFlow<Boolean> = _isSaving.asStateFlow()
 
     init {
         loadFolders()
@@ -52,12 +54,14 @@ class ChatFoldersViewModel @Inject constructor(
     }
 
     fun addFolder(name: String) {
+        if (_isSaving.value) return
         val newFolder = ChatFolder(
             id = UUID.randomUUID().toString(),
             name = name
         )
         val updatedList = _chatFolders.value + newFolder
         _chatFolders.value = updatedList
+        _isSaving.value = true
         _saveStatus.value = FolderSaveStatus.Saving
         viewModelScope.launch {
             try {
@@ -67,15 +71,19 @@ class ChatFoldersViewModel @Inject constructor(
                 // Revert the optimistic update so the UI reflects persisted state
                 _chatFolders.value = _chatFolders.value.filter { it.id != newFolder.id }
                 _saveStatus.value = FolderSaveStatus.Failure(e.message ?: "Failed to save folder")
+            } finally {
+                _isSaving.value = false
             }
         }
     }
 
     fun renameFolder(folderId: String, newName: String) {
+        if (_isSaving.value) return
         val originalFolder = _chatFolders.value.firstOrNull { it.id == folderId } ?: return
         val originalName = originalFolder.name
         val updatedList = _chatFolders.value.map { if (it.id == folderId) it.copy(name = newName) else it }
         _chatFolders.value = updatedList
+        _isSaving.value = true
         _saveStatus.value = FolderSaveStatus.Saving
         viewModelScope.launch {
             try {
@@ -85,14 +93,18 @@ class ChatFoldersViewModel @Inject constructor(
                 // Revert the optimistic update on failure
                 _chatFolders.value = _chatFolders.value.map { if (it.id == folderId) it.copy(name = originalName) else it }
                 _saveStatus.value = FolderSaveStatus.Failure(e.message ?: "Failed to rename folder")
+            } finally {
+                _isSaving.value = false
             }
         }
     }
 
     fun reorderFolders(from: Int, to: Int) {
+        if (_isSaving.value) return
         val list = _chatFolders.value.toMutableList()
         list.add(to, list.removeAt(from))
         _chatFolders.value = list
+        _isSaving.value = true
         _saveStatus.value = FolderSaveStatus.Saving
         viewModelScope.launch {
             try {
@@ -100,13 +112,17 @@ class ChatFoldersViewModel @Inject constructor(
                 _saveStatus.value = FolderSaveStatus.Success()
             } catch (e: Exception) {
                 _saveStatus.value = FolderSaveStatus.Failure(e.message ?: "Failed to save folder order")
+            } finally {
+                _isSaving.value = false
             }
         }
     }
 
     fun removeFolder(folderId: String) {
+        if (_isSaving.value) return
         val updatedList = _chatFolders.value.filter { it.id != folderId }
         _chatFolders.value = updatedList
+        _isSaving.value = true
         _saveStatus.value = FolderSaveStatus.Saving
         viewModelScope.launch {
             try {
@@ -114,6 +130,8 @@ class ChatFoldersViewModel @Inject constructor(
                 _saveStatus.value = FolderSaveStatus.Success()
             } catch (e: Exception) {
                 _saveStatus.value = FolderSaveStatus.Failure(e.message ?: "Failed to remove folder")
+            } finally {
+                _isSaving.value = false
             }
         }
     }
