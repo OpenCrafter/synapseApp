@@ -101,6 +101,7 @@ class NotificationSettingsViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                android.util.Log.e("NotificationSettingsViewModel", "Failed to update sound effects", e)
                 _error.value = "Failed to update sound effects"
             } finally {
                 _isLoading.value = false
@@ -117,6 +118,7 @@ class NotificationSettingsViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                android.util.Log.e("NotificationSettingsViewModel", "Failed to update message tones", e)
                 _error.value = "Failed to update message tones"
             } finally {
                 _isLoading.value = false
@@ -133,6 +135,7 @@ class NotificationSettingsViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                android.util.Log.e("NotificationSettingsViewModel", "Failed to update call tones", e)
                 _error.value = "Failed to update call tones"
             } finally {
                 _isLoading.value = false
@@ -149,6 +152,7 @@ class NotificationSettingsViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                android.util.Log.e("NotificationSettingsViewModel", "Failed to update conversation tones", e)
                 _error.value = "Failed to update conversation tones"
             } finally {
                 _isLoading.value = false
