@@ -1555,6 +1555,7 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
         _isLoadingMore.value = false
         _isLoading.value = false
         _isRefreshing.value = false
+        _isDeletingChat.value = false
         _error.value = null
         chatRepository.setActiveChatId(null)
         viewModelScope.launch {
