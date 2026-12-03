@@ -110,8 +110,10 @@ class ApiKeySettingsViewModel @Inject constructor(
             onResult(false)
             return
         }
+        _isLoading.value = true
+        _error.value = null
+
         viewModelScope.launch {
-            _isLoading.value = true
             try {
                 val result = apiKeySettingsService.deleteApiKey(keyId)
                 if (result.isSuccess) {
