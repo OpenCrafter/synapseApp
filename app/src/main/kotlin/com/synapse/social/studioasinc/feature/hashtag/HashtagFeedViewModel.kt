@@ -45,7 +45,8 @@ data class HashtagFeedUiState(
     val isTogglingComments: Boolean = false,
     val isBlockingUser: Boolean = false,
     val isReportingPost: Boolean = false,
-    val isRevokingVote: Boolean = false
+    val isRevokingVote: Boolean = false,
+    val isDeletingPost: Boolean = false
 )
 
 @HiltViewModel
@@ -179,12 +180,20 @@ class HashtagFeedViewModel @Inject constructor(
     }
 
     suspend fun deletePost(post: Post): Result<Unit> {
-        return deletePostUseCase(post.id).first().also { result ->
-            result.onSuccess {
-                _uiState.update { state -> state.copy(posts = state.posts.filter { it.id != post.id }) }
-            }.onFailure { e ->
-                _uiState.update { it.copy(error = e.message) }
+        // Guard against rapid-tap duplicate delete requests: ignore a second call while the first
+        // deletion is in flight. Other posts remain deletable.
+        if (_uiState.value.isDeletingPost) return Result.success(Unit)
+        _uiState.update { it.copy(isDeletingPost = true) }
+        return try {
+            deletePostUseCase(post.id).first().also { result ->
+                result.onSuccess {
+                    _uiState.update { state -> state.copy(posts = state.posts.filter { it.id != post.id }) }
+                }.onFailure { e ->
+                    _uiState.update { it.copy(error = e.message) }
+                }
             }
+        } finally {
+            _uiState.update { it.copy(isDeletingPost = false) }
         }
     }
 
