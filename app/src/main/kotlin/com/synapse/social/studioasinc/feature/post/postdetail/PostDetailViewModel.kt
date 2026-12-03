@@ -225,12 +225,23 @@ class PostDetailViewModel @Inject constructor(
     }
 
     fun toggleCommentReaction(commentId: String, reactionType: ReactionType) {
-        // Guard against duplicate concurrent comment-reaction requests from rapid taps. The check
-        // and the flag assignment are performed synchronously *before* viewModelScope.launch so the
-        // check-and-set is atomic, matching the convention from #1629/#1618/#1619/#1578.
-        if (_uiState.value.commentActionsLoading.contains(commentId)) return
+        // Atomic check-and-set to avoid TOCTOU race between concurrent rapid taps.
+        // The check and the flag assignment happen inside a single _uiState.update {}
+        // so no second slip can pass the guard before the first one sets the flag.
+        var alreadyToggling = false
+        var currentRootComment: CommentWithUser? = null
+        _uiState.update { state ->
+            currentRootComment = state.rootComment
+            if (state.commentActionsLoading.contains(commentId)) {
+                alreadyToggling = true
+                state
+            } else {
+                alreadyToggling = false
+                state.copy(commentActionsLoading = state.commentActionsLoading + commentId)
+            }
+        }
+        if (alreadyToggling) return
 
-        val currentRootComment = _uiState.value.rootComment
         val isRootComment = currentRootComment?.id == commentId
         val wasLiked = currentRootComment?.userReaction == reactionType
 
@@ -259,7 +270,6 @@ class PostDetailViewModel @Inject constructor(
 
         _uiState.update { it.copy(
             rootComment = if (isRootComment) optimisticRootComment else it.rootComment,
-            commentActionsLoading = it.commentActionsLoading + commentId
         )}
 
         viewModelScope.launch {
