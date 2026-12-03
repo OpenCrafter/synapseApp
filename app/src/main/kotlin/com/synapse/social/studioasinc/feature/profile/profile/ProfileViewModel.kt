@@ -720,8 +720,11 @@ class ProfileViewModel @Inject constructor(
     fun lockProfile(isLocked: Boolean) {
         // Guard against duplicate concurrent lock/unlock requests from rapid taps.
         if (_state.value.isLocking) return
+        // Mark in flight synchronously before launching so a near-simultaneous second tap cannot
+        // pass the guard before the coroutine sets the flag (TOCTOU). Mirrors votePoll() /
+        // reactToPost() pattern.
+        _state.update { it.copy(isLocking = true) }
         viewModelScope.launch {
-            _state.update { it.copy(isLocking = true) }
             try {
                 lockProfileUseCase(_state.value.currentUserId, isLocked).collect {}
             } finally {
@@ -733,8 +736,11 @@ class ProfileViewModel @Inject constructor(
     fun archiveProfile(isArchived: Boolean) {
         // Guard against duplicate concurrent archive/restore requests from rapid taps.
         if (_state.value.isArchiving) return
+        // Mark in flight synchronously before launching so a near-simultaneous second tap cannot
+        // pass the guard before the coroutine sets the flag (TOCTOU). Mirrors votePoll() /
+        // reactToPost() pattern.
+        _state.update { it.copy(isArchiving = true) }
         viewModelScope.launch {
-            _state.update { it.copy(isArchiving = true) }
             try {
                 archiveProfileUseCase(_state.value.currentUserId, isArchived).collect {}
             } finally {
