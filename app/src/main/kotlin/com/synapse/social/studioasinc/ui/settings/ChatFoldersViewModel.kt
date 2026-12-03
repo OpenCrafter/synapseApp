@@ -101,7 +101,8 @@ class ChatFoldersViewModel @Inject constructor(
 
     fun reorderFolders(from: Int, to: Int) {
         if (_isSaving.value) return
-        val list = _chatFolders.value.toMutableList()
+        val originalList = _chatFolders.value.toMutableList()
+        val list = originalList.toMutableList()
         list.add(to, list.removeAt(from))
         _chatFolders.value = list
         _isSaving.value = true
@@ -111,6 +112,7 @@ class ChatFoldersViewModel @Inject constructor(
                 saveFolders(list)
                 _saveStatus.value = FolderSaveStatus.Success()
             } catch (e: Exception) {
+                _chatFolders.value = originalList
                 _saveStatus.value = FolderSaveStatus.Failure(e.message ?: "Failed to save folder order")
             } finally {
                 _isSaving.value = false
@@ -120,7 +122,8 @@ class ChatFoldersViewModel @Inject constructor(
 
     fun removeFolder(folderId: String) {
         if (_isSaving.value) return
-        val updatedList = _chatFolders.value.filter { it.id != folderId }
+        val originalList = _chatFolders.value.toMutableList()
+        val updatedList = originalList.filter { it.id != folderId }
         _chatFolders.value = updatedList
         _isSaving.value = true
         _saveStatus.value = FolderSaveStatus.Saving
@@ -129,6 +132,7 @@ class ChatFoldersViewModel @Inject constructor(
                 saveFolders(updatedList)
                 _saveStatus.value = FolderSaveStatus.Success()
             } catch (e: Exception) {
+                _chatFolders.value = originalList
                 _saveStatus.value = FolderSaveStatus.Failure(e.message ?: "Failed to remove folder")
             } finally {
                 _isSaving.value = false
