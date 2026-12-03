@@ -1465,7 +1465,10 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
     fun clearCurrentChat(onResult: (Result<Unit>) -> Unit) {
         val chatId = currentChatId
             ?: return onResult(Result.failure(IllegalStateException("No active chat")))
-        if (_isClearingChat.value) return
+        if (_isClearingChat.value) {
+            onResult(Result.success(Unit))
+            return
+        }
         _isClearingChat.value = true
         viewModelScope.launch {
             try {
