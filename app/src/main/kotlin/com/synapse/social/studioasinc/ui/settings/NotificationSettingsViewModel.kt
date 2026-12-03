@@ -49,6 +49,14 @@ class NotificationSettingsViewModel @Inject constructor(
     private var preferencesLoaded = false
     private val latestPreferenceUpdateVersion = AtomicLong(0L)
 
+    // Per-toggle rapid-tap guards for device-local sound-settings writes.
+    // Each toggle tracks its own in-flight state so tapping one sound setting
+    // never silently drops taps on a different toggle (unlike a shared flag).
+    private var isSoundEffectsBusy = false
+    private var isMessageTonesBusy = false
+    private var isCallTonesBusy = false
+    private var isConversationTonesBusy = false
+
     init {
         loadNotificationPreferences()
     }
@@ -93,8 +101,8 @@ class NotificationSettingsViewModel @Inject constructor(
     }
 
     fun toggleSoundEffects(enabled: Boolean) {
-        if (_isLoading.value) return
-        _isLoading.value = true
+        if (isSoundEffectsBusy) return
+        isSoundEffectsBusy = true
         viewModelScope.launch {
             try {
                 soundSettingsRepository.setMasterEnabled(enabled)
@@ -104,14 +112,14 @@ class NotificationSettingsViewModel @Inject constructor(
                 android.util.Log.e("NotificationSettingsViewModel", "Failed to update sound effects", e)
                 _error.value = "Failed to update sound effects"
             } finally {
-                _isLoading.value = false
+                isSoundEffectsBusy = false
             }
         }
     }
 
     fun toggleMessageTones(enabled: Boolean) {
-        if (_isLoading.value) return
-        _isLoading.value = true
+        if (isMessageTonesBusy) return
+        isMessageTonesBusy = true
         viewModelScope.launch {
             try {
                 soundSettingsRepository.setMessageTonesEnabled(enabled)
@@ -121,14 +129,14 @@ class NotificationSettingsViewModel @Inject constructor(
                 android.util.Log.e("NotificationSettingsViewModel", "Failed to update message tones", e)
                 _error.value = "Failed to update message tones"
             } finally {
-                _isLoading.value = false
+                isMessageTonesBusy = false
             }
         }
     }
 
     fun toggleCallTones(enabled: Boolean) {
-        if (_isLoading.value) return
-        _isLoading.value = true
+        if (isCallTonesBusy) return
+        isCallTonesBusy = true
         viewModelScope.launch {
             try {
                 soundSettingsRepository.setCallTonesEnabled(enabled)
@@ -138,14 +146,14 @@ class NotificationSettingsViewModel @Inject constructor(
                 android.util.Log.e("NotificationSettingsViewModel", "Failed to update call tones", e)
                 _error.value = "Failed to update call tones"
             } finally {
-                _isLoading.value = false
+                isCallTonesBusy = false
             }
         }
     }
 
     fun toggleConversationTones(enabled: Boolean) {
-        if (_isLoading.value) return
-        _isLoading.value = true
+        if (isConversationTonesBusy) return
+        isConversationTonesBusy = true
         viewModelScope.launch {
             try {
                 soundSettingsRepository.setConversationTonesEnabled(enabled)
@@ -155,7 +163,7 @@ class NotificationSettingsViewModel @Inject constructor(
                 android.util.Log.e("NotificationSettingsViewModel", "Failed to update conversation tones", e)
                 _error.value = "Failed to update conversation tones"
             } finally {
-                _isLoading.value = false
+                isConversationTonesBusy = false
             }
         }
     }
