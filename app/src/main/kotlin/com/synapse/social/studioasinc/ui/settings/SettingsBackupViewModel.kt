@@ -334,7 +334,9 @@ class SettingsBackupViewModel @Inject constructor(
 
     private suspend fun syncCloud(showSuccess: Boolean) {
         val current = _uiState.value
-        if (current.mode != BackupDestinationMode.CLOUD) return
+        if (current.isBusy || current.mode != BackupDestinationMode.CLOUD) return
+        if (!prepareCloudAction()) return
+        _uiState.update { it.copy(isBusy = true, cloudStatus = CloudBackupUiStatus.SYNCING, cloudErrorResource = null) }
         backupManager.syncCloudSettings().fold(
             onSuccess = { outcome -> applySyncOutcome(outcome, showSuccess) },
             onFailure = { error -> fail(error, cloud = true) }
