@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 @HiltViewModel
@@ -24,6 +25,8 @@ class LocationViewModel @Inject constructor(
 
     private val _navigationEvents = MutableSharedFlow<LocationNavigation>()
     val navigationEvents: SharedFlow<LocationNavigation> = _navigationEvents.asSharedFlow()
+
+    private val isSaveInProgress = AtomicBoolean(false)
 
     init {
         loadProfile()
@@ -100,60 +103,65 @@ class LocationViewModel @Inject constructor(
     private fun saveProfile() {
         val state = _uiState.value
         if (!state.hasChanges || state.isSaving) return
+        if (!isSaveInProgress.compareAndSet(false, true)) return
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isSaving = true, error = null) }
-            val userId = repository.getCurrentUserId()
+            try {
+                _uiState.update { it.copy(isSaving = true, error = null) }
+                val userId = repository.getCurrentUserId()
 
-            if (userId == null) {
-                _uiState.update { it.copy(isSaving = false, error = "User not logged in") }
-                return@launch
-            }
-
-            val updateData = mutableMapOf<String, Any?>()
-
-            val reg = state.selectedRegion.trim()
-            if (reg.isNotBlank()) {
-                updateData["region"] = reg
-            } else {
-                updateData["region"] = null
-            }
-
-            val city = state.currentCity.trim()
-            if (city.isNotBlank()) {
-                updateData["current_city"] = city
-            } else {
-                updateData["current_city"] = null
-            }
-
-            val home = state.hometown.trim()
-            if (home.isNotBlank()) {
-                updateData["hometown"] = home
-            } else {
-                updateData["hometown"] = null
-            }
-
-            val result = repository.updateProfile(userId, updateData)
-
-            result.fold(
-                onSuccess = {
-                    _uiState.update { currentState ->
-                        currentState.copy(
-                            isSaving = false,
-                            selectedRegion = reg,
-                            currentCity = city,
-                            hometown = home,
-                            initialSelectedRegion = reg,
-                            initialCurrentCity = city,
-                            initialHometown = home
-                        )
-                    }
-                    _navigationEvents.emit(LocationNavigation.NavigateBack)
-                },
-                onFailure = { error ->
-                    _uiState.update { it.copy(isSaving = false, error = error.message ?: "Failed to save profile") }
+                if (userId == null) {
+                    _uiState.update { it.copy(isSaving = false, error = "User not logged in") }
+                    return@launch
                 }
-            )
+
+                val updateData = mutableMapOf<String, Any?>()
+
+                val reg = state.selectedRegion.trim()
+                if (reg.isNotBlank()) {
+                    updateData["region"] = reg
+                } else {
+                    updateData["region"] = null
+                }
+
+                val city = state.currentCity.trim()
+                if (city.isNotBlank()) {
+                    updateData["current_city"] = city
+                } else {
+                    updateData["current_city"] = null
+                }
+
+                val home = state.hometown.trim()
+                if (home.isNotBlank()) {
+                    updateData["hometown"] = home
+                } else {
+                    updateData["hometown"] = null
+                }
+
+                val result = repository.updateProfile(userId, updateData)
+
+                result.fold(
+                    onSuccess = {
+                        _uiState.update { currentState ->
+                            currentState.copy(
+                                isSaving = false,
+                                selectedRegion = reg,
+                                currentCity = city,
+                                hometown = home,
+                                initialSelectedRegion = reg,
+                                initialCurrentCity = city,
+                                initialHometown = home
+                            )
+                        }
+                        _navigationEvents.emit(LocationNavigation.NavigateBack)
+                    },
+                    onFailure = { error ->
+                        _uiState.update { it.copy(isSaving = false, error = error.message ?: "Failed to save profile") }
+                    }
+                )
+            } finally {
+                isSaveInProgress.set(false)
+            }
         }
     }
 }
