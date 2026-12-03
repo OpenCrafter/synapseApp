@@ -89,6 +89,9 @@ data class ProfileScreenState(
     // Post IDs with a repost (reshare) toggle currently in flight. Scoped per post so that a rapid
     // tap on one post never blocks repost taps on a different post.
     val inFlightReshareIds: Set<String> = emptySet(),
+    // Post IDs with a quote-post action currently in flight. Scoped per post so that a rapid tap
+    // on one post never blocks quote taps on a different post.
+    val inFlightQuotePostIds: Set<String> = emptySet(),
     val showViewAsSheet: Boolean = false,
     val showReportDialog: Boolean = false,
     val reportUserLoading: Boolean = false,
@@ -507,9 +510,21 @@ class ProfileViewModel @Inject constructor(
     }
 
     fun quotePost(post: Post, text: String) {
+        // Guard against rapid-tap duplicate requests: ignore a second tap on the same post while its
+        // quote request is in flight. Other posts remain tappable.
+        if (_state.value.inFlightQuotePostIds.contains(post.id)) return
+        // Mark in flight synchronously before launching so a near-simultaneous second tap cannot pass
+        // the guard before the coroutine sets the marker (TOCTOU). Mirrors resharePost/toggleSave.
+        _state.update { it.copy(inFlightQuotePostIds = it.inFlightQuotePostIds + post.id) }
+
         viewModelScope.launch {
-            postRepository.quotePost(post.id, text).onSuccess {
-                // Refresh or update state if needed
+            try {
+                postRepository.quotePost(post.id, text).onSuccess {
+                    // Refresh or update state if needed
+                }
+            } finally {
+                // Always clear the in-flight marker so the user can retry after success or failure.
+                _state.update { it.copy(inFlightQuotePostIds = it.inFlightQuotePostIds - post.id) }
             }
         }
     }
