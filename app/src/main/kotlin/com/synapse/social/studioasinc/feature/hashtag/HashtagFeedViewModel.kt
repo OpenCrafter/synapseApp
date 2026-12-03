@@ -115,8 +115,12 @@ class HashtagFeedViewModel @Inject constructor(
     fun reactToPost(post: Post, reactionType: ReactionType) {
         // Guard against rapid-tap duplicate reactions: ignore a second tap while the first is in flight.
         if (_uiState.value.isReactingToPost.contains(post.id)) return
+
+        // Mark reacting synchronously before launching to prevent TOCTOU race: a rapid
+        // second tap could otherwise pass the guard before the flag is raised.
+        _uiState.update { it.copy(isReactingToPost = it.isReactingToPost + post.id) }
+
         viewModelScope.launch {
-            _uiState.update { it.copy(isReactingToPost = it.isReactingToPost + post.id) }
             try {
                 reactToPostUseCase(post, reactionType).collect { result ->
                     result.onSuccess { updatedPost ->
@@ -136,8 +140,12 @@ class HashtagFeedViewModel @Inject constructor(
     fun bookmarkPost(post: Post) {
         // Guard against rapid-tap duplicate bookmarks: ignore a second tap while the first is in flight.
         if (_uiState.value.isBookmarking) return
+
+        // Mark bookmarking synchronously before launching to prevent TOCTOU race: a rapid
+        // second tap could otherwise pass the guard before the flag is raised.
+        _uiState.update { it.copy(isBookmarking = true) }
+
         viewModelScope.launch {
-            _uiState.update { it.copy(isBookmarking = true) }
             try {
                 val userId = authRepository.getCurrentUserId() ?: return@launch
                 val isBookmarked = post.isBookmarked == true
@@ -161,8 +169,12 @@ class HashtagFeedViewModel @Inject constructor(
     fun votePoll(post: Post, optionIndex: Int) {
         // Guard against rapid-tap duplicate poll votes: ignore a second tap while the first is in flight.
         if (_uiState.value.isVotingPoll) return
+
+        // Mark voting synchronously before launching to prevent TOCTOU race: a rapid
+        // second tap could otherwise pass the guard before the flag is raised.
+        _uiState.update { it.copy(isVotingPoll = true) }
+
         viewModelScope.launch {
-            _uiState.update { it.copy(isVotingPoll = true) }
             try {
                 votePollUseCase(post, optionIndex).collect { result ->
                     result.onSuccess { updatedPost ->
@@ -299,8 +311,12 @@ class HashtagFeedViewModel @Inject constructor(
     fun revokeVote(post: Post) {
         // Guard against rapid-tap duplicate vote revocations: ignore a second tap while the first is in flight.
         if (_uiState.value.isRevokingVote) return
+
+        // Mark revoking synchronously before launching to prevent TOCTOU race: a rapid
+        // second tap could otherwise pass the guard before the flag is raised.
+        _uiState.update { it.copy(isRevokingVote = true) }
+
         viewModelScope.launch {
-            _uiState.update { it.copy(isRevokingVote = true) }
             try {
                 revokeVoteUseCase(post).collect { result ->
                     result.onSuccess { updatedPost ->
