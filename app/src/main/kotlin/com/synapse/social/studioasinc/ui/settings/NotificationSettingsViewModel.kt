@@ -98,6 +98,8 @@ class NotificationSettingsViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 soundSettingsRepository.setMasterEnabled(enabled)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _error.value = "Failed to update sound effects"
             } finally {
@@ -112,6 +114,8 @@ class NotificationSettingsViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 soundSettingsRepository.setMessageTonesEnabled(enabled)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _error.value = "Failed to update message tones"
             } finally {
@@ -126,6 +130,8 @@ class NotificationSettingsViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 soundSettingsRepository.setCallTonesEnabled(enabled)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _error.value = "Failed to update call tones"
             } finally {
@@ -140,6 +146,8 @@ class NotificationSettingsViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 soundSettingsRepository.setConversationTonesEnabled(enabled)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _error.value = "Failed to update conversation tones"
             } finally {
