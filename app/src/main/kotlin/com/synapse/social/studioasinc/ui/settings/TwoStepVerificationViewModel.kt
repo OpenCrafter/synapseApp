@@ -54,9 +54,9 @@ class TwoStepVerificationViewModel @Inject constructor(
 
     fun setupTwoFactor() {
         if (_isLoading.value) return
+        _isLoading.value = true
+        _error.value = null
         viewModelScope.launch {
-            _isLoading.value = true
-            _error.value = null
             try {
                 settingsRepository.setTwoFactorEnabled(true)
                 Log.d("TwoStepVerificationViewModel", "Two-factor authentication enabled")

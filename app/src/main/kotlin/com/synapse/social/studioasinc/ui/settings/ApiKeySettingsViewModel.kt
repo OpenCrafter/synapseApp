@@ -73,9 +73,12 @@ class ApiKeySettingsViewModel @Inject constructor(
             return
         }
 
+        if (_isLoading.value) return
+        _isLoading.value = true
+        _error.value = null
         _addApiKeyStatus.value = AddApiKeyStatus.Adding
+
         viewModelScope.launch {
-            _isLoading.value = true
             try {
                 val result = apiKeySettingsService.storeApiKey(provider, apiKey, keyName, usageLimit)
                 if (result.isSuccess) {
@@ -107,8 +110,10 @@ class ApiKeySettingsViewModel @Inject constructor(
             onResult(false)
             return
         }
+        _isLoading.value = true
+        _error.value = null
+
         viewModelScope.launch {
-            _isLoading.value = true
             try {
                 val result = apiKeySettingsService.deleteApiKey(keyId)
                 if (result.isSuccess) {
@@ -128,8 +133,11 @@ class ApiKeySettingsViewModel @Inject constructor(
     }
 
     fun updatePreferredProvider(provider: String) {
+        if (_isLoading.value) return
+        _isLoading.value = true
+        _error.value = null
+
         viewModelScope.launch {
-            _isLoading.value = true
             try {
                 apiKeySettingsService.updatePreferredProvider(provider)
                 _providerSettings.value = apiKeySettingsService.getProviderSettings()
@@ -142,11 +150,14 @@ class ApiKeySettingsViewModel @Inject constructor(
     }
 
     fun updateFallbackSetting(fallbackToPlatform: Boolean) {
+        if (_isLoading.value) return
+        _isLoading.value = true
+        _error.value = null
+
         viewModelScope.launch {
-             _isLoading.value = true
-             try {
-                 apiKeySettingsService.updateFallbackSetting(fallbackToPlatform)
-                 _providerSettings.value = apiKeySettingsService.getProviderSettings()
+            try {
+                apiKeySettingsService.updateFallbackSetting(fallbackToPlatform)
+                _providerSettings.value = apiKeySettingsService.getProviderSettings()
              } catch (e: Exception) {
                  _error.value = "Failed to update fallback setting"
              } finally {
@@ -156,12 +167,18 @@ class ApiKeySettingsViewModel @Inject constructor(
     }
 
     fun updateCustomModel(model: String?) {
+        if (_isLoading.value) return
+        _isLoading.value = true
+        _error.value = null
+
         viewModelScope.launch {
             try {
                 apiKeySettingsService.updateCustomModel(model)
                 _providerSettings.value = apiKeySettingsService.getProviderSettings()
             } catch (e: Exception) {
                 _error.value = "Failed to update custom model"
+            } finally {
+                _isLoading.value = false
             }
         }
     }

@@ -108,8 +108,10 @@ class EchoLobbyViewModel @Inject constructor(
             _uiState.update { it.copy(create = it.create.copy(error = EchoErrorKind.INVALID_INPUT)) }
             return
         }
+        // Mark submitting synchronously before launching to prevent a TOCTOU race: a rapid
+        // second tap could otherwise pass the guard before the flag is raised.
+        _uiState.update { it.copy(create = it.create.copy(isSubmitting = true, error = null)) }
         viewModelScope.launch {
-            _uiState.update { it.copy(create = it.create.copy(isSubmitting = true, error = null)) }
             createRoom(
                 title = create.title,
                 topic = create.topic.takeIf { it.isNotBlank() },

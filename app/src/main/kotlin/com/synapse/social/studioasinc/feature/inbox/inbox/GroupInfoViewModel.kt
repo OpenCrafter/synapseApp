@@ -463,15 +463,26 @@ class GroupInfoViewModel @Inject constructor(
 
     fun addMember(userId: String) {
         val chatId = currentChatId ?: return
+        // Guard against duplicate concurrent add-member requests from rapid taps.
+        if (_uiState.value.isAddingMembers) return
+        _uiState.value = _uiState.value.copy(isAddingMembers = true)
         viewModelScope.launch {
-            chatRepository.addGroupMembers(chatId, listOf(userId))
-                .onSuccess {
-                    _uiState.value = _uiState.value.copy(errorRes = null)
-                    reloadMembers(chatId)
+            try {
+                chatRepository.addGroupMembers(chatId, listOf(userId))
+                    .onSuccess {
+                        _uiState.value = _uiState.value.copy(errorRes = null, isAddingMembers = false)
+                        reloadMembers(chatId)
+                    }
+                    .onFailure {
+                        _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_member_update, isAddingMembers = false)
+                    }
+            } finally {
+                // Always reset isAddingMembers, even if addGroupMembers throws instead of
+                // returning Result.failure, so the add-member button is not bricked.
+                if (_uiState.value.isAddingMembers) {
+                    _uiState.value = _uiState.value.copy(isAddingMembers = false)
                 }
-                .onFailure {
-                    _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_member_update)
-                }
+            }
         }
     }
 
@@ -686,6 +697,8 @@ class GroupInfoViewModel @Inject constructor(
 
     fun leaveGroup(onLeft: () -> Unit) {
         val chatId = currentChatId ?: return
+        // Guard against duplicate concurrent leave requests from rapid taps.
+        if (_uiState.value.isLeaving) return
         _uiState.value = _uiState.value.copy(isLeaving = true)
         viewModelScope.launch {
             chatRepository.leaveGroup(chatId)

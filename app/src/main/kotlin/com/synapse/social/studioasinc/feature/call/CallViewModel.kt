@@ -128,12 +128,17 @@ class CallViewModel @Inject constructor(
 
     fun end() {
         val session = currentSession() ?: return
+        // Cross-guard: an end-and-close in flight blocks a plain end() call.
+        if (_uiState.value.isEndingCall) return
         runControl { endCall(session) }
     }
 
     /** Ends the live session before leaving so no ghost call survives the screen. */
     fun endAndClose() {
         val session = currentSession() ?: return
+        // Guard against rapid-tap duplicate end-call requests. Cross-check both in-flight flags so
+        // a concurrent plain end() call (guarded by isCallControlInFlight) cannot bypass this guard.
+        if (_uiState.value.isEndingCall || _uiState.value.isCallControlInFlight) return
         _uiState.update { it.copy(isEndingCall = true, endError = null) }
         viewModelScope.launch {
             endCall(session).fold(
@@ -421,9 +426,9 @@ class CallViewModel @Inject constructor(
 
     private fun runControl(action: suspend () -> Result<Unit>) {
         // Guard against rapid-tap duplicate call-control operations: ignore a second tap while the
-        // first is in flight. Mirrors the isEndingCall guard used by endAndClose and the broader
-        // Post Detail / Feed guard patterns.
-        if (_uiState.value.isCallControlInFlight) return
+        // first is in flight. Cross-check isEndingCall so a concurrent endAndClose() cannot bypass
+        // this guard, mirroring the guard in endAndClose().
+        if (_uiState.value.isCallControlInFlight || _uiState.value.isEndingCall) return
         viewModelScope.launch {
             _uiState.update { it.copy(isCallControlInFlight = true) }
             try {

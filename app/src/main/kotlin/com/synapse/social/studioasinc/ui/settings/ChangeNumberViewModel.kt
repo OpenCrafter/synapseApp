@@ -47,12 +47,11 @@ class ChangeNumberViewModel @Inject constructor(
             return
         }
         if (_isLoading.value) return
+        _isLoading.value = true
+        _error.value = null
+        _isSuccess.value = false
 
         viewModelScope.launch {
-            _isLoading.value = true
-            _error.value = null
-            _isSuccess.value = false
-
             val result = authRepository.updatePhoneNumber(phone)
 
             if (result.isSuccess) {

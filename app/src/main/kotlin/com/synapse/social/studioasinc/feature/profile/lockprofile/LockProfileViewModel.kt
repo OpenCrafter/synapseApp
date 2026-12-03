@@ -82,8 +82,10 @@ class LockProfileViewModel @Inject constructor(
     }
 
     fun respondToRequest(requesterUid: String, accept: Boolean) {
+        if (_uiState.value.respondingToRequestId != null) return
+        _uiState.value = _uiState.value.copy(respondingToRequestId = requesterUid, requestsError = null)
+
         viewModelScope.launch {
-            _uiState.update { it.copy(respondingToRequestId = requesterUid, requestsError = null) }
             respondToFollowRequestUseCase(requesterUid, accept).onSuccess {
                 _uiState.update { state ->
                     state.copy(
@@ -108,10 +110,11 @@ class LockProfileViewModel @Inject constructor(
             _uiState.update { it.copy(error = "User not logged in") }
             return
         }
+        if (_uiState.value.isLoading) return
         val isLocked = _uiState.value.isPrivate
+        _uiState.value = _uiState.value.copy(isLoading = true)
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
             lockProfileUseCase(userId, isLocked).collect { result ->
                 result.onSuccess {
                     persistedIsPrivate = isLocked

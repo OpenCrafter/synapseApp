@@ -358,8 +358,12 @@ class InboxViewModel @Inject constructor(
             onResult(false)
             return
         }
+
+        // Mark folder creation synchronously before launching to prevent TOCTOU race: a rapid
+        // second tap could otherwise pass the guard before the flag is raised.
+        _isCreatingFolder.value = true
+
         viewModelScope.launch {
-            _isCreatingFolder.value = true
             val newFolder = ChatFolder(id = UUID.randomUUID().toString(), name = cleanName, includedChatIds = chatIds.toList())
             val saved = persistFolders(chatFolders.value + newFolder)
             _isCreatingFolder.value = false

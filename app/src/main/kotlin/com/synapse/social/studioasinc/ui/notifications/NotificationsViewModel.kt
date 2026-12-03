@@ -25,6 +25,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.minus
+import java.util.concurrent.ConcurrentHashMap
 
 @Immutable
 data class NotificationsUiState(
@@ -46,6 +47,11 @@ class NotificationsViewModel @Inject constructor(
 
     private var realtimeJob: Job? = null
     private var loadJob: Job? = null
+    // Guard against rapid-tap duplicate mark-as-read requests, keyed per notificationId so that
+    // marking different notifications concurrently is allowed while duplicate taps on the same
+    // notification are blocked. Checked synchronously before launching so a near-simultaneous second
+    // tap on the same notification cannot pass the guard before the coroutine starts.
+    private val markAsReadInFlight = ConcurrentHashMap.newKeySet<String>()
 
     init {
         loadNotifications()
@@ -144,20 +150,28 @@ class NotificationsViewModel @Inject constructor(
     }
 
     fun markAsRead(notificationId: String) {
+        // Guard against rapid-tap duplicate mark-as-read requests on the same notification.
+        // Different notifications can be marked concurrently; only duplicate taps on the same
+        // notification are blocked while its call is in flight.
+        if (!markAsReadInFlight.add(notificationId)) return
         viewModelScope.launch {
-            // Optimistic update
-            setNotificationReadState(notificationId, isRead = true)
+            try {
+                // Optimistic update
+                setNotificationReadState(notificationId, isRead = true)
 
-            markNotificationAsReadUseCase(notificationId).onFailure { e ->
-                Napier.e("Failed to mark as read for notification $notificationId", e)
-                val uiError = when (e) {
-                    is com.synapse.social.studioasinc.shared.domain.model.NotificationError.NetworkError -> UiText.StringResource(R.string.error_network)
-                    is com.synapse.social.studioasinc.shared.domain.model.NotificationError.Unauthorized -> UiText.StringResource(R.string.error_authentication)
-                    else -> UiText.StringResource(R.string.error_unknown)
+                markNotificationAsReadUseCase(notificationId).onFailure { e ->
+                    Napier.e("Failed to mark as read for notification $notificationId", e)
+                    val uiError = when (e) {
+                        is com.synapse.social.studioasinc.shared.domain.model.NotificationError.NetworkError -> UiText.StringResource(R.string.error_network)
+                        is com.synapse.social.studioasinc.shared.domain.model.NotificationError.Unauthorized -> UiText.StringResource(R.string.error_authentication)
+                        else -> UiText.StringResource(R.string.error_unknown)
+                    }
+                    _uiState.update { it.copy(error = uiError) }
+                    // Revert optimistic update
+                    setNotificationReadState(notificationId, isRead = false)
                 }
-                _uiState.update { it.copy(error = uiError) }
-                // Revert optimistic update
-                setNotificationReadState(notificationId, isRead = false)
+            } finally {
+                markAsReadInFlight.remove(notificationId)
             }
         }
     }

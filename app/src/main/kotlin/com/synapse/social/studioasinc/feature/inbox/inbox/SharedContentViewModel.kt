@@ -155,6 +155,8 @@ class SharedContentViewModel @Inject constructor(
     }
 
     fun loadMoreContent() {
+        // Guard against concurrent load-more requests: ignore a second call while the first is in flight.
+        if (_uiState.value.isLoadingMore) return
         val chatId = currentChatId ?: return
         val currentTab = _uiState.value.currentTab
 
