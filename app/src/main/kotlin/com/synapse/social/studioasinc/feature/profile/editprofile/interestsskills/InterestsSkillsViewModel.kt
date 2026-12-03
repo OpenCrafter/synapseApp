@@ -141,8 +141,9 @@ class InterestsSkillsViewModel @Inject constructor(
         if (!_uiState.value.hasChanges) return
         if (_uiState.value.isSaving) return
 
+        _uiState.update { it.copy(isSaving = true, error = null, successMessage = null) }
+
         viewModelScope.launch {
-            _uiState.update { it.copy(isSaving = true, error = null, successMessage = null) }
             val userId = getInterestsSkillsUseCase.getCurrentUserId()
             if (userId == null) {
                 _uiState.update { it.copy(isSaving = false, error = "User not logged in") }
