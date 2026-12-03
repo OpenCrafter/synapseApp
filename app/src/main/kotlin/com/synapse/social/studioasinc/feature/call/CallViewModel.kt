@@ -424,8 +424,11 @@ class CallViewModel @Inject constructor(
         // first is in flight. Mirrors the isEndingCall guard used by endAndClose and the broader
         // Post Detail / Feed guard patterns.
         if (_uiState.value.isCallControlInFlight) return
+        // Mark busy synchronously before launching so a near-simultaneous second tap cannot
+        // pass the guard before the flag is raised (TOCTOU). Mirrors BlockingViewModel,
+        // EditProfileViewModel, and FeedViewModel.performReaction convention.
+        _uiState.update { it.copy(isCallControlInFlight = true) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isCallControlInFlight = true) }
             try {
                 action().onFailure { error ->
                     if (error is CallBackendException && error.kind == CallErrorKind.PERMISSION_DENIED) {
