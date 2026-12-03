@@ -426,9 +426,9 @@ class CallViewModel @Inject constructor(
 
     private fun runControl(action: suspend () -> Result<Unit>) {
         // Guard against rapid-tap duplicate call-control operations: ignore a second tap while the
-        // first is in flight. Mirrors the isEndingCall guard used by endAndClose and the broader
-        // Post Detail / Feed guard patterns.
-        if (_uiState.value.isCallControlInFlight) return
+        // first is in flight. Cross-check isEndingCall so a concurrent endAndClose() cannot bypass
+        // this guard, mirroring the guard in endAndClose().
+        if (_uiState.value.isCallControlInFlight || _uiState.value.isEndingCall) return
         viewModelScope.launch {
             _uiState.update { it.copy(isCallControlInFlight = true) }
             try {
