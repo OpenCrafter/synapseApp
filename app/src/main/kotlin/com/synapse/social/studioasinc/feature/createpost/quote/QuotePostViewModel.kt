@@ -63,8 +63,9 @@ class QuotePostViewModel @Inject constructor(
         // calls cannot slip through the check-then-launch window.
         if (_uiState.value.isLoading) return
 
+        _uiState.value = _uiState.value.copy(isLoading = true)
+
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true)
             quotePostUseCase(postId, text)
                 .onSuccess {
                     _uiState.value = _uiState.value.copy(
