@@ -177,8 +177,11 @@ class WordEffectsViewModel @Inject constructor(
             onResult(false)
             return
         }
+        // Mark deleting synchronously before launching to prevent a TOCTOU race: a rapid
+        // second tap could otherwise pass the guard before the flag is raised.
+        _uiState.update { it.copy(deletingIds = it.deletingIds + effectId, errorMessageRes = null) }
+
         viewModelScope.launch {
-            _uiState.update { it.copy(deletingIds = it.deletingIds + effectId, errorMessageRes = null) }
             deleteWordEffectUseCase(chatId, effectId)
                 .onSuccess {
                     _uiState.update { state ->
