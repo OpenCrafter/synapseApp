@@ -51,7 +51,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -89,9 +88,6 @@ data class ProfileScreenState(
     // Post IDs with a repost (reshare) toggle currently in flight. Scoped per post so that a rapid
     // tap on one post never blocks repost taps on a different post.
     val inFlightReshareIds: Set<String> = emptySet(),
-    // Post IDs with a quote-post action currently in flight. Scoped per post so that a rapid tap
-    // on one post never blocks quote taps on a different post.
-    val inFlightQuotePostIds: Set<String> = emptySet(),
     val showViewAsSheet: Boolean = false,
     val showReportDialog: Boolean = false,
     val reportUserLoading: Boolean = false,
@@ -121,6 +117,10 @@ data class ProfileScreenState(
     val isReportingPost: Boolean = false,
     val reportPostSuccess: Boolean = false,
     val reportPostError: String? = null,
+    // True while a quote-post action on a profile post is in flight; used to disable the
+    // action button and prevent duplicate requests on rapid tap.
+    val isQuotingPost: Boolean = false,
+    val quotePostError: String? = null,
     val isSummarizing: Boolean = false,
     val postSummary: String? = null,
     val summaryError: String? = null,
@@ -510,21 +510,19 @@ class ProfileViewModel @Inject constructor(
     }
 
     fun quotePost(post: Post, text: String) {
-        // Guard against rapid-tap duplicate requests: ignore a second tap on the same post while its
-        // quote request is in flight. Other posts remain tappable.
-        if (_state.value.inFlightQuotePostIds.contains(post.id)) return
-        // Mark in flight synchronously before launching so a near-simultaneous second tap cannot pass
-        // the guard before the coroutine sets the marker (TOCTOU). Mirrors resharePost/toggleSave.
-        _state.update { it.copy(inFlightQuotePostIds = it.inFlightQuotePostIds + post.id) }
+        // Guard against rapid-tap duplicate requests: ignore a second tap while a quote request is in flight.
+        if (_state.value.isQuotingPost) return
+        _state.update { it.copy(isQuotingPost = true, quotePostError = null) }
 
         viewModelScope.launch {
             try {
                 postRepository.quotePost(post.id, text).onSuccess {
                     // Refresh or update state if needed
+                }.onFailure { e ->
+                    _state.update { it.copy(quotePostError = e.message ?: "Failed to quote post") }
                 }
             } finally {
-                // Always clear the in-flight marker so the user can retry after success or failure.
-                _state.update { it.copy(inFlightQuotePostIds = it.inFlightQuotePostIds - post.id) }
+                _state.update { it.copy(isQuotingPost = false) }
             }
         }
     }
