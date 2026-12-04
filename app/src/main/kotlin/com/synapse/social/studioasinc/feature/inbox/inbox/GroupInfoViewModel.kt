@@ -682,17 +682,25 @@ class GroupInfoViewModel @Inject constructor(
         if (_uiState.value.isProcessingJoinRequest) return
         _uiState.value = _uiState.value.copy(isProcessingJoinRequest = true)
         viewModelScope.launch {
-            groupCreationRepository.declineGroupJoinRequest(requestId)
-                .onSuccess {
-                    _uiState.value = _uiState.value.copy(
-                        pendingRequests = _uiState.value.pendingRequests.filterNot { it.id == requestId },
-                        errorRes = null,
-                        isProcessingJoinRequest = false
-                    )
+            try {
+                groupCreationRepository.declineGroupJoinRequest(requestId)
+                    .onSuccess {
+                        _uiState.value = _uiState.value.copy(
+                            pendingRequests = _uiState.value.pendingRequests.filterNot { it.id == requestId },
+                            errorRes = null,
+                            isProcessingJoinRequest = false
+                        )
+                    }
+                    .onFailure {
+                        _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_requests, isProcessingJoinRequest = false)
+                    }
+            } finally {
+                // Always reset isProcessingJoinRequest, even if declineGroupJoinRequest throws
+                // instead of returning Result.failure, so the Decline button is not bricked.
+                if (_uiState.value.isProcessingJoinRequest) {
+                    _uiState.value = _uiState.value.copy(isProcessingJoinRequest = false)
                 }
-                .onFailure {
-                    _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_requests, isProcessingJoinRequest = false)
-                }
+            }
         }
     }
 
