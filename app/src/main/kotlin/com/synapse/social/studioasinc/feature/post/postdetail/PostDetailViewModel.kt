@@ -389,16 +389,14 @@ class PostDetailViewModel @Inject constructor(
                 commentRepository.updateComment(commentId, content).onSuccess {
                     invalidateComments()
                     setEditingComment(null)
+                    _uiState.update { it.copy(commentSubmitted = true) }
                 }.onFailure { e ->
                     _uiState.update { it.copy(commentError = e.message ?: "Failed to edit comment") }
                 }
             } catch (e: Exception) {
                 _uiState.update { it.copy(commentError = e.message ?: "Failed to edit comment") }
             } finally {
-                _uiState.update { it.copy(
-                    commentActionsLoading = it.commentActionsLoading - commentId,
-                    commentSubmitted = true
-                ) }
+                _uiState.update { it.copy(commentActionsLoading = it.commentActionsLoading - commentId) }
             }
         }
     }
