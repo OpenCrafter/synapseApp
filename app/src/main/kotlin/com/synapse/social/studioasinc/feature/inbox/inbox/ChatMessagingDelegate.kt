@@ -347,8 +347,16 @@ class ChatMessagingDelegate(
     }
 
     fun editMessage(messageId: String, newContent: String) {
+        // Guard against rapid-tap duplicate edit requests on the same message.
+        if (inFlightEditIds.value.contains(messageId)) return
+        // Mark in flight synchronously before launching to prevent a TOCTOU race.
+        inFlightEditIds.value = inFlightEditIds.value + messageId
         viewModelScope.launch {
-            editMessageUseCase(messageId, newContent)
+            try {
+                editMessageUseCase(messageId, newContent)
+            } finally {
+                inFlightEditIds.value = inFlightEditIds.value - messageId
+            }
         }
     }
 
