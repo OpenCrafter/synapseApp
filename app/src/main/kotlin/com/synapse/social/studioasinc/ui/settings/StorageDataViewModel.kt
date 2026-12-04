@@ -72,6 +72,7 @@ class StorageDataViewModel(
     }
 
     fun setUseLessDataCalls(enabled: Boolean) {
+        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             try {
@@ -142,6 +143,7 @@ class StorageDataViewModel(
     }
 
     fun clearCache() {
+        if (_isClearingCache.value) return
         viewModelScope.launch {
             _isClearingCache.value = true
             _error.value = null
