@@ -134,6 +134,8 @@ class ChatMessagingDelegate(
     fun cleanup() {
         clearMessages()
         sendMutexes.clear()
+        inFlightEditIds.value = emptySet()
+        inFlightDeleteIds.value = emptySet()
     }
 
     fun markAllIncomingAsRead(currentUserId: String) {
@@ -356,11 +358,13 @@ class ChatMessagingDelegate(
         onSuccess: () -> Unit = {}
     ) {
         // Guard against rapid-tap duplicate requests: ignore a second delete on the same message
-        // while its deletion is in flight. Other messages remain deletable.
-        if (inFlightDeleteIds.value.contains(messageId)) return
-        // Mark in flight synchronously before launching so a near-simultaneous second tap cannot pass
-        // the guard before the coroutine sets the marker (TOCTOU).
-        inFlightDeleteIds.value = inFlightDeleteIds.value + messageId
+        // while its deletion is in flight. Other messages remain deletable. The check-and-set is
+        // performed atomically via MutableStateFlow.update so a concurrent second tap cannot pass
+        // the guard before the marker is raised (TOCTOU).
+        val wasAlreadyInFlight = inFlightDeleteIds.update { ids ->
+            if (ids.contains(messageId)) ids else ids + messageId
+        }.contains(messageId)
+        if (wasAlreadyInFlight) return
         viewModelScope.launch {
             try {
                 val original = _messages.value.firstOrNull { it.id == messageId } ?: return@launch
