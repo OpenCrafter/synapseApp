@@ -208,14 +208,22 @@ class GroupInfoViewModel @Inject constructor(
         if (_uiState.value.isUpdatingName) return
         _uiState.value = _uiState.value.copy(isUpdatingName = true)
         viewModelScope.launch {
-            chatRepository.updateGroupInfo(chatId, name = name)
-                .onSuccess { updated ->
-                    _uiState.value = _uiState.value.copy(groupInfo = updated, errorRes = null, isUpdatingName = false)
-                    onResult()
+            try {
+                chatRepository.updateGroupInfo(chatId, name = name)
+                    .onSuccess { updated ->
+                        _uiState.value = _uiState.value.copy(groupInfo = updated, errorRes = null, isUpdatingName = false)
+                        onResult()
+                    }
+                    .onFailure {
+                        _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_create, isUpdatingName = false)
+                    }
+            } finally {
+                // Always reset isUpdatingName, even if updateGroupInfo throws instead of
+                // returning Result.failure, so the name-update button is not bricked.
+                if (_uiState.value.isUpdatingName) {
+                    _uiState.value = _uiState.value.copy(isUpdatingName = false)
                 }
-                .onFailure {
-                    _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_create, isUpdatingName = false)
-                }
+            }
         }
     }
 
