@@ -49,16 +49,20 @@ class ChatSettingsViewModel @Inject constructor(
     val isUpdatingThemeMode: StateFlow<Boolean> = _isUpdatingThemeMode.asStateFlow()
 
     val isLoading: StateFlow<Boolean> = combine(
-        _isUpdatingFontScale,
-        _isUpdatingMessageCornerRadius,
-        _isUpdatingThemePreset,
-        _isUpdatingWallpaperType,
-        _isUpdatingWallpaperValue,
-        _isUpdatingWallpaperBlur,
-        _isUpdatingListLayout,
-        _isUpdatingSwipeGesture,
-        _isUpdatingThemeMode,
-    ) { a, b, c, d, e, f, g, h, i -> a || b || c || d || e || f || g || h || i }
+        combine(
+            _isUpdatingFontScale,
+            _isUpdatingMessageCornerRadius,
+            _isUpdatingThemePreset,
+            _isUpdatingWallpaperType,
+            _isUpdatingWallpaperValue,
+        ) { a, b, c, d, e -> a || b || c || d || e },
+        combine(
+            _isUpdatingWallpaperBlur,
+            _isUpdatingListLayout,
+            _isUpdatingSwipeGesture,
+            _isUpdatingThemeMode,
+        ) { a, b, c, d -> a || b || c || d },
+    ) { a, b -> a || b }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
