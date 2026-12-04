@@ -31,6 +31,11 @@ class ChatSettingsDelegate(
     private val _disappearingModeSaveStatus = MutableStateFlow<DisappearingModeSaveStatus>(DisappearingModeSaveStatus.Idle)
     val disappearingModeSaveStatus: StateFlow<DisappearingModeSaveStatus> = _disappearingModeSaveStatus.asStateFlow()
 
+    // True while `setDisappearingMode` is in flight. Guards against rapid-tap duplicate
+    // disappearing-mode change requests.
+    private val _isUpdatingDisappearingMode = MutableStateFlow(false)
+    val isUpdatingDisappearingMode: StateFlow<Boolean> = _isUpdatingDisappearingMode.asStateFlow()
+
     fun resetDisappearingModeSaveStatus() {
         _disappearingModeSaveStatus.value = DisappearingModeSaveStatus.Idle
     }
@@ -49,18 +54,24 @@ class ChatSettingsDelegate(
 
     fun setDisappearingMode(mode: DisappearingMode) {
         val chatId = currentChatIdProvider() ?: return
+        if (_isUpdatingDisappearingMode.value) return
         val previousMode = _disappearingMode.value
         _disappearingMode.value = mode
         _disappearingModeSaveStatus.value = DisappearingModeSaveStatus.Saving
+        _isUpdatingDisappearingMode.value = true
         viewModelScope.launch {
-            val result = setDisappearingModeUseCase(chatId, mode)
-            if (result.isSuccess) {
-                _disappearingModeSaveStatus.value = DisappearingModeSaveStatus.Success
-            } else {
-                // Roll back the optimistic mode update so the dialog does not
-                // show the failed selection as the active mode.
-                _disappearingMode.value = previousMode
-                _disappearingModeSaveStatus.value = DisappearingModeSaveStatus.Failure(result.exceptionOrNull()?.message ?: "Failed to save disappearing mode")
+            try {
+                val result = setDisappearingModeUseCase(chatId, mode)
+                if (result.isSuccess) {
+                    _disappearingModeSaveStatus.value = DisappearingModeSaveStatus.Success
+                } else {
+                    // Roll back the optimistic mode update so the dialog does not
+                    // show the failed selection as the active mode.
+                    _disappearingMode.value = previousMode
+                    _disappearingModeSaveStatus.value = DisappearingModeSaveStatus.Failure(result.exceptionOrNull()?.message ?: "Failed to save disappearing mode")
+                }
+            } finally {
+                _isUpdatingDisappearingMode.value = false
             }
         }
     }
