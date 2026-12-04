@@ -728,16 +728,26 @@ class GroupInfoViewModel @Inject constructor(
 
     fun leaveGroup(onLeft: () -> Unit) {
         val chatId = currentChatId ?: return
+        // Guard against duplicate concurrent leave requests from rapid taps.
+        if (_uiState.value.isLeaving) return
         _uiState.value = _uiState.value.copy(isLeaving = true)
         viewModelScope.launch {
-            chatRepository.leaveGroup(chatId)
-                .onSuccess {
+            try {
+                chatRepository.leaveGroup(chatId)
+                    .onSuccess {
+                        _uiState.value = _uiState.value.copy(isLeaving = false)
+                        onLeft()
+                    }
+                    .onFailure {
+                        _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_create, isLeaving = false)
+                    }
+            } finally {
+                // Always reset isLeaving, even if leaveGroup throws instead of
+                // returning Result.failure, so the leave button is not bricked.
+                if (_uiState.value.isLeaving) {
                     _uiState.value = _uiState.value.copy(isLeaving = false)
-                    onLeft()
                 }
-                .onFailure {
-                    _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_create, isLeaving = false)
-                }
+            }
         }
     }
 
