@@ -97,8 +97,8 @@ class ChatSettingsViewModel @Inject constructor(
 
     fun updateChatFontScale(scale: Float) {
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 val result = syncChatSettingsUseCase.updateFontScale(scale)
@@ -117,8 +117,8 @@ class ChatSettingsViewModel @Inject constructor(
 
     fun updateChatMessageCornerRadius(radius: Int) {
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 val result = syncChatSettingsUseCase.updateMessageCornerRadius(radius)
@@ -137,8 +137,8 @@ class ChatSettingsViewModel @Inject constructor(
 
     fun updateChatThemePreset(preset: ChatThemePreset) {
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 val result = syncChatSettingsUseCase.updateThemePreset(preset)
@@ -157,8 +157,8 @@ class ChatSettingsViewModel @Inject constructor(
 
     fun updateChatWallpaperType(type: WallpaperType) {
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 val result = syncChatSettingsUseCase.updateWallpaperType(type)
@@ -178,8 +178,8 @@ class ChatSettingsViewModel @Inject constructor(
 
     fun updateChatWallpaperValue(value: String?) {
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 val result = syncChatSettingsUseCase.updateWallpaperValue(value)
@@ -198,8 +198,8 @@ class ChatSettingsViewModel @Inject constructor(
 
     fun updateChatWallpaperBlur(blur: Float) {
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 val result = syncChatSettingsUseCase.updateWallpaperBlur(blur)
@@ -218,8 +218,8 @@ class ChatSettingsViewModel @Inject constructor(
 
     fun updateChatListLayout(layout: ChatListLayout) {
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 val result = syncChatSettingsUseCase.updateListLayout(layout)
@@ -238,8 +238,8 @@ class ChatSettingsViewModel @Inject constructor(
 
     fun updateChatSwipeGesture(gesture: ChatSwipeGesture) {
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 val result = syncChatSettingsUseCase.updateSwipeGesture(gesture)
@@ -258,10 +258,14 @@ class ChatSettingsViewModel @Inject constructor(
 
     fun updateThemeMode(mode: ThemeMode) {
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
+            _error.value = null
             try {
-                observeChatSettingsUseCase.updateThemeMode(mode)
+                syncChatSettingsUseCase.updateThemeMode(mode)
+            } catch (e: Exception) {
+                _error.value = "Failed to save chat theme mode"
+                Log.e("ChatSettingsViewModel", "updateThemeMode failed", e)
             } finally {
                 _isLoading.value = false
             }
