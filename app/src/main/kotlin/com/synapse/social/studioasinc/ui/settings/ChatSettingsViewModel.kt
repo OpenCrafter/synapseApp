@@ -262,7 +262,7 @@ class ChatSettingsViewModel @Inject constructor(
         viewModelScope.launch {
             _error.value = null
             try {
-                syncChatSettingsUseCase.updateThemeMode(mode)
+                observeChatSettingsUseCase.updateThemeMode(mode)
             } catch (e: Exception) {
                 _error.value = "Failed to save chat theme mode"
                 Log.e("ChatSettingsViewModel", "updateThemeMode failed", e)
