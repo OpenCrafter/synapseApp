@@ -678,6 +678,8 @@ class GroupInfoViewModel @Inject constructor(
     fun declineRequest(requestId: String) {
         // declineGroupJoinRequest keys off the request id only; guard against acting before load.
         if (currentChatId == null) return
+        // Guard against duplicate concurrent decline requests from rapid taps.
+        if (_uiState.value.isProcessingJoinRequest) return
         _uiState.value = _uiState.value.copy(isProcessingJoinRequest = true)
         viewModelScope.launch {
             groupCreationRepository.declineGroupJoinRequest(requestId)
