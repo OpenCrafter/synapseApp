@@ -170,15 +170,22 @@ class AuthViewModel @Inject constructor(
     fun signInWithPasskey() {
         val state = _uiState.value as? AuthUiState.SignIn ?: return
 
+        // Guard against rapid-tap duplicate requests: ignore a second passkey sign-in tap while a
+        // request is already in flight. Read live state so two rapid taps cannot both pass the
+        // guard before either coroutine sets isLoading.
+        if (state.isLoading == true) return
+
         viewModelScope.launch {
             _uiState.value = state.copy(isLoading = true, generalError = null, isErrorDismissed = false)
             signInWithPasskeyUseCase().fold(
                 onSuccess = {
-                    _uiState.value = state.copy(isLoading = false)
+                    val currentState = _uiState.value as? AuthUiState.SignIn ?: return@fold
+                    _uiState.value = currentState.copy(isLoading = false)
                     _navigationEvent.emit(AuthNavigationEvent.NavigateToMain)
                 },
                 onFailure = { error ->
-                    _uiState.value = state.copy(
+                    val currentState = _uiState.value as? AuthUiState.SignIn ?: return@fold
+                    _uiState.value = currentState.copy(
                         isLoading = false,
                         generalError = error.message ?: "Passkey sign-in failed",
                         isErrorDismissed = false
