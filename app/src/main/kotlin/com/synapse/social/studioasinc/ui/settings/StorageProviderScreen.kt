@@ -152,7 +152,9 @@ private fun AssignProvidersTab(
     storageConfig: StorageConfig,
     viewModel: SettingsViewModel
 ) {
-    val isUpdatingProvider by viewModel.isUpdatingProvider.collectAsState()
+    val isUpdatingPhotoProvider by viewModel.isUpdatingPhotoProvider.collectAsState()
+    val isUpdatingVideoProvider by viewModel.isUpdatingVideoProvider.collectAsState()
+    val isUpdatingOtherProvider by viewModel.isUpdatingOtherProvider.collectAsState()
     val isSavingConfig by viewModel.isSavingConfig.collectAsState()
 
     LazyColumn(
@@ -172,7 +174,7 @@ private fun AssignProvidersTab(
                             icon = Icons.Default.Image,
                             selectedProvider = storageConfig.photoProvider,
                             isPhotos = true,
-                            isUpdatingProvider = isUpdatingProvider,
+                            isUpdatingProvider = isUpdatingPhotoProvider,
                             onProviderSelect = { viewModel.updatePhotoProvider(it) }
                         )
                         SettingsDivider()
@@ -181,7 +183,7 @@ private fun AssignProvidersTab(
                             icon = Icons.Default.Videocam,
                             selectedProvider = storageConfig.videoProvider,
                             isPhotos = false,
-                            isUpdatingProvider = isUpdatingProvider,
+                            isUpdatingProvider = isUpdatingVideoProvider,
                             onProviderSelect = { viewModel.updateVideoProvider(it) }
                         )
                         SettingsDivider()
@@ -190,7 +192,7 @@ private fun AssignProvidersTab(
                             icon = Icons.Default.CloudUpload,
                             selectedProvider = storageConfig.otherProvider,
                             isPhotos = false,
-                            isUpdatingProvider = isUpdatingProvider,
+                            isUpdatingProvider = isUpdatingOtherProvider,
                             onProviderSelect = { viewModel.updateOtherProvider(it) }
                         )
                     }
