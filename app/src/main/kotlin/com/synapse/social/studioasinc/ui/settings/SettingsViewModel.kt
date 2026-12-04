@@ -41,8 +41,12 @@ class SettingsViewModel @Inject constructor(
     private val _isSavingConfig = MutableStateFlow(false)
     val isSavingConfig: StateFlow<Boolean> = _isSavingConfig.asStateFlow()
 
-    private val _isUpdatingProvider = MutableStateFlow(false)
-    val isUpdatingProvider: StateFlow<Boolean> = _isUpdatingProvider.asStateFlow()
+    private val _isUpdatingPhotoProvider = MutableStateFlow(false)
+    val isUpdatingPhotoProvider: StateFlow<Boolean> = _isUpdatingPhotoProvider.asStateFlow()
+    private val _isUpdatingVideoProvider = MutableStateFlow(false)
+    val isUpdatingVideoProvider: StateFlow<Boolean> = _isUpdatingVideoProvider.asStateFlow()
+    private val _isUpdatingOtherProvider = MutableStateFlow(false)
+    val isUpdatingOtherProvider: StateFlow<Boolean> = _isUpdatingOtherProvider.asStateFlow()
 
     fun resetE2EE() {
         // Guard against duplicate concurrent reset requests from rapid taps.
@@ -99,40 +103,43 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun updatePhotoProvider(providerName: String?) {
+        if (_isUpdatingPhotoProvider.value) return
+        _isUpdatingPhotoProvider.value = true
         viewModelScope.launch {
-            _isUpdatingProvider.value = true
             try {
                 updateStorageProviderUseCase(MediaType.PHOTO, providerName.toStorageProvider())
             } catch (e: Exception) {
                 _error.value = e.message ?: "Failed to update photo storage provider"
             } finally {
-                _isUpdatingProvider.value = false
+                _isUpdatingPhotoProvider.value = false
             }
         }
     }
 
     fun updateVideoProvider(providerName: String?) {
+        if (_isUpdatingVideoProvider.value) return
+        _isUpdatingVideoProvider.value = true
         viewModelScope.launch {
-            _isUpdatingProvider.value = true
             try {
                 updateStorageProviderUseCase(MediaType.VIDEO, providerName.toStorageProvider())
             } catch (e: Exception) {
                 _error.value = e.message ?: "Failed to update video storage provider"
             } finally {
-                _isUpdatingProvider.value = false
+                _isUpdatingVideoProvider.value = false
             }
         }
     }
 
     fun updateOtherProvider(providerName: String?) {
+        if (_isUpdatingOtherProvider.value) return
+        _isUpdatingOtherProvider.value = true
         viewModelScope.launch {
-            _isUpdatingProvider.value = true
             try {
                 updateStorageProviderUseCase(MediaType.OTHER, providerName.toStorageProvider())
             } catch (e: Exception) {
                 _error.value = e.message ?: "Failed to update file storage provider"
             } finally {
-                _isUpdatingProvider.value = false
+                _isUpdatingOtherProvider.value = false
             }
         }
     }
