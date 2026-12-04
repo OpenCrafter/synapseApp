@@ -84,8 +84,8 @@ class BusinessPlatformViewModel @Inject constructor(
 
     fun switchToBusinessAccount() {
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             try {
                 val userId = authRepository.getCurrentUserId() ?: return@launch
 
@@ -106,8 +106,8 @@ class BusinessPlatformViewModel @Inject constructor(
 
     fun toggleMonetization(enabled: Boolean) {
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             try {
                 val userId = authRepository.getCurrentUserId() ?: return@launch
 
@@ -130,8 +130,8 @@ class BusinessPlatformViewModel @Inject constructor(
 
     fun applyForVerification() {
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-             _isLoading.value = true
             try {
                 val userId = authRepository.getCurrentUserId() ?: return@launch
 
