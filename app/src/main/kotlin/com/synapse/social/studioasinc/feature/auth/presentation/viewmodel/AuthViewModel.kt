@@ -199,14 +199,21 @@ class AuthViewModel @Inject constructor(
 
         if (state.validationErrors[AuthField.USERNAME] != null) return
 
+        // Guard against rapid-tap duplicate requests: ignore a second sign-up tap while a
+        // sign-up request is already in flight. Read live state (not the pre-launch snapshot)
+        // so two rapid taps cannot both pass the guard before either coroutine sets isLoading.
+        if ((_uiState.value as? AuthUiState.SignUp)?.isLoading == true) return
+
         viewModelScope.launch {
             _uiState.value = state.copy(isLoading = true, generalError = null, isErrorDismissed = false)
             signUpUseCase(state.email, state.password, state.username).fold(
                 onSuccess = {
-                    _uiState.value = state.copy(isLoading = false, showSuccessDialog = true)
+                    val currentState = _uiState.value as? AuthUiState.SignUp ?: return@fold
+                    _uiState.value = currentState.copy(isLoading = false, showSuccessDialog = true)
                 },
                 onFailure = { error ->
-                    _uiState.value = state.copy(
+                    val currentState = _uiState.value as? AuthUiState.SignUp ?: return@fold
+                    _uiState.value = currentState.copy(
                         isLoading = false,
                         generalError = error.message ?: "Registration failed",
                         isErrorDismissed = false
