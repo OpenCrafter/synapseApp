@@ -521,9 +521,11 @@ class EditProfileViewModel @Inject constructor(
         }
 
         if (state.isSaving) return
+        // Mark saving synchronously before launching to prevent a TOCTOU race: a rapid
+        // second tap could otherwise pass the guard before the flag is raised.
+        _uiState.update { it.copy(isSaving = true, error = null) }
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isSaving = true, error = null) }
             val userId = repository.getCurrentUserId()
 
             if (userId == null) {
