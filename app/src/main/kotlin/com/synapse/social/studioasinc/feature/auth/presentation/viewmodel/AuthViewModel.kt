@@ -142,15 +142,22 @@ class AuthViewModel @Inject constructor(
             return
         }
 
+        // Guard against rapid-tap duplicate requests: ignore a second sign-in tap while a
+        // sign-in request is already in flight. Read live state (not the pre-launch snapshot)
+        // so two rapid taps cannot both pass the guard before either coroutine sets isLoading.
+        if ((_uiState.value as? AuthUiState.SignIn)?.isLoading == true) return
+
         viewModelScope.launch {
             _uiState.value = state.copy(isLoading = true, generalError = null, isErrorDismissed = false)
             signInUseCase(state.email, state.password).fold(
                 onSuccess = {
-                    _uiState.value = state.copy(isLoading = false)
+                    val currentState = _uiState.value as? AuthUiState.SignIn ?: return@fold
+                    _uiState.value = currentState.copy(isLoading = false)
                     _navigationEvent.emit(AuthNavigationEvent.NavigateToMain)
                 },
                 onFailure = { error ->
-                    _uiState.value = state.copy(
+                    val currentState = _uiState.value as? AuthUiState.SignIn ?: return@fold
+                    _uiState.value = currentState.copy(
                         isLoading = false,
                         generalError = error.message ?: "Login failed",
                         isErrorDismissed = false
