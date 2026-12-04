@@ -33,10 +33,14 @@ class AppearanceViewModel @Inject constructor(
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
 
-    // Guard against rapid-tap duplicate settings writes. Checked-and-set synchronously before
-    // launching the coroutine so a near-simultaneous second tap cannot pass the guard before the
-    // flag is raised (TOCTOU). Mirrors NotificationSettingsViewModel.isPreferenceUpdateInFlight.
-    private val isSettingsWriteInFlight = AtomicBoolean(false)
+    // Guard against rapid-tap duplicate settings writes. Each setter has its own dedicated
+    // AtomicBoolean so that an in-flight write to one setting never blocks an unrelated setter.
+    // Checked-and-set synchronously before launching the coroutine to avoid TOCTOU races.
+    // Each flag is reset in the finally block so the guard is released after the write completes.
+    private val isThemeModeWriteInFlight = AtomicBoolean(false)
+    private val isDynamicColorWriteInFlight = AtomicBoolean(false)
+    private val isFontScaleWriteInFlight = AtomicBoolean(false)
+    private val isPostViewStyleWriteInFlight = AtomicBoolean(false)
 
     val isDynamicColorSupported: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
@@ -74,8 +78,8 @@ class AppearanceViewModel @Inject constructor(
 
     fun setThemeMode(mode: ThemeMode) {
         // Guard against rapid-tap duplicate settings writes: ignore a second call while a write is
-        // already in flight. Mirrors NotificationSettingsViewModel.isPreferenceUpdateInFlight.
-        if (!isSettingsWriteInFlight.compareAndSet(false, true)) return
+        // already in flight.
+        if (!isThemeModeWriteInFlight.compareAndSet(false, true)) return
         _isLoading.value = true
         _error.value = null
         viewModelScope.launch {
@@ -88,6 +92,7 @@ class AppearanceViewModel @Inject constructor(
                 android.util.Log.e("AppearanceViewModel", "Failed to set theme mode", e)
                 _error.value = "Failed to update theme mode"
             } finally {
+                isThemeModeWriteInFlight.set(false)
                 _isLoading.value = false
             }
         }
@@ -119,7 +124,7 @@ class AppearanceViewModel @Inject constructor(
         }
 
         // Guard against rapid-tap duplicate settings writes.
-        if (!isSettingsWriteInFlight.compareAndSet(false, true)) return
+        if (!isDynamicColorWriteInFlight.compareAndSet(false, true)) return
         _isLoading.value = true
         _error.value = null
         viewModelScope.launch {
@@ -130,6 +135,7 @@ class AppearanceViewModel @Inject constructor(
                 android.util.Log.e("AppearanceViewModel", "Failed to toggle dynamic color", e)
                 _error.value = "Failed to update dynamic color"
             } finally {
+                isDynamicColorWriteInFlight.set(false)
                 _isLoading.value = false
             }
         }
@@ -137,7 +143,7 @@ class AppearanceViewModel @Inject constructor(
 
     fun setFontScale(scale: FontScale) {
         // Guard against rapid-tap duplicate settings writes.
-        if (!isSettingsWriteInFlight.compareAndSet(false, true)) return
+        if (!isFontScaleWriteInFlight.compareAndSet(false, true)) return
         _isLoading.value = true
         _error.value = null
         viewModelScope.launch {
@@ -148,6 +154,7 @@ class AppearanceViewModel @Inject constructor(
                 android.util.Log.e("AppearanceViewModel", "Failed to set font scale", e)
                 _error.value = "Failed to update font scale"
             } finally {
+                isFontScaleWriteInFlight.set(false)
                 _isLoading.value = false
             }
         }
@@ -172,7 +179,7 @@ class AppearanceViewModel @Inject constructor(
 
     fun setPostViewStyle(style: PostViewStyle) {
         // Guard against rapid-tap duplicate settings writes.
-        if (!isSettingsWriteInFlight.compareAndSet(false, true)) return
+        if (!isPostViewStyleWriteInFlight.compareAndSet(false, true)) return
         _isLoading.value = true
         _error.value = null
         viewModelScope.launch {
@@ -183,6 +190,7 @@ class AppearanceViewModel @Inject constructor(
                 android.util.Log.e("AppearanceViewModel", "Failed to set post view style", e)
                 _error.value = "Failed to update post view style"
             } finally {
+                isPostViewStyleWriteInFlight.set(false)
                 _isLoading.value = false
             }
         }
