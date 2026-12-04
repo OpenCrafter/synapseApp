@@ -142,7 +142,10 @@ class NotificationSettingsViewModel @Inject constructor(
         // Guard against rapid-tap duplicate preference updates: ignore a second call while an
         // update is already in flight. This prevents concurrent remote API calls and keeps the
         // _isLoading flag accurate (it won't be reset to false while a later update is still running).
-        if (!isPreferenceUpdateInFlight.compareAndSet(false, true)) return
+        if (!isPreferenceUpdateInFlight.compareAndSet(false, true)) {
+            onCompleted(false)
+            return
+        }
         _isLoading.value = true
 
         val newPreferences = updateBlock(_notificationPreferences.value)
