@@ -134,6 +134,8 @@ class CallViewModel @Inject constructor(
     /** Ends the live session before leaving so no ghost call survives the screen. */
     fun endAndClose() {
         val session = currentSession() ?: return
+        // Guard against duplicate concurrent end-call requests from rapid taps.
+        if (_uiState.value.isEndingCall) return
         _uiState.update { it.copy(isEndingCall = true, endError = null) }
         viewModelScope.launch {
             endCall(session).fold(
