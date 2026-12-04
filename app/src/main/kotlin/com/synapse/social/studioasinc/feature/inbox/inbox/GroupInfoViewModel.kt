@@ -435,6 +435,8 @@ class GroupInfoViewModel @Inject constructor(
     fun toggleMute() {
         val chatId = currentChatId ?: return
         val newMuted = !_uiState.value.isMuted
+        // Guard against duplicate concurrent mute-toggle requests from rapid taps.
+        if (_uiState.value.isMuteUpdating) return
         _uiState.value = _uiState.value.copy(isMuteUpdating = true)
         viewModelScope.launch {
             try {
