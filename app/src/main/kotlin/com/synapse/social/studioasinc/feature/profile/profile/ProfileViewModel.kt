@@ -893,15 +893,17 @@ class ProfileViewModel @Inject constructor(
         if (userId.isBlank()) return
         // Guard against duplicate concurrent photo-removal requests from rapid taps.
         if (_state.value.isRemovingPhoto) return
+        // Mark removing synchronously before launching so a near-simultaneous second tap cannot
+        // pass the guard before the coroutine sets the marker (TOCTOU).
+        _state.update {
+            it.copy(
+                isRemovingPhoto = true,
+                profilePhotoRemoved = false,
+                coverPhotoRemoved = false,
+                photoRemovalError = null
+            )
+        }
         viewModelScope.launch {
-            _state.update {
-                it.copy(
-                    isRemovingPhoto = true,
-                    profilePhotoRemoved = false,
-                    coverPhotoRemoved = false,
-                    photoRemovalError = null
-                )
-            }
 
             val result = when (kind) {
                 ProfilePhotoKind.PROFILE_PHOTO -> removeProfilePhotoUseCase(userId)
