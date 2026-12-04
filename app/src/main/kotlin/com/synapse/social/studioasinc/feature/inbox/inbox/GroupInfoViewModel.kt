@@ -460,15 +460,21 @@ class GroupInfoViewModel @Inject constructor(
         if (_uiState.value.isRevokingInvite) return
         _uiState.value = _uiState.value.copy(isRevokingInvite = true)
         viewModelScope.launch {
-            groupCreationRepository.rotateGroupInviteCode(chatId)
-                .onSuccess { code ->
-                    _uiState.value = _uiState.value.copy(inviteCode = code, errorRes = null, isRevokingInvite = false)
-                    onResult(true)
+            try {
+                groupCreationRepository.rotateGroupInviteCode(chatId)
+                    .onSuccess { code ->
+                        _uiState.value = _uiState.value.copy(inviteCode = code, errorRes = null, isRevokingInvite = false)
+                        onResult(true)
+                    }
+                    .onFailure {
+                        _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_invite, isRevokingInvite = false)
+                        onResult(false)
+                    }
+            } finally {
+                if (_uiState.value.isRevokingInvite) {
+                    _uiState.value = _uiState.value.copy(isRevokingInvite = false)
                 }
-                .onFailure {
-                    _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_invite, isRevokingInvite = false)
-                    onResult(false)
-                }
+            }
         }
     }
 
