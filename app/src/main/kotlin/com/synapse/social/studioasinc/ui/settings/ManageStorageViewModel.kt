@@ -78,6 +78,7 @@ class ManageStorageViewModel @Inject constructor(
     }
 
     fun clearEntireCache() {
+        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             try {
@@ -94,6 +95,7 @@ class ManageStorageViewModel @Inject constructor(
     }
 
     fun deleteLargeFile(fileId: String) {
+        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             try {
@@ -119,6 +121,7 @@ class ManageStorageViewModel @Inject constructor(
     }
 
     fun setKeepMediaDays(days: Int) {
+        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             try {
@@ -133,6 +136,7 @@ class ManageStorageViewModel @Inject constructor(
     }
 
     fun setMaxCacheSizeGB(gb: Int) {
+        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             try {
