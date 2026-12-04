@@ -30,6 +30,7 @@ class StorageDataViewModel(
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
     private val _isClearingCache = MutableStateFlow(false)
+    private val _isSettingMediaQuality = MutableStateFlow(false)
 
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
@@ -57,9 +58,16 @@ class StorageDataViewModel(
     }
 
     fun setMediaUploadQuality(quality: MediaUploadQuality) {
+        if (_isSettingMediaQuality.value) return
+        _isSettingMediaQuality.value = true
+
         viewModelScope.launch {
-            settingsRepository.setMediaUploadQuality(quality)
-            _showMediaQualitySheet.value = false
+            try {
+                settingsRepository.setMediaUploadQuality(quality)
+            } finally {
+                _isSettingMediaQuality.value = false
+                _showMediaQualitySheet.value = false
+            }
         }
     }
 
@@ -72,7 +80,6 @@ class StorageDataViewModel(
     }
 
     fun setUseLessDataCalls(enabled: Boolean) {
-        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             try {
@@ -143,7 +150,6 @@ class StorageDataViewModel(
     }
 
     fun clearCache() {
-        if (_isClearingCache.value) return
         viewModelScope.launch {
             _isClearingCache.value = true
             _error.value = null
