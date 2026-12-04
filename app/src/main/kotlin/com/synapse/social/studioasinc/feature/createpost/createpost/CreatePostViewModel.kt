@@ -534,15 +534,17 @@ class CreatePostViewModel @Inject constructor(
 
     fun submitPost() {
         if (_uiState.value.isLoading) return
+        // Mark loading synchronously before launching to prevent a TOCTOU race: a rapid
+        // second tap could otherwise pass the guard before the flag is raised.
+        _uiState.update { it.copy(isLoading = true, uploadProgress = 0f) }
 
         viewModelScope.launch {
             val currentUser = authService.getCurrentUser()
             if (currentUser == null) {
+                _uiState.update { it.copy(isLoading = false) }
                 UiEventManager.emit(UiEvent.Error("Not logged in"))
                 return@launch
             }
-
-            _uiState.update { it.copy(isLoading = true, uploadProgress = 0f) }
 
             val state = _uiState.value
             val isScheduling = state.scheduledAt != null
