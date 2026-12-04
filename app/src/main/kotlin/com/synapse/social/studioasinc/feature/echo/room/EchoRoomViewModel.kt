@@ -440,19 +440,21 @@ class EchoRoomViewModel @Inject constructor(
 
     fun toggleMicrophone() {
         val state = _uiState.value
-        if (state.phase != EchoRoomPhase.LIVE || !state.canSpeak) return
+        if (state.phase != EchoRoomPhase.LIVE || !state.canSpeak || state.busy) return
         if (!state.micEnabled) {
             requestMicrophone(EchoMicPurpose.UNMUTE)
             return
         }
+        _uiState.update { it.copy(busy = true, error = null) }
         viewModelScope.launch {
             audioEngine.setMicrophoneEnabled(false)
                 .onSuccess {
-                    _uiState.update { it.copy(micEnabled = false, micBlocked = false) }
+                    _uiState.update { it.copy(micEnabled = false, micBlocked = false, busy = false) }
                     refreshHold()
                 }
                 .onFailure { error ->
                     Napier.w("Echo microphone could not be muted: ${error.message}", tag = TAG)
+                    _uiState.update { it.copy(busy = false) }
                 }
         }
     }
