@@ -151,11 +151,13 @@ class AuthViewModel @Inject constructor(
             _uiState.value = state.copy(isLoading = true, generalError = null, isErrorDismissed = false)
             signInUseCase(state.email, state.password).fold(
                 onSuccess = {
-                    _uiState.value = state.copy(isLoading = false)
+                    val currentState = _uiState.value as? AuthUiState.SignIn ?: return@fold
+                    _uiState.value = currentState.copy(isLoading = false)
                     _navigationEvent.emit(AuthNavigationEvent.NavigateToMain)
                 },
                 onFailure = { error ->
-                    _uiState.value = state.copy(
+                    val currentState = _uiState.value as? AuthUiState.SignIn ?: return@fold
+                    _uiState.value = currentState.copy(
                         isLoading = false,
                         generalError = error.message ?: "Login failed",
                         isErrorDismissed = false
