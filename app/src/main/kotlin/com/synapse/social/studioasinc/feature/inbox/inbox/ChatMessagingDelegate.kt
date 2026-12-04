@@ -136,6 +136,7 @@ class ChatMessagingDelegate(
         sendMutexes.clear()
         inFlightEditIds.value = emptySet()
         inFlightDeleteIds.value = emptySet()
+        inFlightDeleteForMeIds.value = emptySet()
     }
 
     fun markAllIncomingAsRead(currentUserId: String) {
@@ -303,6 +304,10 @@ class ChatMessagingDelegate(
     // tap on one message's delete never blocks deletes on a different message.
     private val inFlightDeleteIds = MutableStateFlow<Set<String>>(emptySet())
 
+    // Message IDs with a delete-for-me operation currently in flight. Scoped per message so that a
+    // rapid tap on one message's delete-for-me never blocks deletes on a different message.
+    private val inFlightDeleteForMeIds = MutableStateFlow<Set<String>>(emptySet())
+
     fun saveEdit(
         message: Message,
         newContent: String,
@@ -429,15 +434,23 @@ class ChatMessagingDelegate(
         onError: (String?) -> Unit = {},
         onSuccess: () -> Unit = {}
     ) {
+        // Guard against rapid-tap duplicate delete-for-me requests on the same message.
+        if (inFlightDeleteForMeIds.value.contains(messageId)) return
+        // Mark in flight synchronously before launching to prevent a TOCTOU race.
+        inFlightDeleteForMeIds.value = inFlightDeleteForMeIds.value + messageId
         viewModelScope.launch {
-            deleteMessageForMeUseCase(messageId)
-                .onSuccess {
-                    removeMessages(setOf(messageId))
-                    onSuccess()
-                }
-                .onFailure { e ->
-                    onError(e.message ?: "Failed to delete message")
-                }
+            try {
+                deleteMessageForMeUseCase(messageId)
+                    .onSuccess {
+                        removeMessages(setOf(messageId))
+                        onSuccess()
+                    }
+                    .onFailure { e ->
+                        onError(e.message ?: "Failed to delete message")
+                    }
+            } finally {
+                inFlightDeleteForMeIds.value = inFlightDeleteForMeIds.value - messageId
+            }
         }
     }
 
