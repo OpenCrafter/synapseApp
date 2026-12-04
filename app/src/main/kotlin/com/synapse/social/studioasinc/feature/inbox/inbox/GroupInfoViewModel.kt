@@ -264,8 +264,10 @@ class GroupInfoViewModel @Inject constructor(
     fun onGroupAvatarPicked(uri: Uri) {
         val chatId = currentChatId ?: return
         if (_uiState.value.isAvatarUploading) return
+        // Mark uploading synchronously before launching to prevent a TOCTOU race: a rapid
+        // second tap could otherwise pass the guard before the flag is raised.
+        _uiState.value = _uiState.value.copy(isAvatarUploading = true, errorRes = null)
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isAvatarUploading = true, errorRes = null)
             val file = copyUriToCache(uri)
             if (file == null) {
                 _uiState.value = _uiState.value.copy(isAvatarUploading = false, errorRes = R.string.group_avatar_upload_failed)
