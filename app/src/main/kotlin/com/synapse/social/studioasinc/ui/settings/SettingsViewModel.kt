@@ -99,8 +99,9 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun updatePhotoProvider(providerName: String?) {
+        if (_isUpdatingProvider.value) return
+        _isUpdatingProvider.value = true
         viewModelScope.launch {
-            _isUpdatingProvider.value = true
             try {
                 updateStorageProviderUseCase(MediaType.PHOTO, providerName.toStorageProvider())
             } catch (e: Exception) {
@@ -112,8 +113,9 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun updateVideoProvider(providerName: String?) {
+        if (_isUpdatingProvider.value) return
+        _isUpdatingProvider.value = true
         viewModelScope.launch {
-            _isUpdatingProvider.value = true
             try {
                 updateStorageProviderUseCase(MediaType.VIDEO, providerName.toStorageProvider())
             } catch (e: Exception) {
@@ -125,8 +127,9 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun updateOtherProvider(providerName: String?) {
+        if (_isUpdatingProvider.value) return
+        _isUpdatingProvider.value = true
         viewModelScope.launch {
-            _isUpdatingProvider.value = true
             try {
                 updateStorageProviderUseCase(MediaType.OTHER, providerName.toStorageProvider())
             } catch (e: Exception) {
