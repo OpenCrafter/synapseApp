@@ -668,19 +668,26 @@ class GroupInfoViewModel @Inject constructor(
 
     fun approveRequest(requestId: String) {
         val chatId = currentChatId ?: return
+        if (_uiState.value.isProcessingJoinRequest) return
         _uiState.value = _uiState.value.copy(isProcessingJoinRequest = true)
         viewModelScope.launch {
-            groupCreationRepository.approveGroupJoinRequest(requestId)
-                .onSuccess {
-                    _uiState.value = _uiState.value.copy(errorRes = null, isProcessingJoinRequest = false)
-                    reloadMembers(chatId)
-                    reloadPendingRequests(chatId)
-                    // Re-fan-out encrypted metadata so the newly approved member can decrypt it.
-                    chatRepository.resyncGroupMetadata(chatId)
+            try {
+                groupCreationRepository.approveGroupJoinRequest(requestId)
+                    .onSuccess {
+                        _uiState.value = _uiState.value.copy(errorRes = null, isProcessingJoinRequest = false)
+                        reloadMembers(chatId)
+                        reloadPendingRequests(chatId)
+                        // Re-fan-out encrypted metadata so the newly approved member can decrypt it.
+                        chatRepository.resyncGroupMetadata(chatId)
+                    }
+                    .onFailure {
+                        _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_requests, isProcessingJoinRequest = false)
+                    }
+            } finally {
+                if (_uiState.value.isProcessingJoinRequest) {
+                    _uiState.value = _uiState.value.copy(isProcessingJoinRequest = false)
                 }
-                .onFailure {
-                    _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_requests, isProcessingJoinRequest = false)
-                }
+            }
         }
     }
 
