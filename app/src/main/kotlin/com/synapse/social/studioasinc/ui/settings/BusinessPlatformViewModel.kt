@@ -83,6 +83,8 @@ class BusinessPlatformViewModel @Inject constructor(
     }
 
     fun switchToBusinessAccount() {
+        // Guard against duplicate concurrent switch-to-business requests from rapid taps.
+        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             try {
