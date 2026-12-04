@@ -315,9 +315,10 @@ class StoryViewerViewModel @Inject constructor(
         val currentStory = _uiState.value.stories.getOrNull(_uiState.value.currentStoryIndex) ?: return
         val storyId = currentStory.id ?: return
         val currentUserId = authRepository.getCurrentUserId() ?: return
-
+        // Mark reacting synchronously before launching to prevent a TOCTOU race: a rapid
+        // second tap could otherwise pass the guard before the flag is raised.
+        _uiState.update { it.copy(isReacting = true) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isReacting = true) }
             val result = storyRepository.reactToStory(storyId, currentUserId, emoji)
             if (result.isSuccess) {
                 loadStoryData(storyId)
