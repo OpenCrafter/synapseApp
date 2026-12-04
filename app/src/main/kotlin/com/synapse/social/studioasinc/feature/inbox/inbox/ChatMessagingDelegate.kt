@@ -359,12 +359,13 @@ class ChatMessagingDelegate(
     ) {
         // Guard against rapid-tap duplicate requests: ignore a second delete on the same message
         // while its deletion is in flight. Other messages remain deletable. The check-and-set is
-        // performed atomically via MutableStateFlow.update so a concurrent second tap cannot pass
-        // the guard before the marker is raised (TOCTOU).
-        val wasAlreadyInFlight = inFlightDeleteIds.update { ids ->
-            if (ids.contains(messageId)) ids else ids + messageId
-        }.contains(messageId)
-        if (wasAlreadyInFlight) return
+        // performed atomically via compareAndSet so a concurrent second tap cannot pass the guard
+        // before the marker is raised (TOCTOU).
+        while (true) {
+            val current = inFlightDeleteIds.value
+            if (current.contains(messageId)) return
+            if (inFlightDeleteIds.compareAndSet(current, current + messageId)) break
+        }
         viewModelScope.launch {
             try {
                 val original = _messages.value.firstOrNull { it.id == messageId } ?: return@launch
