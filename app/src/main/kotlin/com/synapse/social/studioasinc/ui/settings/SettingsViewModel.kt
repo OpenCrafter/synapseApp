@@ -45,8 +45,10 @@ class SettingsViewModel @Inject constructor(
     val isUpdatingProvider: StateFlow<Boolean> = _isUpdatingProvider.asStateFlow()
 
     fun resetE2EE() {
+        // Guard against duplicate concurrent reset requests from rapid taps.
+        if (_isResettingE2EE.value) return
+        _isResettingE2EE.value = true
         viewModelScope.launch {
-            _isResettingE2EE.value = true
             try {
                 val result = resetE2EUseCase()
                 if (result.isSuccess) {
