@@ -71,6 +71,8 @@ data class GroupInfoUiState(
     /** True when the current user may edit group info: admins always, members only when the group allows it. */
     val canEditGroupInfo: Boolean = false,
     val isAvatarUploading: Boolean = false,
+    /** True while a group avatar update is in flight; used to disable the confirm button and prevent double-tap. */
+    val isUpdatingAvatar: Boolean = false,
     val addableUsers: List<User> = emptyList(),
     val selectedUsersToAdd: List<User> = emptyList(),
     val addMemberSearchQuery: String = "",
@@ -204,6 +206,8 @@ class GroupInfoViewModel @Inject constructor(
 
     fun updateGroupName(name: String, onResult: () -> Unit) {
         val chatId = currentChatId ?: return
+        // Guard against duplicate concurrent group-name update requests from rapid taps.
+        if (_uiState.value.isUpdatingName) return
         _uiState.value = _uiState.value.copy(isUpdatingName = true)
         viewModelScope.launch {
             chatRepository.updateGroupInfo(chatId, name = name)
@@ -234,14 +238,23 @@ class GroupInfoViewModel @Inject constructor(
 
     fun updateGroupAvatar(avatarUrl: String) {
         val chatId = currentChatId ?: return
+        // Guard against duplicate concurrent avatar-update requests from rapid taps.
+        if (_uiState.value.isUpdatingAvatar) return
+        _uiState.value = _uiState.value.copy(isUpdatingAvatar = true)
         viewModelScope.launch {
-            chatRepository.updateGroupInfo(chatId, avatarUrl = avatarUrl)
-                .onSuccess { updated ->
-                    _uiState.value = _uiState.value.copy(groupInfo = updated, errorRes = null)
+            try {
+                chatRepository.updateGroupInfo(chatId, avatarUrl = avatarUrl)
+                    .onSuccess { updated ->
+                        _uiState.value = _uiState.value.copy(groupInfo = updated, errorRes = null, isUpdatingAvatar = false)
+                    }
+                    .onFailure {
+                        _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_create, isUpdatingAvatar = false)
+                    }
+            } finally {
+                if (_uiState.value.isUpdatingAvatar) {
+                    _uiState.value = _uiState.value.copy(isUpdatingAvatar = false)
                 }
-                .onFailure {
-                    _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_create)
-                }
+            }
         }
     }
 
