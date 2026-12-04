@@ -44,6 +44,8 @@ class SettingsViewModel @Inject constructor(
     private val _isUpdatingProvider = MutableStateFlow(false)
     val isUpdatingProvider: StateFlow<Boolean> = _isUpdatingProvider.asStateFlow()
 
+    private val _isClearingProvider = MutableStateFlow(false)
+
     fun resetE2EE() {
         viewModelScope.launch {
             _isResettingE2EE.value = true
@@ -136,7 +138,6 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun updateImgBBConfig(apiKey: String) {
-        if (_isSavingConfig.value) return
         viewModelScope.launch {
             clearError()
             _isSavingConfig.value = true
@@ -151,7 +152,6 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun updateCloudinaryConfig(cloudName: String, apiKey: String, apiSecret: String, uploadPreset: String = "") {
-        if (_isSavingConfig.value) return
         viewModelScope.launch {
             clearError()
             _isSavingConfig.value = true
@@ -166,7 +166,6 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun updateR2Config(accountId: String, accessKeyId: String, secretAccessKey: String, bucketName: String) {
-        if (_isSavingConfig.value) return
         viewModelScope.launch {
             clearError()
             _isSavingConfig.value = true
@@ -181,7 +180,6 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun updatePrimaryConfig(url: String, apiKey: String, bucketName: String) {
-        if (_isSavingConfig.value) return
         viewModelScope.launch {
             clearError()
             _isSavingConfig.value = true
@@ -197,7 +195,6 @@ class SettingsViewModel @Inject constructor(
 
 
     fun updateCompression(enabled: Boolean) {
-        if (_isSavingConfig.value) return
         viewModelScope.launch {
             _isSavingConfig.value = true
             try {
@@ -209,8 +206,15 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun clearProviderConfig(provider: StorageProvider) {
+        if (_isClearingProvider.value) return
+        _isClearingProvider.value = true
+
         viewModelScope.launch {
-            storageRepository.clearProviderConfig(provider)
+            try {
+                storageRepository.clearProviderConfig(provider)
+            } finally {
+                _isClearingProvider.value = false
+            }
         }
     }
 
