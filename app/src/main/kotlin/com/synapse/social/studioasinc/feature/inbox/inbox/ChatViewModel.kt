@@ -1361,8 +1361,10 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
     /** Assigns the open chat to a chat folder, mirroring the inbox's folder assignment. */
     fun assignCurrentChatToFolder(folderId: String) {
         val chatId = currentChatId ?: return
+        // Guard against duplicate concurrent folder assignment requests from rapid taps.
+        if (_folderAssignmentSaveStatus.value == FolderAssignmentSaveStatus.Saving) return
+        _folderAssignmentSaveStatus.value = FolderAssignmentSaveStatus.Saving
         viewModelScope.launch {
-            _folderAssignmentSaveStatus.value = FolderAssignmentSaveStatus.Saving
             val updated = chatFolders.value.map { folder ->
                 if (folder.id == folderId) {
                     folder.copy(
@@ -1570,6 +1572,7 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
         _isLoading.value = false
         _isRefreshing.value = false
         _isDeletingChat.value = false
+        _folderAssignmentSaveStatus.value = FolderAssignmentSaveStatus.Idle
         _error.value = null
         chatRepository.setActiveChatId(null)
         viewModelScope.launch {
