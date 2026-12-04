@@ -45,6 +45,10 @@ class NotificationSettingsViewModel @Inject constructor(
     val error: StateFlow<String?> = _error.asStateFlow()
 
     private val preferencesUpdateMutex = Mutex()
+    // Guard against rapid-tap duplicate preference updates. Checked-and-set synchronously before
+    // launching the coroutine so a near-simultaneous second tap cannot pass the guard before the
+    // flag is raised (TOCTOU). Mirrors SocialLinksViewModel.isSaveInProgress convention.
+    private val isPreferenceUpdateInFlight = AtomicBoolean(false)
     private var persistedPreferences = NotificationPreferences()
     private var preferencesLoaded = false
     private val latestPreferenceUpdateVersion = AtomicLong(0L)
@@ -134,12 +138,17 @@ class NotificationSettingsViewModel @Inject constructor(
             return
         }
 
+        // Guard against rapid-tap duplicate preference updates: ignore a second call while an
+        // update is already in flight. This prevents concurrent remote API calls and keeps the
+        // _isLoading flag accurate (it won't be reset to false while a later update is still running).
+        if (!isPreferenceUpdateInFlight.compareAndSet(false, true)) return
+        _isLoading.value = true
+
         val newPreferences = updateBlock(_notificationPreferences.value)
         _notificationPreferences.value = newPreferences
         val requestVersion = latestPreferenceUpdateVersion.incrementAndGet()
 
         viewModelScope.launch {
-            _isLoading.value = true
             try {
                 val userId = authRepository.getCurrentUserId()
                     ?: throw IllegalStateException("User is not authenticated")
@@ -168,6 +177,7 @@ class NotificationSettingsViewModel @Inject constructor(
                     }
                 }
             } finally {
+                isPreferenceUpdateInFlight.set(false)
                 _isLoading.value = false
             }
         }
