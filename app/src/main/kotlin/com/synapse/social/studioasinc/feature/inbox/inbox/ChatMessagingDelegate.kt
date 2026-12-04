@@ -134,6 +134,8 @@ class ChatMessagingDelegate(
     fun cleanup() {
         clearMessages()
         sendMutexes.clear()
+        inFlightEditIds.value = emptySet()
+        inFlightDeleteIds.value = emptySet()
     }
 
     fun markAllIncomingAsRead(currentUserId: String) {
@@ -297,6 +299,10 @@ class ChatMessagingDelegate(
     // tap on one message's edit never blocks edit saves on a different message.
     private val inFlightEditIds = MutableStateFlow<Set<String>>(emptySet())
 
+    // Message IDs with a message delete currently in flight. Scoped per message so that a rapid
+    // tap on one message's delete never blocks deletes on a different message.
+    private val inFlightDeleteIds = MutableStateFlow<Set<String>>(emptySet())
+
     fun saveEdit(
         message: Message,
         newContent: String,
@@ -351,30 +357,44 @@ class ChatMessagingDelegate(
         onError: (String?) -> Unit = {},
         onSuccess: () -> Unit = {}
     ) {
+        // Guard against rapid-tap duplicate requests: ignore a second delete on the same message
+        // while its deletion is in flight. Other messages remain deletable. The check-and-set is
+        // performed atomically via compareAndSet so a concurrent second tap cannot pass the guard
+        // before the marker is raised (TOCTOU).
+        while (true) {
+            val current = inFlightDeleteIds.value
+            if (current.contains(messageId)) return
+            if (inFlightDeleteIds.compareAndSet(current, current + messageId)) break
+        }
         viewModelScope.launch {
-            val original = _messages.value.firstOrNull { it.id == messageId } ?: return@launch
-            if (original.senderId != currentUserIdProvider()) return@launch
-            val nowStr = TimeProvider.nowInstant().toString()
-            _messages.update { current ->
-                current.updateById(messageId) {
-                    it.copy(
-                        isDeleted = true,
-                        contentStatus = ContentStatus.DELETED,
-                        deletedAt = nowStr
-                    )
-                }
-            }
-            deleteMessageUseCase(messageId)
-                .onSuccess {
-                    _messages.update { current ->
-                        current.updateById(messageId) { it.redactedForDeletion() }
+            try {
+                val original = _messages.value.firstOrNull { it.id == messageId } ?: return@launch
+                if (original.senderId != currentUserIdProvider()) return@launch
+                val nowStr = TimeProvider.nowInstant().toString()
+                _messages.update { current ->
+                    current.updateById(messageId) {
+                        it.copy(
+                            isDeleted = true,
+                            contentStatus = ContentStatus.DELETED,
+                            deletedAt = nowStr
+                        )
                     }
-                    onSuccess()
                 }
-                .onFailure { e ->
-                    _messages.update { current -> current.replaceById(messageId, original) }
-                    onError(e.message ?: "Failed to delete message")
-                }
+                deleteMessageUseCase(messageId)
+                    .onSuccess {
+                        _messages.update { current ->
+                            current.updateById(messageId) { it.redactedForDeletion() }
+                        }
+                        onSuccess()
+                    }
+                    .onFailure { e ->
+                        _messages.update { current -> current.replaceById(messageId, original) }
+                        onError(e.message ?: "Failed to delete message")
+                    }
+            } finally {
+                // Always clear the in-flight marker so the user can retry after success or failure.
+                inFlightDeleteIds.value = inFlightDeleteIds.value - messageId
+            }
         }
     }
 
