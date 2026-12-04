@@ -199,6 +199,11 @@ class AuthViewModel @Inject constructor(
 
         if (state.validationErrors[AuthField.USERNAME] != null) return
 
+        // Guard against rapid-tap duplicate requests: ignore a second sign-up tap while a
+        // sign-up request is already in flight. Matches the established pattern in
+        // ForgotPasswordViewModel.onSubmitNewPassword and ResetPasswordViewModel.onSubmitNewPassword.
+        if (state.isLoading) return
+
         viewModelScope.launch {
             _uiState.value = state.copy(isLoading = true, generalError = null, isErrorDismissed = false)
             signUpUseCase(state.email, state.password, state.username).fold(
