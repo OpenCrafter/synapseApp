@@ -145,6 +145,8 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun updateImgBBConfig(apiKey: String) {
+        // Guard against duplicate concurrent save requests from rapid taps.
+        if (_isSavingConfig.value) return
         viewModelScope.launch {
             clearError()
             _isSavingConfig.value = true
@@ -159,6 +161,8 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun updateCloudinaryConfig(cloudName: String, apiKey: String, apiSecret: String, uploadPreset: String = "") {
+        // Guard against duplicate concurrent save requests from rapid taps.
+        if (_isSavingConfig.value) return
         viewModelScope.launch {
             clearError()
             _isSavingConfig.value = true
@@ -173,6 +177,8 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun updateR2Config(accountId: String, accessKeyId: String, secretAccessKey: String, bucketName: String) {
+        // Guard against duplicate concurrent save requests from rapid taps.
+        if (_isSavingConfig.value) return
         viewModelScope.launch {
             clearError()
             _isSavingConfig.value = true
@@ -187,6 +193,8 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun updatePrimaryConfig(url: String, apiKey: String, bucketName: String) {
+        // Guard against duplicate concurrent save requests from rapid taps.
+        if (_isSavingConfig.value) return
         viewModelScope.launch {
             clearError()
             _isSavingConfig.value = true
@@ -202,6 +210,8 @@ class SettingsViewModel @Inject constructor(
 
 
     fun updateCompression(enabled: Boolean) {
+        // Guard against duplicate concurrent save requests from rapid taps.
+        if (_isSavingConfig.value) return
         viewModelScope.launch {
             _isSavingConfig.value = true
             try {
