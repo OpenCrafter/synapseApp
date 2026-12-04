@@ -723,6 +723,8 @@ class GroupInfoViewModel @Inject constructor(
 
     fun reportGroup(reason: String, onResult: (Boolean) -> Unit = {}) {
         val chatId = currentChatId ?: return
+        // Guard against duplicate concurrent report requests from rapid taps.
+        if (_uiState.value.isReporting) return
         _uiState.value = _uiState.value.copy(isReporting = true)
         viewModelScope.launch {
             chatRepository.reportChat(chatId, reason)
