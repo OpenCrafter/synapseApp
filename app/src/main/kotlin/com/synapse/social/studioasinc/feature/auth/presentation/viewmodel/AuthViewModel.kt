@@ -259,14 +259,20 @@ class AuthViewModel @Inject constructor(
              return
          }
 
+         // Guard against rapid-tap duplicate requests: ignore a second reset-password tap while a
+         // request is already in flight.
+         if (state.isLoading == true) return
+
          viewModelScope.launch {
              _uiState.value = state.copy(isLoading = true)
              sendPasswordResetUseCase(state.email).fold(
                  onSuccess = {
-                     _uiState.value = state.copy(isLoading = false, isEmailSent = true)
+                     val currentState = _uiState.value as? AuthUiState.ForgotPassword ?: return@fold
+                     _uiState.value = currentState.copy(isLoading = false, isEmailSent = true)
                  },
               onFailure = { error ->
-                  _uiState.value = state.copy(
+                  val currentState = _uiState.value as? AuthUiState.ForgotPassword ?: return@fold
+                  _uiState.value = currentState.copy(
                       isLoading = false,
                       generalError = error.message ?: "Failed to send reset email"
                   )
