@@ -83,6 +83,8 @@ class BusinessPlatformViewModel @Inject constructor(
     }
 
     fun switchToBusinessAccount() {
+        // Guard against duplicate concurrent requests from rapid taps.
+        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             try {
@@ -104,6 +106,8 @@ class BusinessPlatformViewModel @Inject constructor(
     }
 
     fun toggleMonetization(enabled: Boolean) {
+        // Guard against duplicate concurrent requests from rapid taps.
+        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             try {
@@ -127,6 +131,8 @@ class BusinessPlatformViewModel @Inject constructor(
     }
 
     fun applyForVerification() {
+        // Guard against duplicate concurrent requests from rapid taps.
+        if (_isLoading.value) return
         viewModelScope.launch {
              _isLoading.value = true
             try {
