@@ -412,24 +412,34 @@ class GroupInfoViewModel @Inject constructor(
 
     fun setDisappearingMode(mode: DisappearingMode, onResult: (Boolean) -> Unit) {
         val chatId = currentChatId ?: return
+        // Guard against duplicate concurrent disappearing-mode change requests from rapid taps.
+        if (_uiState.value.isUpdatingDisappearingMode) return
         _uiState.value = _uiState.value.copy(isUpdatingDisappearingMode = true)
         viewModelScope.launch {
-            chatRepository.setDisappearingMode(chatId, mode)
-                .onSuccess {
-                    _uiState.value = _uiState.value.copy(
-                        groupInfo = _uiState.value.groupInfo?.copy(disappearingMode = mode),
-                        errorRes = null,
-                        isUpdatingDisappearingMode = false
-                    )
-                    onResult(true)
+            try {
+                chatRepository.setDisappearingMode(chatId, mode)
+                    .onSuccess {
+                        _uiState.value = _uiState.value.copy(
+                            groupInfo = _uiState.value.groupInfo?.copy(disappearingMode = mode),
+                            errorRes = null,
+                            isUpdatingDisappearingMode = false
+                        )
+                        onResult(true)
+                    }
+                    .onFailure {
+                        _uiState.value = _uiState.value.copy(
+                            errorRes = R.string.chat_info_error_update_disappearing_mode,
+                            isUpdatingDisappearingMode = false
+                        )
+                        onResult(false)
+                    }
+            } finally {
+                // Always reset the guard, even if the repository call throws instead of
+                // returning Result.failure, so the disappearing-mode toggle is not bricked.
+                if (_uiState.value.isUpdatingDisappearingMode) {
+                    _uiState.value = _uiState.value.copy(isUpdatingDisappearingMode = false)
                 }
-                .onFailure {
-                    _uiState.value = _uiState.value.copy(
-                        errorRes = R.string.chat_info_error_update_disappearing_mode,
-                        isUpdatingDisappearingMode = false
-                    )
-                    onResult(false)
-                }
+            }
         }
     }
 
