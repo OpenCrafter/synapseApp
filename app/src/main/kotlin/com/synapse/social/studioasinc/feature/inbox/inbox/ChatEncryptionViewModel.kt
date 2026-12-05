@@ -46,9 +46,13 @@ class ChatEncryptionViewModel @Inject constructor(
     }
 
     fun setVerified(verified: Boolean) {
+        // Guard against duplicate concurrent verification requests from rapid taps.
+        if (_uiState.value.isActionInProgress) return
         val current = _uiState.value.info ?: return
+        // Raise the flag synchronously before launching to prevent TOCTOU: a second tap
+        // arriving before the coroutine body runs would otherwise pass the guard.
+        _uiState.update { it.copy(isActionInProgress = true, failure = null, feedback = ChatVerificationFeedback.NONE) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isActionInProgress = true, failure = null, feedback = ChatVerificationFeedback.NONE) }
             setChatVerification(current, verified)
                 .onSuccess {
                     _uiState.update { it.copy(isActionInProgress = false, info = current.copy(isVerified = verified), feedback = if (verified) ChatVerificationFeedback.MANUALLY_VERIFIED else ChatVerificationFeedback.VERIFICATION_CLEARED) }
@@ -58,9 +62,13 @@ class ChatEncryptionViewModel @Inject constructor(
     }
 
     fun verifyScannedCode(code: String) {
+        // Guard against duplicate concurrent verification requests from rapid taps.
+        if (_uiState.value.isActionInProgress) return
         val current = _uiState.value.info ?: return
+        // Raise the flag synchronously before launching to prevent TOCTOU: a second tap
+        // arriving before the coroutine body runs would otherwise pass the guard.
+        _uiState.update { it.copy(isActionInProgress = true, failure = null, feedback = ChatVerificationFeedback.NONE) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isActionInProgress = true, failure = null, feedback = ChatVerificationFeedback.NONE) }
             verifyScannedChatCode(current, code)
                 .onSuccess { matches ->
                     _uiState.update { it.copy(isActionInProgress = false, info = if (matches) current.copy(isVerified = true) else current, feedback = if (matches) ChatVerificationFeedback.CODE_MATCHED else ChatVerificationFeedback.CODE_MISMATCH) }
