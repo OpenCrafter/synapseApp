@@ -87,6 +87,11 @@ class ChatMessagingDelegate(
     // TOCTOU race; cleared on both success and failure.
     private val isBulkDeletingForMe = java.util.concurrent.atomic.AtomicBoolean(false)
 
+    // True while a bulk-delete-for-everyone operation is in flight; guards against duplicate
+    // concurrent requests from rapid taps. Set via compareAndSet before the coroutine launches to
+    // avoid a TOCTOU race; cleared on both success and failure.
+    private val isBulkDeletingForEveryone = java.util.concurrent.atomic.AtomicBoolean(false)
+
     private val paginationCursorLock = Any()
     private var _oldestLoadedPageMessage: Message? = null
 
@@ -458,30 +463,36 @@ class ChatMessagingDelegate(
             onError("You can only delete your own messages for everyone")
             return
         }
+        // Guard against rapid-tap duplicate bulk-delete-for-everyone requests.
+        if (!isBulkDeletingForEveryone.compareAndSet(false, true)) return
 
         viewModelScope.launch {
-            bulkDeleteMessagesUseCase(ownIds)
-                .onSuccess {
-                    val nowStr = TimeProvider.nowInstant().toString()
-                    val ids = ownIds.toSet()
-                    _messages.update { current ->
-                        current.map { message ->
-                            if (message.id in ids) {
-                                message.redactedForDeletion().copy(
-                                    isDeleted = true,
-                                    contentStatus = ContentStatus.DELETED,
-                                    deletedAt = nowStr
-                                )
-                            } else {
-                                message
+            try {
+                bulkDeleteMessagesUseCase(ownIds)
+                    .onSuccess {
+                        val nowStr = TimeProvider.nowInstant().toString()
+                        val ids = ownIds.toSet()
+                        _messages.update { current ->
+                            current.map { message ->
+                                if (message.id in ids) {
+                                    message.redactedForDeletion().copy(
+                                        isDeleted = true,
+                                        contentStatus = ContentStatus.DELETED,
+                                        deletedAt = nowStr
+                                    )
+                                } else {
+                                    message
+                                }
                             }
                         }
+                        onSuccess()
                     }
-                    onSuccess()
-                }
-                .onFailure { e ->
-                    onError(e.message ?: "Failed to delete messages")
-                }
+                    .onFailure { e ->
+                        onError(e.message ?: "Failed to delete messages")
+                    }
+            } finally {
+                isBulkDeletingForEveryone.set(false)
+            }
         }
     }
 
