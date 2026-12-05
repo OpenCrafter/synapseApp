@@ -58,8 +58,8 @@ class AccountSettingsViewModel @Inject constructor(
 
     fun toggleSecurityNotifications(enabled: Boolean) {
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             // Optimistic update
             _securityNotificationsEnabled.value = enabled
 
@@ -97,8 +97,8 @@ class AccountSettingsViewModel @Inject constructor(
 
     fun connectSocialAccount(provider: SocialProvider) {
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
 
             accountRepository.linkIdentity(provider)
@@ -115,8 +115,8 @@ class AccountSettingsViewModel @Inject constructor(
 
     fun disconnectSocialAccount(provider: SocialProvider) {
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
 
             accountRepository.unlinkIdentity(provider)
@@ -142,8 +142,8 @@ class AccountSettingsViewModel @Inject constructor(
 
     fun changeEmail(newEmail: String, password: String) {
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
 
             if (!isValidEmail(newEmail)) {
@@ -204,8 +204,8 @@ class AccountSettingsViewModel @Inject constructor(
 
     fun changePassword(currentPassword: String, newPassword: String, confirmPassword: String) {
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
 
             if (currentPassword.isBlank()) {
@@ -282,8 +282,8 @@ class AccountSettingsViewModel @Inject constructor(
 
     fun deleteAccount(confirmationText: String) {
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
 
             if (confirmationText != DELETE_ACCOUNT_CONFIRMATION) {
