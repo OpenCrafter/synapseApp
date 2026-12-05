@@ -67,9 +67,11 @@ class AppearanceViewModel @Inject constructor(
     }
 
     fun setThemeMode(mode: ThemeMode) {
+        // Guard against duplicate concurrent theme-mode writes from rapid taps.
+        if (_isLoading.value) return
+        _isLoading.value = true
+        _error.value = null
         viewModelScope.launch {
-            _isLoading.value = true
-            _error.value = null
             try {
                 settingsRepository.setThemeMode(mode)
 
@@ -109,9 +111,11 @@ class AppearanceViewModel @Inject constructor(
             return
         }
 
+        // Guard against duplicate concurrent dynamic-color writes from rapid taps.
+        if (_isLoading.value) return
+        _isLoading.value = true
+        _error.value = null
         viewModelScope.launch {
-            _isLoading.value = true
-            _error.value = null
             try {
                 settingsRepository.setDynamicColorEnabled(enabled)
                 android.util.Log.d("AppearanceViewModel", "Dynamic color ${if (enabled) "enabled" else "disabled"}")
@@ -125,9 +129,11 @@ class AppearanceViewModel @Inject constructor(
     }
 
     fun setFontScale(scale: FontScale) {
+        // Guard against duplicate concurrent font-scale writes from rapid taps.
+        if (_isLoading.value) return
+        _isLoading.value = true
+        _error.value = null
         viewModelScope.launch {
-            _isLoading.value = true
-            _error.value = null
             try {
                 settingsRepository.setFontScale(scale)
                 android.util.Log.d("AppearanceViewModel", "Font scale set to: $scale")
@@ -158,9 +164,11 @@ class AppearanceViewModel @Inject constructor(
     fun getFontScalePreviewText(scale: FontScale): String = scale.displayName()
 
     fun setPostViewStyle(style: PostViewStyle) {
+        // Guard against duplicate concurrent post-view-style writes from rapid taps.
+        if (_isLoading.value) return
+        _isLoading.value = true
+        _error.value = null
         viewModelScope.launch {
-            _isLoading.value = true
-            _error.value = null
             try {
                 settingsRepository.setPostViewStyle(style)
                 android.util.Log.d("AppearanceViewModel", "Post view style set to: $style")
