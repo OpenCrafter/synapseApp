@@ -67,8 +67,13 @@ class ChatMessagingDelegate(
 
     val pendingTempIds = MutableStateFlow<Set<String>>(emptySet())
 
+<<<<<<< HEAD
     /** True while a bulk-delete-for-everyone operation is in flight; guards against rapid-tap duplicate requests. */
     private val _isBulkDeletingForEveryone = MutableStateFlow(false)
+=======
+    /** True while a bulk-delete-for-me operation is in flight; guards against rapid-tap duplicate requests. */
+    private val _isBulkDeletingForMe = MutableStateFlow(false)
+>>>>>>> origin/06-12-2026
 
     // Transfer the request to its timeline item before lazy composition can start.
     fun markLiveInsert(clientId: String) {
@@ -140,6 +145,7 @@ class ChatMessagingDelegate(
         // Reset in-flight bulk-delete flags so a delegate reused after cleanup is not
         // silently blocked by a flag left true when a cancelled coroutine never ran its finally.
         _isBulkDeletingForEveryone.value = false
+        _isBulkDeletingForMe.value = false
     }
 
     fun markAllIncomingAsRead(currentUserId: String) {
@@ -425,16 +431,23 @@ class ChatMessagingDelegate(
         onSuccess: () -> Unit
     ) {
         if (selectedIds.isEmpty()) return
-
+        // Guard against rapid-tap duplicate requests: ignore a second bulk-delete-for-me while one is in flight.
+        if (_isBulkDeletingForMe.value) return
+        _isBulkDeletingForMe.value = true
         viewModelScope.launch {
-            bulkDeleteMessagesForMeUseCase(selectedIds)
-                .onSuccess {
-                    removeMessages(selectedIds.toSet())
-                    onSuccess()
-                }
-                .onFailure { e ->
-                    onError(e.message ?: "Failed to delete messages")
-                }
+            try {
+                bulkDeleteMessagesForMeUseCase(selectedIds)
+                    .onSuccess {
+                        removeMessages(selectedIds.toSet())
+                        onSuccess()
+                    }
+                    .onFailure { e ->
+                        onError(e.message ?: "Failed to delete messages")
+                    }
+            } finally {
+                // Always clear the in-flight flag so the user can retry after success or failure.
+                _isBulkDeletingForMe.value = false
+            }
         }
     }
 
