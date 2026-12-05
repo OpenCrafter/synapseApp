@@ -81,10 +81,17 @@ class StorageDataViewModel(
     }
 
     fun setUseLessDataCalls(enabled: Boolean) {
+        // Guard against duplicate concurrent data-saver write requests from rapid taps.
+        if (_isLoading.value) return
+        // Mark saving synchronously before launching to prevent TOCTOU race where two rapid
+        // taps both pass the guard before either sets the flag.
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
+            clearError()
             try {
                 settingsRepository.setUseLessDataCalls(enabled)
+            } catch (e: Exception) {
+                _error.value = e.message ?: "Failed to update data saver setting"
             } finally {
                 _isLoading.value = false
             }
