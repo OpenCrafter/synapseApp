@@ -67,6 +67,9 @@ class ChatMessagingDelegate(
 
     val pendingTempIds = MutableStateFlow<Set<String>>(emptySet())
 
+    /** True while a bulk-delete-for-me operation is in flight; guards against rapid-tap duplicate requests. */
+    private val _isBulkDeletingForMe = MutableStateFlow(false)
+
     // Transfer the request to its timeline item before lazy composition can start.
     fun markLiveInsert(clientId: String) {
         if (isScreenVisibleProvider() && _messages.value.none { it.clientId == clientId }) {
@@ -419,16 +422,23 @@ class ChatMessagingDelegate(
         onSuccess: () -> Unit
     ) {
         if (selectedIds.isEmpty()) return
-
+        // Guard against rapid-tap duplicate requests: ignore a second bulk-delete-for-me while one is in flight.
+        if (_isBulkDeletingForMe.value) return
+        _isBulkDeletingForMe.value = true
         viewModelScope.launch {
-            bulkDeleteMessagesForMeUseCase(selectedIds)
-                .onSuccess {
-                    removeMessages(selectedIds.toSet())
-                    onSuccess()
-                }
-                .onFailure { e ->
-                    onError(e.message ?: "Failed to delete messages")
-                }
+            try {
+                bulkDeleteMessagesForMeUseCase(selectedIds)
+                    .onSuccess {
+                        removeMessages(selectedIds.toSet())
+                        onSuccess()
+                    }
+                    .onFailure { e ->
+                        onError(e.message ?: "Failed to delete messages")
+                    }
+            } finally {
+                // Always clear the in-flight flag so the user can retry after success or failure.
+                _isBulkDeletingForMe.value = false
+            }
         }
     }
 
