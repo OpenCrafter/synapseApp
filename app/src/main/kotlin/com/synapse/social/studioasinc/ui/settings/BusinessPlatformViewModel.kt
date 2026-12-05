@@ -85,8 +85,8 @@ class BusinessPlatformViewModel @Inject constructor(
     fun switchToBusinessAccount() {
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             try {
                 val userId = authRepository.getCurrentUserId() ?: return@launch
 
@@ -100,7 +100,9 @@ class BusinessPlatformViewModel @Inject constructor(
             } catch (e: Exception) {
                 _error.value = "Failed to switch account type: ${e.message}"
             } finally {
-                _isLoading.value = false
+                if (_isLoading.value) {
+                    _isLoading.value = false
+                }
             }
         }
     }
@@ -108,8 +110,8 @@ class BusinessPlatformViewModel @Inject constructor(
     fun toggleMonetization(enabled: Boolean) {
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             try {
                 val userId = authRepository.getCurrentUserId() ?: return@launch
 
@@ -125,7 +127,9 @@ class BusinessPlatformViewModel @Inject constructor(
                 _error.value = "Failed to update monetization settings: ${e.message}"
                 loadBusinessData()
             } finally {
-                _isLoading.value = false
+                if (_isLoading.value) {
+                    _isLoading.value = false
+                }
             }
         }
     }
@@ -133,8 +137,8 @@ class BusinessPlatformViewModel @Inject constructor(
     fun applyForVerification() {
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-             _isLoading.value = true
             try {
                 val userId = authRepository.getCurrentUserId() ?: return@launch
 
@@ -148,7 +152,9 @@ class BusinessPlatformViewModel @Inject constructor(
             } catch (e: Exception) {
                 _error.value = "Failed to apply for verification: ${e.message}"
             } finally {
-                _isLoading.value = false
+                if (_isLoading.value) {
+                    _isLoading.value = false
+                }
             }
         }
     }
