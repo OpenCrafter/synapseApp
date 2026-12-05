@@ -46,6 +46,8 @@ class ChatEncryptionViewModel @Inject constructor(
     }
 
     fun setVerified(verified: Boolean) {
+        // Guard against duplicate concurrent verification requests from rapid taps.
+        if (_uiState.value.isActionInProgress) return
         val current = _uiState.value.info ?: return
         viewModelScope.launch {
             _uiState.update { it.copy(isActionInProgress = true, failure = null, feedback = ChatVerificationFeedback.NONE) }
@@ -58,6 +60,8 @@ class ChatEncryptionViewModel @Inject constructor(
     }
 
     fun verifyScannedCode(code: String) {
+        // Guard against duplicate concurrent verification requests from rapid taps.
+        if (_uiState.value.isActionInProgress) return
         val current = _uiState.value.info ?: return
         viewModelScope.launch {
             _uiState.update { it.copy(isActionInProgress = true, failure = null, feedback = ChatVerificationFeedback.NONE) }
