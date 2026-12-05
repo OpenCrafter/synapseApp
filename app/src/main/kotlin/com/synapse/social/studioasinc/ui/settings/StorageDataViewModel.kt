@@ -57,9 +57,18 @@ class StorageDataViewModel(
     }
 
     fun setMediaUploadQuality(quality: MediaUploadQuality) {
+        // Guard against duplicate concurrent media-quality write requests from rapid taps.
+        if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            settingsRepository.setMediaUploadQuality(quality)
-            _showMediaQualitySheet.value = false
+            try {
+                settingsRepository.setMediaUploadQuality(quality)
+            } catch (e: Exception) {
+                _error.value = e.message ?: "Failed to set media upload quality"
+            } finally {
+                _showMediaQualitySheet.value = false
+                _isLoading.value = false
+            }
         }
     }
 
