@@ -113,15 +113,15 @@ class ChatAiDelegate(
                 summarizeChatUseCase(messagesToSummarize, chatIdProvider())
                     .onSuccess { summary ->
                         _chatSummary.value = summary
-                        onLoading(false)
                     }
                     .onFailure { e ->
                         onError("Failed to summarize chat: ${e.message}")
-                        onLoading(false)
                     }
             } finally {
-                // Always clear the in-flight marker so the user can retry after success or failure.
+                // Always clear the in-flight marker and loading state so the user can retry
+                // after success, failure, or coroutine cancellation.
                 _isSummarizingChat.value = false
+                onLoading(false)
             }
         }
         activeJobs[job] = Unit
@@ -134,11 +134,16 @@ class ChatAiDelegate(
 
     fun summarizeMessage(content: String) {
         val job = viewModelScope.launch {
-            _isSummarizingMessage.value = true
-            summarizeMessageUseCase(content, chatIdProvider())
-                .onSuccess { _messageSummary.value = it }
-                .onFailure { _messageSummary.value = "Failed to summarize: ${it.message}" }
-            _isSummarizingMessage.value = false
+            try {
+                _isSummarizingMessage.value = true
+                summarizeMessageUseCase(content, chatIdProvider())
+                    .onSuccess { _messageSummary.value = it }
+                    .onFailure { _messageSummary.value = "Failed to summarize: ${it.message}" }
+            } finally {
+                // Always reset the in-flight flag so coroutine cancellation cannot
+                // permanently lock out future summarizeMessage calls.
+                _isSummarizingMessage.value = false
+            }
         }
         activeJobs[job] = Unit
         job.invokeOnCompletion { activeJobs.remove(job) }
