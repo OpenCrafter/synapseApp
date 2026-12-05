@@ -227,14 +227,22 @@ class GroupInfoViewModel @Inject constructor(
         if (_uiState.value.isUpdatingDescription) return
         _uiState.value = _uiState.value.copy(isUpdatingDescription = true)
         viewModelScope.launch {
-            chatRepository.updateGroupInfo(chatId, description = description)
-                .onSuccess { updated ->
-                    _uiState.value = _uiState.value.copy(groupInfo = updated, errorRes = null, isUpdatingDescription = false)
-                    onResult()
+            try {
+                chatRepository.updateGroupInfo(chatId, description = description)
+                    .onSuccess { updated ->
+                        _uiState.value = _uiState.value.copy(groupInfo = updated, errorRes = null, isUpdatingDescription = false)
+                        onResult()
+                    }
+                    .onFailure {
+                        _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_create, isUpdatingDescription = false)
+                    }
+            } finally {
+                // Always reset isUpdatingDescription, even if the repository call throws instead of
+                // returning Result.failure, so the save button is not bricked.
+                if (_uiState.value.isUpdatingDescription) {
+                    _uiState.value = _uiState.value.copy(isUpdatingDescription = false)
                 }
-                .onFailure {
-                    _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_create, isUpdatingDescription = false)
-                }
+            }
         }
     }
 
