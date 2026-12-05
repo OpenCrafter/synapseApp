@@ -150,9 +150,11 @@ class SettingsViewModel @Inject constructor(
     fun updateImgBBConfig(apiKey: String) {
         // Guard against duplicate concurrent save requests from rapid taps.
         if (_isSavingConfig.value) return
+        // Mark saving synchronously before launching so a near-simultaneous second tap cannot
+        // pass the guard before the flag is raised (TOCTOU). Matches updatePhotoProvider/updateVideoProvider/updateOtherProvider.
+        _isSavingConfig.value = true
         viewModelScope.launch {
             clearError()
-            _isSavingConfig.value = true
             try {
                 storageRepository.updateImgBBConfig(apiKey)
             } catch (e: Exception) {
@@ -166,9 +168,11 @@ class SettingsViewModel @Inject constructor(
     fun updateCloudinaryConfig(cloudName: String, apiKey: String, apiSecret: String, uploadPreset: String = "") {
         // Guard against duplicate concurrent save requests from rapid taps.
         if (_isSavingConfig.value) return
+        // Mark saving synchronously before launching so a near-simultaneous second tap cannot
+        // pass the guard before the flag is raised (TOCTOU). Matches updatePhotoProvider/updateVideoProvider/updateOtherProvider.
+        _isSavingConfig.value = true
         viewModelScope.launch {
             clearError()
-            _isSavingConfig.value = true
             try {
                 storageRepository.updateCloudinaryConfig(cloudName, apiKey, apiSecret, uploadPreset)
             } catch (e: Exception) {
@@ -182,9 +186,11 @@ class SettingsViewModel @Inject constructor(
     fun updateR2Config(accountId: String, accessKeyId: String, secretAccessKey: String, bucketName: String) {
         // Guard against duplicate concurrent save requests from rapid taps.
         if (_isSavingConfig.value) return
+        // Mark saving synchronously before launching so a near-simultaneous second tap cannot
+        // pass the guard before the flag is raised (TOCTOU). Matches updatePhotoProvider/updateVideoProvider/updateOtherProvider.
+        _isSavingConfig.value = true
         viewModelScope.launch {
             clearError()
-            _isSavingConfig.value = true
             try {
                 storageRepository.updateR2Config(accountId, accessKeyId, secretAccessKey, bucketName)
             } catch (e: Exception) {
@@ -198,9 +204,11 @@ class SettingsViewModel @Inject constructor(
     fun updatePrimaryConfig(url: String, apiKey: String, bucketName: String) {
         // Guard against duplicate concurrent save requests from rapid taps.
         if (_isSavingConfig.value) return
+        // Mark saving synchronously before launching so a near-simultaneous second tap cannot
+        // pass the guard before the flag is raised (TOCTOU). Matches updatePhotoProvider/updateVideoProvider/updateOtherProvider.
+        _isSavingConfig.value = true
         viewModelScope.launch {
             clearError()
-            _isSavingConfig.value = true
             try {
                 storageRepository.updatePrimaryConfig(url, apiKey, bucketName)
             } catch (e: Exception) {
@@ -215,8 +223,10 @@ class SettingsViewModel @Inject constructor(
     fun updateCompression(enabled: Boolean) {
         // Guard against duplicate concurrent save requests from rapid taps.
         if (_isSavingConfig.value) return
+        // Mark saving synchronously before launching so a near-simultaneous second tap cannot
+        // pass the guard before the flag is raised (TOCTOU). Matches updatePhotoProvider/updateVideoProvider/updateOtherProvider.
+        _isSavingConfig.value = true
         viewModelScope.launch {
-            _isSavingConfig.value = true
             try {
                 storageRepository.updateCompression(enabled)
             } finally {
