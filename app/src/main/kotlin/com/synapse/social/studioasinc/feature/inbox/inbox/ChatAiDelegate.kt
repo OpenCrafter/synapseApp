@@ -39,6 +39,9 @@ class ChatAiDelegate(
     private val _isSummarizingMessage = MutableStateFlow(false)
     val isSummarizingMessage: StateFlow<Boolean> = _isSummarizingMessage.asStateFlow()
 
+    private val _isSummarizingChat = MutableStateFlow(false)
+    val isSummarizingChat: StateFlow<Boolean> = _isSummarizingChat.asStateFlow()
+
     private var smartRepliesJob: Job? = null
     private var smartRepliesGeneration = 0L
     private val activeJobs = ConcurrentHashMap<Job, Unit>()
@@ -89,29 +92,37 @@ class ChatAiDelegate(
     }
 
     fun summarizeChat(currentMessages: List<Message>) {
+        if (currentMessages.isEmpty()) {
+            _chatSummary.value = "No messages to summarize."
+            return
+        }
+        // Guard against rapid-tap duplicate requests: ignore a second tap while a chat summary
+        // is in flight. Mark in flight synchronously before launching to close TOCTOU races.
+        if (_isSummarizingChat.value) return
+        _isSummarizingChat.value = true
         val job = viewModelScope.launch {
-            if (currentMessages.isEmpty()) {
-                _chatSummary.value = "No messages to summarize."
-                return@launch
-            }
+            try {
+                onLoading(true)
 
-            onLoading(true)
-
-            // Consider recent messages to avoid prompt limits
-            val messagesToSummarize = currentMessages.takeLast(50).map { msg ->
-                val senderName = if (msg.senderId == currentUserIdProvider()) "Me" else participantProfileProvider()?.displayName ?: "Them"
-                "$senderName: ${msg.content}"
-            }
-
-            summarizeChatUseCase(messagesToSummarize, chatIdProvider())
-                .onSuccess { summary ->
-                    _chatSummary.value = summary
-                    onLoading(false)
+                // Consider recent messages to avoid prompt limits
+                val messagesToSummarize = currentMessages.takeLast(50).map { msg ->
+                    val senderName = if (msg.senderId == currentUserIdProvider()) "Me" else participantProfileProvider()?.displayName ?: "Them"
+                    "$senderName: ${msg.content}"
                 }
-                .onFailure { e ->
-                    onError("Failed to summarize chat: ${e.message}")
-                    onLoading(false)
-                }
+
+                summarizeChatUseCase(messagesToSummarize, chatIdProvider())
+                    .onSuccess { summary ->
+                        _chatSummary.value = summary
+                        onLoading(false)
+                    }
+                    .onFailure { e ->
+                        onError("Failed to summarize chat: ${e.message}")
+                        onLoading(false)
+                    }
+            } finally {
+                // Always clear the in-flight marker so the user can retry after success or failure.
+                _isSummarizingChat.value = false
+            }
         }
         activeJobs[job] = Unit
         job.invokeOnCompletion { activeJobs.remove(job) }
