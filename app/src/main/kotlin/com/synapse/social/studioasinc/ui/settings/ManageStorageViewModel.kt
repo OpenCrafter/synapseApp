@@ -78,8 +78,10 @@ class ManageStorageViewModel @Inject constructor(
     }
 
     fun clearEntireCache() {
+        // Guard against duplicate concurrent requests from rapid taps.
+        if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             try {
                 settingsRepository.clearCache()
                 mediaCache.clear()
@@ -94,8 +96,10 @@ class ManageStorageViewModel @Inject constructor(
     }
 
     fun deleteLargeFile(fileId: String) {
+        // Guard against duplicate concurrent requests from rapid taps.
+        if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             try {
                 withContext(Dispatchers.IO) {
                     // Delete using direct File and clear from MediaCache if it matches
@@ -119,8 +123,10 @@ class ManageStorageViewModel @Inject constructor(
     }
 
     fun setKeepMediaDays(days: Int) {
+        // Guard against duplicate concurrent requests from rapid taps.
+        if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             try {
                 settingsRepository.setKeepMediaDays(days)
             } catch (e: Exception) {
@@ -133,8 +139,10 @@ class ManageStorageViewModel @Inject constructor(
     }
 
     fun setMaxCacheSizeGB(gb: Int) {
+        // Guard against duplicate concurrent requests from rapid taps.
+        if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             try {
                 settingsRepository.setMaxCacheSizeGB(gb)
             } catch (e: Exception) {
