@@ -155,6 +155,10 @@ class SettingsHubViewModel @Inject constructor(
     }
 
     fun onActionClick(action: SettingsAction) {
+        // Guard against rapid-tap duplicate operations: ignore a second tap while an async
+        // settings action is already in flight. Matches the guard pattern used by
+        // AccountSettingsViewModel and other settings ViewModels (checked before launch).
+        if (_isLoading.value) return
         viewModelScope.launch {
             when (action) {
                 is SettingsAction.Navigate -> {
