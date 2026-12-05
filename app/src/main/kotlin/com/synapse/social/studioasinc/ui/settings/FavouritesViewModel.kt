@@ -80,13 +80,13 @@ class FavouritesViewModel @Inject constructor(
                 settingsRepository.setShowFavouritesInChatList(!current)
                 // Do not manually assign the StateFlow here: the repository flow re-emits the
                 // saved value through loadFavouritesSettings' collector, which is the single
-                // source of truth and avoids a write/read race.
+                // source of truth and avoids a write/read race. The collector also resets
+                // _isLoading to false on each emission, so we do not reset it in finally.
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
                 _error.value = "Failed to update show favourites in chat list"
                 Log.e("FavouritesViewModel", "Failed to update show favourites in chat list", e)
-            } finally {
                 _isLoading.value = false
             }
         }
@@ -106,7 +106,6 @@ class FavouritesViewModel @Inject constructor(
             } catch (e: Exception) {
                 _error.value = "Failed to update show favourite badge"
                 Log.e("FavouritesViewModel", "Failed to update show favourite badge", e)
-            } finally {
                 _isLoading.value = false
             }
         }
