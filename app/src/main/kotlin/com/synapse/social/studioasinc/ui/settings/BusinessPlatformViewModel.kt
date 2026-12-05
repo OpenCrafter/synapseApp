@@ -87,11 +87,16 @@ class BusinessPlatformViewModel @Inject constructor(
         if (_isLoading.value) return
         _isLoading.value = true
         viewModelScope.launch {
+            var reloading = false
             try {
                 val userId = authRepository.getCurrentUserId() ?: return@launch
 
                 businessRepository.createBusinessAccount(userId)
                     .onSuccess {
+                        // loadBusinessData() manages _isLoading itself; suppress the
+                        // finally-block reset here so it doesn't race with the child
+                        // coroutine's flag set.
+                        reloading = true
                         loadBusinessData()
                     }
                     .onFailure { e ->
@@ -100,7 +105,9 @@ class BusinessPlatformViewModel @Inject constructor(
             } catch (e: Exception) {
                 _error.value = "Failed to switch account type: ${e.message}"
             } finally {
-                _isLoading.value = false
+                if (!reloading) {
+                    _isLoading.value = false
+                }
             }
         }
     }
@@ -110,6 +117,7 @@ class BusinessPlatformViewModel @Inject constructor(
         if (_isLoading.value) return
         _isLoading.value = true
         viewModelScope.launch {
+            var reloading = false
             try {
                 val userId = authRepository.getCurrentUserId() ?: return@launch
 
@@ -119,13 +127,17 @@ class BusinessPlatformViewModel @Inject constructor(
                     }
                     .onFailure { e ->
                         _error.value = "Failed to update monetization settings: ${e.message}"
+                        reloading = true
                         loadBusinessData()
                     }
             } catch (e: Exception) {
                 _error.value = "Failed to update monetization settings: ${e.message}"
+                reloading = true
                 loadBusinessData()
             } finally {
-                _isLoading.value = false
+                if (!reloading) {
+                    _isLoading.value = false
+                }
             }
         }
     }
