@@ -55,8 +55,8 @@ class AccessibilityViewModel @Inject constructor(
 
     fun updateIncreaseContrast(enabled: Boolean) {
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 val result = syncAccessibilitySettingsUseCase.updateIncreaseContrast(enabled)
@@ -75,8 +75,8 @@ class AccessibilityViewModel @Inject constructor(
 
     fun updateHighContrastText(enabled: Boolean) {
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 val result = syncAccessibilitySettingsUseCase.updateHighContrastText(enabled)
@@ -95,8 +95,8 @@ class AccessibilityViewModel @Inject constructor(
 
     fun updateReduceAnimations(enabled: Boolean) {
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 val result = syncAccessibilitySettingsUseCase.updateReduceAnimations(enabled)
@@ -115,8 +115,8 @@ class AccessibilityViewModel @Inject constructor(
 
     fun updateAutoplayAnimations(enabled: Boolean) {
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 val result = syncAccessibilitySettingsUseCase.updateAutoplayAnimations(enabled)
