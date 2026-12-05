@@ -137,6 +137,9 @@ class ChatMessagingDelegate(
     fun cleanup() {
         clearMessages()
         sendMutexes.clear()
+        // Reset in-flight bulk-delete flags so a delegate reused after cleanup is not
+        // silently blocked by a flag left true when a cancelled coroutine never ran its finally.
+        _isBulkDeletingForMe.value = false
     }
 
     fun markAllIncomingAsRead(currentUserId: String) {
