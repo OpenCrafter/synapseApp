@@ -67,6 +67,9 @@ class ChatMessagingDelegate(
 
     val pendingTempIds = MutableStateFlow<Set<String>>(emptySet())
 
+    /** True while a bulk-delete-for-everyone operation is in flight; guards against rapid-tap duplicate requests. */
+    private val _isBulkDeletingForEveryone = MutableStateFlow(false)
+
     // Transfer the request to its timeline item before lazy composition can start.
     fun markLiveInsert(clientId: String) {
         if (isScreenVisibleProvider() && _messages.value.none { it.clientId == clientId }) {
@@ -447,30 +450,37 @@ class ChatMessagingDelegate(
             onError("You can only delete your own messages for everyone")
             return
         }
-
+        // Guard against rapid-tap duplicate requests: ignore a second bulk-delete-for-everyone while one is in flight.
+        if (_isBulkDeletingForEveryone.value) return
+        _isBulkDeletingForEveryone.value = true
         viewModelScope.launch {
-            bulkDeleteMessagesUseCase(ownIds)
-                .onSuccess {
-                    val nowStr = TimeProvider.nowInstant().toString()
-                    val ids = ownIds.toSet()
-                    _messages.update { current ->
-                        current.map { message ->
-                            if (message.id in ids) {
-                                message.redactedForDeletion().copy(
-                                    isDeleted = true,
-                                    contentStatus = ContentStatus.DELETED,
-                                    deletedAt = nowStr
-                                )
-                            } else {
-                                message
+            try {
+                bulkDeleteMessagesUseCase(ownIds)
+                    .onSuccess {
+                        val nowStr = TimeProvider.nowInstant().toString()
+                        val ids = ownIds.toSet()
+                        _messages.update { current ->
+                            current.map { message ->
+                                if (message.id in ids) {
+                                    message.redactedForDeletion().copy(
+                                        isDeleted = true,
+                                        contentStatus = ContentStatus.DELETED,
+                                        deletedAt = nowStr
+                                    )
+                                } else {
+                                    message
+                                }
                             }
                         }
+                        onSuccess()
                     }
-                    onSuccess()
-                }
-                .onFailure { e ->
-                    onError(e.message ?: "Failed to delete messages")
-                }
+                    .onFailure { e ->
+                        onError(e.message ?: "Failed to delete messages")
+                    }
+            } finally {
+                // Always clear the in-flight flag so the user can retry after success or failure.
+                _isBulkDeletingForEveryone.value = false
+            }
         }
     }
 
