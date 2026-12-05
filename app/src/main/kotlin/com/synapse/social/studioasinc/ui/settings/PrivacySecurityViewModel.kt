@@ -96,8 +96,8 @@ class PrivacySecurityViewModel @Inject constructor(
     fun setLastSeenVisibility(visibility: LastSeenVisibility) {
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 settingsRepository.setLastSeenVisibility(visibility)
@@ -114,8 +114,8 @@ class PrivacySecurityViewModel @Inject constructor(
     fun setProfilePhotoVisibility(visibility: ProfilePhotoVisibility) {
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 settingsRepository.setProfilePhotoVisibility(visibility)
@@ -132,8 +132,8 @@ class PrivacySecurityViewModel @Inject constructor(
     fun setAboutVisibility(visibility: AboutVisibility) {
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 settingsRepository.setAboutVisibility(visibility)
@@ -150,8 +150,8 @@ class PrivacySecurityViewModel @Inject constructor(
     fun setStatusVisibility(visibility: StatusVisibility) {
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 settingsRepository.setStatusVisibility(visibility)
@@ -168,8 +168,8 @@ class PrivacySecurityViewModel @Inject constructor(
     fun setProfileVisibility(visibility: ProfileVisibility) {
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 settingsRepository.setProfileVisibility(visibility)
@@ -186,8 +186,8 @@ class PrivacySecurityViewModel @Inject constructor(
     fun setContentVisibility(visibility: ContentVisibility) {
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 settingsRepository.setContentVisibility(visibility)
@@ -204,8 +204,8 @@ class PrivacySecurityViewModel @Inject constructor(
     fun setGroupPrivacy(privacy: GroupPrivacy) {
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 settingsRepository.setGroupPrivacy(privacy)
@@ -222,8 +222,8 @@ class PrivacySecurityViewModel @Inject constructor(
     fun setDisappearingMessagesTimer(timer: String) {
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 _disappearingMessagesTimer.value = timer
@@ -241,8 +241,8 @@ class PrivacySecurityViewModel @Inject constructor(
     fun setTwoFactorEnabled(enabled: Boolean) {
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 if (enabled) {
@@ -264,8 +264,8 @@ class PrivacySecurityViewModel @Inject constructor(
     fun setBiometricLockEnabled(enabled: Boolean) {
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 if (enabled && !canAuthenticateBiometrics()) {
@@ -286,8 +286,8 @@ class PrivacySecurityViewModel @Inject constructor(
     fun setReadReceiptsEnabled(enabled: Boolean) {
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 settingsRepository.setReadReceiptsEnabled(enabled)
@@ -304,8 +304,8 @@ class PrivacySecurityViewModel @Inject constructor(
     fun setAppLockEnabled(enabled: Boolean) {
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 if (enabled && !canAuthenticateBiometrics()) {
@@ -325,8 +325,8 @@ class PrivacySecurityViewModel @Inject constructor(
     fun setChatLockEnabled(enabled: Boolean) {
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 if (enabled && !canAuthenticateBiometrics()) {
