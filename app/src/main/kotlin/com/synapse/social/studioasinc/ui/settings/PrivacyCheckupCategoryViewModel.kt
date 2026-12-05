@@ -5,8 +5,10 @@ import androidx.lifecycle.viewModelScope
 import com.synapse.social.studioasinc.data.repository.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -27,9 +29,19 @@ class PrivacyCheckupCategoryViewModel @Inject constructor(
     val silenceUnknownCallers: StateFlow<Boolean> = settingsRepository.silenceUnknownCallers
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
+    private val _isSaving = MutableStateFlow(false)
+    val isSaving: StateFlow<Boolean> = _isSaving.asStateFlow()
+
     fun setSilenceUnknownCallers(enabled: Boolean) {
+        // Guard against duplicate concurrent silence-unknown-callers write requests from rapid taps.
+        if (_isSaving.value) return
+        _isSaving.value = true
         viewModelScope.launch {
-            settingsRepository.setSilenceUnknownCallers(enabled)
+            try {
+                settingsRepository.setSilenceUnknownCallers(enabled)
+            } finally {
+                _isSaving.value = false
+            }
         }
     }
 }
