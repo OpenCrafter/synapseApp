@@ -151,8 +151,10 @@ class StorageDataViewModel(
     }
 
     fun clearCache() {
+        // Guard against duplicate concurrent cache-clear requests from rapid taps.
+        if (_isClearingCache.value) return
+        _isClearingCache.value = true
         viewModelScope.launch {
-            _isClearingCache.value = true
             _error.value = null
             _cacheClearedMessage.value = null
             try {
