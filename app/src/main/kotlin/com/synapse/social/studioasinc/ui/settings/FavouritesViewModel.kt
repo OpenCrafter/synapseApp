@@ -70,8 +70,10 @@ class FavouritesViewModel @Inject constructor(
     }
 
     fun toggleShowFavouritesInChatList() {
+        // Guard against duplicate concurrent favourites-toggle requests from rapid taps.
+        if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 val current = _showFavouritesInChatList.value
@@ -91,8 +93,10 @@ class FavouritesViewModel @Inject constructor(
     }
 
     fun toggleShowFavouriteBadge() {
+        // Guard against duplicate concurrent favourites-badge toggle requests from rapid taps.
+        if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             _error.value = null
             try {
                 val current = _showFavouriteBadge.value
