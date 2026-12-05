@@ -84,8 +84,13 @@ class ProfessionalProfileViewModel @Inject constructor(
     }
 
     fun switchToBusinessAccount() {
+        // Guard against duplicate concurrent switch-to-business requests from rapid taps.
+        if (_uiState.value.isLoading) return
+        // Mark busy synchronously before launching to prevent TOCTOU race: a rapid second
+        // tap could otherwise pass the guard before the flag is raised.
+        _uiState.value = _uiState.value.copy(isLoading = true, switchAccountError = null)
+
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, switchAccountError = null) }
             val userId = editProfileRepository.getCurrentUserId() ?: return@launch
 
             businessRepository.createBusinessAccount(userId)
