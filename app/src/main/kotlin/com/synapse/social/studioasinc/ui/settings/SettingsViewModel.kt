@@ -232,6 +232,8 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 storageRepository.clearProviderConfig(provider)
+            } catch (e: Exception) {
+                _error.value = e.message ?: "Failed to clear provider config"
             } finally {
                 _isClearingProvider.value = false
             }
