@@ -227,8 +227,11 @@ class SettingsViewModel @Inject constructor(
         // pass the guard before the flag is raised (TOCTOU). Matches updatePhotoProvider/updateVideoProvider/updateOtherProvider.
         _isSavingConfig.value = true
         viewModelScope.launch {
+            clearError()
             try {
                 storageRepository.updateCompression(enabled)
+            } catch (e: Exception) {
+                _error.value = e.message ?: "Failed to update compression setting"
             } finally {
                 _isSavingConfig.value = false
             }
