@@ -82,6 +82,11 @@ class ChatMessagingDelegate(
 
     private val sendMutexes = ConcurrentHashMap<String, Mutex>()
 
+    // True while a bulk-delete-for-me operation is in flight; guards against duplicate concurrent
+    // requests from rapid taps. Set via compareAndSet before the coroutine launches to avoid a
+    // TOCTOU race; cleared on both success and failure.
+    private val isBulkDeletingForMe = java.util.concurrent.atomic.AtomicBoolean(false)
+
     // True while a bulk-delete-for-everyone operation is in flight; guards against duplicate
     // concurrent requests from rapid taps. Set via compareAndSet before the coroutine launches to
     // avoid a TOCTOU race; cleared on both success and failure.
@@ -424,16 +429,22 @@ class ChatMessagingDelegate(
         onSuccess: () -> Unit
     ) {
         if (selectedIds.isEmpty()) return
+        // Guard against rapid-tap duplicate bulk-delete-for-me requests.
+        if (!isBulkDeletingForMe.compareAndSet(false, true)) return
 
         viewModelScope.launch {
-            bulkDeleteMessagesForMeUseCase(selectedIds)
-                .onSuccess {
-                    removeMessages(selectedIds.toSet())
-                    onSuccess()
-                }
-                .onFailure { e ->
-                    onError(e.message ?: "Failed to delete messages")
-                }
+            try {
+                bulkDeleteMessagesForMeUseCase(selectedIds)
+                    .onSuccess {
+                        removeMessages(selectedIds.toSet())
+                        onSuccess()
+                    }
+                    .onFailure { e ->
+                        onError(e.message ?: "Failed to delete messages")
+                    }
+            } finally {
+                isBulkDeletingForMe.set(false)
+            }
         }
     }
 
