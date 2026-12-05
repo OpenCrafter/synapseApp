@@ -48,8 +48,8 @@ class SettingsViewModel @Inject constructor(
     private val _isUpdatingOtherProvider = MutableStateFlow(false)
     val isUpdatingOtherProvider: StateFlow<Boolean> = _isUpdatingOtherProvider.asStateFlow()
 
-    private val _isClearingProvider = MutableStateFlow(false)
-    val isClearingProvider: StateFlow<Boolean> = _isClearingProvider.asStateFlow()
+    private val _clearingProviders = MutableStateFlow(emptySet<StorageProvider>())
+    val clearingProviders: StateFlow<Set<StorageProvider>> = _clearingProviders.asStateFlow()
 
     fun resetE2EE() {
         // Guard against duplicate concurrent reset requests from rapid taps.
@@ -227,15 +227,17 @@ class SettingsViewModel @Inject constructor(
 
     fun clearProviderConfig(provider: StorageProvider) {
         // Guard against duplicate concurrent storage-provider clear requests from rapid taps.
-        if (_isClearingProvider.value) return
-        _isClearingProvider.value = true
+        // Per-provider guard: different StorageProvider values are independent operations,
+        // so clearing provider A must not block clearing provider B.
+        if (_clearingProviders.value.contains(provider)) return
+        _clearingProviders.value = _clearingProviders.value + provider
         viewModelScope.launch {
             try {
                 storageRepository.clearProviderConfig(provider)
             } catch (e: Exception) {
                 _error.value = e.message ?: "Failed to clear provider config"
             } finally {
-                _isClearingProvider.value = false
+                _clearingProviders.value = _clearingProviders.value - provider
             }
         }
     }
