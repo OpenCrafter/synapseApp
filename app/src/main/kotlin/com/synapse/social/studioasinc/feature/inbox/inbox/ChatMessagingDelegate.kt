@@ -67,13 +67,11 @@ class ChatMessagingDelegate(
 
     val pendingTempIds = MutableStateFlow<Set<String>>(emptySet())
 
-<<<<<<< HEAD
     /** True while a bulk-delete-for-everyone operation is in flight; guards against rapid-tap duplicate requests. */
     private val _isBulkDeletingForEveryone = MutableStateFlow(false)
-=======
+
     /** True while a bulk-delete-for-me operation is in flight; guards against rapid-tap duplicate requests. */
     private val _isBulkDeletingForMe = MutableStateFlow(false)
->>>>>>> origin/06-12-2026
 
     // Transfer the request to its timeline item before lazy composition can start.
     fun markLiveInsert(clientId: String) {
