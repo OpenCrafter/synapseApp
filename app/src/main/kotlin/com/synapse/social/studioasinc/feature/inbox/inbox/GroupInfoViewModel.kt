@@ -470,6 +470,8 @@ class GroupInfoViewModel @Inject constructor(
 
     fun rotateInviteCode(onResult: (Boolean) -> Unit = {}) {
         val chatId = currentChatId ?: return
+        // Guard against duplicate concurrent invite-rotation requests from rapid taps.
+        if (_uiState.value.isRevokingInvite) return
         _uiState.value = _uiState.value.copy(isRevokingInvite = true)
         viewModelScope.launch {
             groupCreationRepository.rotateGroupInviteCode(chatId)
