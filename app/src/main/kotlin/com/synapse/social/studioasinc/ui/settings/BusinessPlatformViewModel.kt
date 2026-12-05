@@ -83,8 +83,10 @@ class BusinessPlatformViewModel @Inject constructor(
     }
 
     fun switchToBusinessAccount() {
+        // Guard against duplicate concurrent account-type switch requests from rapid taps.
+        if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             try {
                 val userId = authRepository.getCurrentUserId() ?: return@launch
 
@@ -104,8 +106,10 @@ class BusinessPlatformViewModel @Inject constructor(
     }
 
     fun toggleMonetization(enabled: Boolean) {
+        // Guard against duplicate concurrent monetization toggle requests from rapid taps.
+        if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             try {
                 val userId = authRepository.getCurrentUserId() ?: return@launch
 
@@ -127,9 +131,11 @@ class BusinessPlatformViewModel @Inject constructor(
     }
 
     fun applyForVerification() {
+        // Guard against duplicate concurrent verification-apply requests from rapid taps.
+        if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-             _isLoading.value = true
-            try {
+             try {
                 val userId = authRepository.getCurrentUserId() ?: return@launch
 
                 businessRepository.applyForVerification(userId)
