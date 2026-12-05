@@ -91,7 +91,10 @@ class ProfessionalProfileViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(isLoading = true, switchAccountError = null)
 
         viewModelScope.launch {
-            val userId = editProfileRepository.getCurrentUserId() ?: return@launch
+            val userId = editProfileRepository.getCurrentUserId() ?: run {
+                _uiState.update { it.copy(isLoading = false, switchAccountError = "User not logged in") }
+                return@launch
+            }
 
             businessRepository.createBusinessAccount(userId)
                 .onSuccess {
