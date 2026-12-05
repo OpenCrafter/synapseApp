@@ -685,6 +685,8 @@ class GroupInfoViewModel @Inject constructor(
 
     fun approveRequest(requestId: String) {
         val chatId = currentChatId ?: return
+        // Guard against duplicate concurrent join-approval requests from rapid taps.
+        if (_uiState.value.isProcessingJoinRequest) return
         _uiState.value = _uiState.value.copy(isProcessingJoinRequest = true)
         viewModelScope.launch {
             groupCreationRepository.approveGroupJoinRequest(requestId)
