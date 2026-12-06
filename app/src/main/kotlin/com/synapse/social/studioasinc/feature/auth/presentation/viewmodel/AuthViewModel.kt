@@ -166,8 +166,11 @@ class AuthViewModel @Inject constructor(
     fun signInWithPasskey() {
         val state = _uiState.value as? AuthUiState.SignIn ?: return
 
+        // Guard against duplicate concurrent passkey sign-in requests from rapid taps.
+        if (state.isLoading) return
+        _uiState.value = state.copy(isLoading = true, generalError = null, isErrorDismissed = false)
+
         viewModelScope.launch {
-            _uiState.value = state.copy(isLoading = true, generalError = null, isErrorDismissed = false)
             signInWithPasskeyUseCase().fold(
                 onSuccess = {
                     _uiState.value = state.copy(isLoading = false)
