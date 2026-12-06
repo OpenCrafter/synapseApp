@@ -212,7 +212,11 @@ class AvatarViewModel @Inject constructor(
                     val updateData = mapOf("avatar" to "")
                     val result = editProfileRepository.updateProfile(userId, updateData)
                     result.fold(
-                        onSuccess = { onSuccess() },
+                        onSuccess = {
+                            // Clear the avatar URL so the UI reflects the removal once it succeeds.
+                            _uiState.value = _uiState.value.copy(currentAvatarUrl = null)
+                            onSuccess()
+                        },
                         onFailure = { error -> onError(error.message ?: "Failed to remove profile photo") }
                     )
                 } else {
