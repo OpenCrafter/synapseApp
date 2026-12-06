@@ -88,6 +88,8 @@ class RequestAccountInfoViewModel @Inject constructor(application: Application) 
     }
 
     fun toggleAutoReport(enabled: Boolean) {
+        // Guard against duplicate concurrent auto-report toggle requests from rapid taps.
+        if (_uiState.value.isAutoReportToggling) return
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isAutoReportToggling = true)
             try {
