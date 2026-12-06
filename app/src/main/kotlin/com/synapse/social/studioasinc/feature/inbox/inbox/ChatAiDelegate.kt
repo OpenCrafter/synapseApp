@@ -133,9 +133,14 @@ class ChatAiDelegate(
     }
 
     fun summarizeMessage(content: String) {
+        // Guard against rapid-tap duplicate requests: ignore a second summarize while one is in flight.
+        if (_isSummarizingMessage.value) return
+        // Mark in flight synchronously before launching to prevent a TOCTOU race where two
+        // near-simultaneous taps both pass the guard before either sets the flag.
+        _isSummarizingMessage.value = true
+
         val job = viewModelScope.launch {
             try {
-                _isSummarizingMessage.value = true
                 summarizeMessageUseCase(content, chatIdProvider())
                     .onSuccess { _messageSummary.value = it }
                     .onFailure { _messageSummary.value = "Failed to summarize: ${it.message}" }
