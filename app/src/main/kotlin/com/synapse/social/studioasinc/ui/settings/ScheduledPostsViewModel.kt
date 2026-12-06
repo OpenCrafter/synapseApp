@@ -72,13 +72,13 @@ class ScheduledPostsViewModel @Inject constructor(
     fun cancelScheduledPost(id: String, onResult: (Boolean) -> Unit) {
         // Guard against duplicate concurrent cancel requests from rapid taps.
         if (_uiState.value.inFlightPostIds.contains(id)) return
+        _uiState.update { state ->
+            state.copy(
+                posts = state.posts.filter { it.id != id },
+                inFlightPostIds = state.inFlightPostIds + id
+            )
+        }
         viewModelScope.launch {
-            _uiState.update { state ->
-                state.copy(
-                    posts = state.posts.filter { it.id != id },
-                    inFlightPostIds = state.inFlightPostIds + id
-                )
-            }
             try {
                 val result = scheduledPostRepository.cancelScheduledPost(id)
                 if (result.isSuccess) {
