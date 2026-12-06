@@ -68,8 +68,11 @@ class ResetPasswordViewModel @Inject constructor(
         }
         if (state.isLoading) return
 
+        // Mark loading synchronously before launching to prevent a TOCTOU race where two
+        // rapid taps both pass the guard before either sets the flag inside the coroutine.
+        _uiState.value = state.copy(isLoading = true, generalError = null)
+
         viewModelScope.launch {
-            _uiState.value = state.copy(isLoading = true, generalError = null)
             resetPasswordUseCase(state.password, resetToken).fold(
             onSuccess = {
                 _uiState.value = state.copy(isLoading = false)
