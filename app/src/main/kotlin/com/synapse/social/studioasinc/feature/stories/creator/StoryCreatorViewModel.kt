@@ -217,10 +217,11 @@ class StoryCreatorViewModel @Inject constructor(
         // BlockingViewModel.blockUser/unblockUser and complements the UI-side
         // `enabled = !isPosting` on the Post button.
         if (_state.value.isPosting) return
+        // Mark in flight synchronously before launching to prevent a TOCTOU race where two
+        // rapid taps both pass the guard before either sets the flag inside the coroutine.
+        _state.update { it.copy(isPosting = true, error = null) }
 
         viewModelScope.launch {
-            _state.update { it.copy(isPosting = true, error = null) }
-
             val duration = if (_state.value.mediaType == StoryMediaType.VIDEO) {
                 (_state.value.recordingProgress * 15).toInt().coerceAtLeast(1)
             } else {
