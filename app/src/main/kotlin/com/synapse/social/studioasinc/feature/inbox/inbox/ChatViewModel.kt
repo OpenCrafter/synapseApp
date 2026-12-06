@@ -254,6 +254,12 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
     // is known, so a backdrop/back tap cannot dismiss it mid-operation and hide a failure.
     private val _isDeletingChat = MutableStateFlow(false)
     val isDeletingChat: StateFlow<Boolean> = _isDeletingChat.asStateFlow()
+    // True while clearCurrentChat is in flight; guards against duplicate concurrent
+    // clear-history requests from rapid taps. Set synchronously before the coroutine
+    // launches to avoid a TOCTOU race; cleared in a finally block on both success
+    // and failure so the UI can always re-enable the clear button.
+    private val _isClearingChat = MutableStateFlow(false)
+    val isClearingChat: StateFlow<Boolean> = _isClearingChat.asStateFlow()
 
     // True while any media upload/send job is in flight. Used by ChatScreen to keep the
     // MediaPreviewDialog open and guard its dismissal/send until uploads complete.
@@ -1503,13 +1509,20 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
     fun clearCurrentChat(onResult: (Result<Unit>) -> Unit) {
         val chatId = currentChatId
             ?: return onResult(Result.failure(IllegalStateException("No active chat")))
+        // Guard against duplicate concurrent clear-history requests from rapid taps.
+        if (_isClearingChat.value) return onResult(Result.failure(IllegalStateException("Clear chat already in progress")))
+        _isClearingChat.value = true
         viewModelScope.launch {
-            val result = clearChatHistoryUseCase(chatId)
-            if (result.isSuccess) {
-                messagingDelegate.clearMessages()
-                _hasMoreMessages.value = false
+            try {
+                val result = clearChatHistoryUseCase(chatId)
+                if (result.isSuccess) {
+                    messagingDelegate.clearMessages()
+                    _hasMoreMessages.value = false
+                }
+                onResult(result)
+            } finally {
+                _isClearingChat.value = false
             }
-            onResult(result)
         }
     }
 
