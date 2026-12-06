@@ -201,8 +201,11 @@ class AvatarViewModel @Inject constructor(
 
     fun removeProfilePhoto(onSuccess: () -> Unit, onError: (String) -> Unit) {
         if (_isRemoving.value) return
+        // Mark removing synchronously before launching so a near-simultaneous second tap cannot
+        // pass the guard before the flag is raised (TOCTOU). Matches the guard convention used
+        // by updatePhotoProvider/updateVideoProvider/updateOtherProvider in SettingsViewModel.
+        _isRemoving.value = true
         viewModelScope.launch {
-            _isRemoving.value = true
             try {
                 val userId = editProfileRepository.getCurrentUserId()
                 if (userId != null) {
