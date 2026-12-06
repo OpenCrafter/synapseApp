@@ -1610,6 +1610,7 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
         _isRefreshing.value = false
         _isBlocking.value = false
         _isUnblocking.value = false
+        _isExportingChat.value = false
         _error.value = null
         chatRepository.setActiveChatId(null)
         viewModelScope.launch {
