@@ -378,8 +378,10 @@ class PostDetailViewModel @Inject constructor(
     fun deleteComment(commentId: String) {
         // Guard against duplicate concurrent delete requests from rapid taps on the same comment.
         if (_uiState.value.commentActionsLoading.contains(commentId)) return
+        // Mark in flight synchronously before launching to prevent a TOCTOU race where two
+        // rapid taps both pass the guard before either sets the flag inside the coroutine.
+        _uiState.update { it.copy(commentActionsLoading = it.commentActionsLoading + commentId) }
         viewModelScope.launch {
-            _uiState.update { it.copy(commentActionsLoading = it.commentActionsLoading + commentId) }
             commentRepository.deleteComment(commentId).onSuccess {
                 refreshComments()
                 invalidateComments()
@@ -638,8 +640,10 @@ class PostDetailViewModel @Inject constructor(
     fun hideComment(commentId: String) {
         // Guard against duplicate concurrent hide requests from rapid taps on the same comment.
         if (_uiState.value.commentActionsLoading.contains(commentId)) return
+        // Mark in flight synchronously before launching to prevent a TOCTOU race where two
+        // rapid taps both pass the guard before either sets the flag inside the coroutine.
+        _uiState.update { it.copy(commentActionsLoading = it.commentActionsLoading + commentId) }
         viewModelScope.launch {
-            _uiState.update { it.copy(commentActionsLoading = it.commentActionsLoading + commentId) }
             commentRepository.hideComment(commentId).onSuccess {
                 invalidateComments()
             }.also {
@@ -651,8 +655,10 @@ class PostDetailViewModel @Inject constructor(
     fun pinComment(commentId: String) {
         // Guard against duplicate concurrent pin requests from rapid taps on the same comment.
         if (_uiState.value.commentActionsLoading.contains(commentId)) return
+        // Mark in flight synchronously before launching to prevent a TOCTOU race where two
+        // rapid taps both pass the guard before either sets the flag inside the coroutine.
+        _uiState.update { it.copy(commentActionsLoading = it.commentActionsLoading + commentId) }
         viewModelScope.launch {
-            _uiState.update { it.copy(commentActionsLoading = it.commentActionsLoading + commentId) }
             commentRepository.pinComment(commentId).onSuccess {
                 invalidateComments()
             }.also {
@@ -664,8 +670,10 @@ class PostDetailViewModel @Inject constructor(
     fun reportComment(commentId: String, reason: String, description: String?) {
         // Guard against duplicate concurrent report requests from rapid taps on the same comment.
         if (_uiState.value.commentActionsLoading.contains(commentId)) return
+        // Mark in flight synchronously before launching to prevent a TOCTOU race where two
+        // rapid taps both pass the guard before either sets the flag inside the coroutine.
+        _uiState.update { it.copy(commentActionsLoading = it.commentActionsLoading + commentId) }
         viewModelScope.launch {
-            _uiState.update { it.copy(commentActionsLoading = it.commentActionsLoading + commentId) }
             commentRepository.reportComment(commentId, reason).onSuccess {
                 _uiState.update { it.copy(commentActionCompleted = true) }
             }.onFailure { e ->
