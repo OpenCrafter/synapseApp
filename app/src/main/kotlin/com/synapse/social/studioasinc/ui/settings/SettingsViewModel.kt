@@ -225,7 +225,14 @@ class SettingsViewModel @Inject constructor(
         // Guard against duplicate concurrent storage-provider clear requests from rapid taps.
         if (_isSavingConfig.value) return
         viewModelScope.launch {
-            storageRepository.clearProviderConfig(provider)
+            _isSavingConfig.value = true
+            try {
+                storageRepository.clearProviderConfig(provider)
+            } catch (e: Exception) {
+                _error.value = e.message ?: "Failed to clear provider config"
+            } finally {
+                _isSavingConfig.value = false
+            }
         }
     }
 
