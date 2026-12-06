@@ -315,6 +315,10 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
     // unblock requests on rapid tap. Set before the coroutine launches to avoid a TOCTOU race.
     private val _isUnblocking = MutableStateFlow(false)
     val isUnblocking: StateFlow<Boolean> = _isUnblocking.asStateFlow()
+    // True while exportChat is in flight; guards against duplicate concurrent export requests on
+    // rapid tap. Set before the coroutine launches to avoid a TOCTOU race.
+    private val _isExportingChat = MutableStateFlow(false)
+    val isExportingChat: StateFlow<Boolean> = _isExportingChat.asStateFlow()
     private val historyPaginationMutex = Mutex()
     private val activeMessageSyncs = ConcurrentHashMap<String, Deferred<Unit>>()
     private val emptyChatSyncCursors = ConcurrentHashMap<String, Pair<String, String>>()
@@ -1280,14 +1284,21 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
 
     fun exportChat(onSuccess: (String) -> Unit, onError: (String) -> Unit) {
         val chatId = currentChatId ?: return
+        // Guard against duplicate concurrent export requests from rapid taps.
+        if (_isExportingChat.value) return
+        _isExportingChat.value = true
         viewModelScope.launch {
-            exportChatUseCase(chatId)
-                .onSuccess { formattedText ->
-                    onSuccess(formattedText)
-                }
-                .onFailure {
-                    onError("Failed to export chat")
-                }
+            try {
+                exportChatUseCase(chatId)
+                    .onSuccess { formattedText ->
+                        onSuccess(formattedText)
+                    }
+                    .onFailure {
+                        onError("Failed to export chat")
+                    }
+            } finally {
+                _isExportingChat.value = false
+            }
         }
     }
 
