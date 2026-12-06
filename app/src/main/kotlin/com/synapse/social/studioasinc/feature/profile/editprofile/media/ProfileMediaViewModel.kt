@@ -333,6 +333,8 @@ class ProfileMediaViewModel @Inject constructor(
     }
 
     private fun removeCover() {
+        // Guard against duplicate concurrent remove-cover requests from rapid taps.
+        if (_uiState.value.removingCover) return
         _uiState.update { it.copy(removingCover = true, error = null) }
         viewModelScope.launch {
             val userId = repository.getCurrentUserId() ?: run {
