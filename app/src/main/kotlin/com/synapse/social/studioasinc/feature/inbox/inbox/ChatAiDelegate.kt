@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 
 class ChatAiDelegate(
     private val generateSmartRepliesUseCase: GenerateSmartRepliesUseCase,
@@ -43,7 +44,7 @@ class ChatAiDelegate(
     private var smartRepliesGeneration = 0L
     private val activeJobs = ConcurrentHashMap<Job, Unit>()
     /** Guard against duplicate concurrent chat-summarization requests from rapid taps. */
-    private var isSummarizingChat = false
+    private val isSummarizingChat = AtomicBoolean(false)
 
     fun cancelPendingSmartReplies() {
         smartRepliesGeneration++
@@ -92,8 +93,7 @@ class ChatAiDelegate(
 
     fun summarizeChat(currentMessages: List<Message>) {
         // Guard against duplicate concurrent chat-summarization requests from rapid taps.
-        if (isSummarizingChat) return
-        isSummarizingChat = true
+        if (!isSummarizingChat.compareAndSet(false, true)) return
         val job = viewModelScope.launch {
             try {
                 if (currentMessages.isEmpty()) {
@@ -119,7 +119,8 @@ class ChatAiDelegate(
                         onLoading(false)
                     }
             } finally {
-                isSummarizingChat = false
+                onLoading(false)
+                isSummarizingChat.set(false)
             }
         }
         activeJobs[job] = Unit
