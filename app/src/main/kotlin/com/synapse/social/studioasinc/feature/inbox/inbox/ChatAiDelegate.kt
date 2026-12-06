@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 
 class ChatAiDelegate(
     private val generateSmartRepliesUseCase: GenerateSmartRepliesUseCase,
@@ -42,6 +43,8 @@ class ChatAiDelegate(
     private var smartRepliesJob: Job? = null
     private var smartRepliesGeneration = 0L
     private val activeJobs = ConcurrentHashMap<Job, Unit>()
+    /** Guard against duplicate concurrent chat-summarization requests from rapid taps. */
+    private val isSummarizingChat = AtomicBoolean(false)
 
     fun cancelPendingSmartReplies() {
         smartRepliesGeneration++
@@ -89,29 +92,36 @@ class ChatAiDelegate(
     }
 
     fun summarizeChat(currentMessages: List<Message>) {
+        // Guard against duplicate concurrent chat-summarization requests from rapid taps.
+        if (!isSummarizingChat.compareAndSet(false, true)) return
         val job = viewModelScope.launch {
-            if (currentMessages.isEmpty()) {
-                _chatSummary.value = "No messages to summarize."
-                return@launch
-            }
-
-            onLoading(true)
-
-            // Consider recent messages to avoid prompt limits
-            val messagesToSummarize = currentMessages.takeLast(50).map { msg ->
-                val senderName = if (msg.senderId == currentUserIdProvider()) "Me" else participantProfileProvider()?.displayName ?: "Them"
-                "$senderName: ${msg.content}"
-            }
-
-            summarizeChatUseCase(messagesToSummarize, chatIdProvider())
-                .onSuccess { summary ->
-                    _chatSummary.value = summary
-                    onLoading(false)
+            try {
+                if (currentMessages.isEmpty()) {
+                    _chatSummary.value = "No messages to summarize."
+                    return@launch
                 }
-                .onFailure { e ->
-                    onError("Failed to summarize chat: ${e.message}")
-                    onLoading(false)
+
+                onLoading(true)
+
+                // Consider recent messages to avoid prompt limits
+                val messagesToSummarize = currentMessages.takeLast(50).map { msg ->
+                    val senderName = if (msg.senderId == currentUserIdProvider()) "Me" else participantProfileProvider()?.displayName ?: "Them"
+                    "$senderName: ${msg.content}"
                 }
+
+                summarizeChatUseCase(messagesToSummarize, chatIdProvider())
+                    .onSuccess { summary ->
+                        _chatSummary.value = summary
+                        onLoading(false)
+                    }
+                    .onFailure { e ->
+                        onError("Failed to summarize chat: ${e.message}")
+                        onLoading(false)
+                    }
+            } finally {
+                onLoading(false)
+                isSummarizingChat.set(false)
+            }
         }
         activeJobs[job] = Unit
         job.invokeOnCompletion { activeJobs.remove(job) }
