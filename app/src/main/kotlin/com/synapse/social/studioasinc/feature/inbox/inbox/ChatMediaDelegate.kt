@@ -189,7 +189,7 @@ class ChatMediaDelegate(
     ) {
         // Guard against duplicate concurrent media-send requests from rapid taps.
         if (!isMediaSending.compareAndSet(false, true)) return
-        val chatId = chatIdProvider() ?: return
+        val chatId = chatIdProvider() ?: run { isMediaSending.set(false); return }
         val replyToId = replyToMessageIdProvider()
         val job = viewModelScope.launch {
             try {
@@ -241,7 +241,7 @@ class ChatMediaDelegate(
     ) {
         // Guard against duplicate concurrent media-upload/send requests from rapid taps.
         if (!isMediaSending.compareAndSet(false, true)) return
-        val chatId = chatIdProvider() ?: return
+        val chatId = chatIdProvider() ?: run { isMediaSending.set(false); return }
         val replyToId = replyToMessageIdProvider()
 
         val job = viewModelScope.launch {
@@ -340,6 +340,9 @@ class ChatMediaDelegate(
                 pickedFile.mimeType.startsWith("audio/") -> "audio"
                 else -> "file"
             }
+            // Release the guard so uploadAndSendMedia() can acquire it and manage the flag
+            // for the duration of the upload (including its finally-block reset).
+            isMediaSending.set(false)
             uploadAndSendMedia(
                 filePath = filePath,
                 fileName = pickedFile.fileName,
@@ -351,7 +354,7 @@ class ChatMediaDelegate(
             return
         }
 
-        val chatId = chatIdProvider() ?: return
+        val chatId = chatIdProvider() ?: run { isMediaSending.set(false); return }
         val replyToId = replyToMessageIdProvider()
         val job = viewModelScope.launch {
             try {
