@@ -45,6 +45,8 @@ class SettingsViewModel @Inject constructor(
     val isUpdatingProvider: StateFlow<Boolean> = _isUpdatingProvider.asStateFlow()
 
     fun resetE2EE() {
+        // Guard against duplicate concurrent reset requests from rapid taps.
+        if (_isResettingE2EE.value) return
         viewModelScope.launch {
             _isResettingE2EE.value = true
             try {
@@ -97,6 +99,8 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun updatePhotoProvider(providerName: String?) {
+        // Guard against duplicate concurrent provider-update requests from rapid taps.
+        if (_isUpdatingProvider.value) return
         viewModelScope.launch {
             _isUpdatingProvider.value = true
             try {
@@ -110,6 +114,8 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun updateVideoProvider(providerName: String?) {
+        // Guard against duplicate concurrent provider-update requests from rapid taps.
+        if (_isUpdatingProvider.value) return
         viewModelScope.launch {
             _isUpdatingProvider.value = true
             try {
@@ -123,6 +129,8 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun updateOtherProvider(providerName: String?) {
+        // Guard against duplicate concurrent provider-update requests from rapid taps.
+        if (_isUpdatingProvider.value) return
         viewModelScope.launch {
             _isUpdatingProvider.value = true
             try {
@@ -136,6 +144,8 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun updateImgBBConfig(apiKey: String) {
+        // Guard against duplicate concurrent save requests from rapid taps.
+        if (_isSavingConfig.value) return
         viewModelScope.launch {
             clearError()
             _isSavingConfig.value = true
@@ -150,6 +160,8 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun updateCloudinaryConfig(cloudName: String, apiKey: String, apiSecret: String, uploadPreset: String = "") {
+        // Guard against duplicate concurrent save requests from rapid taps.
+        if (_isSavingConfig.value) return
         viewModelScope.launch {
             clearError()
             _isSavingConfig.value = true
@@ -164,6 +176,8 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun updateR2Config(accountId: String, accessKeyId: String, secretAccessKey: String, bucketName: String) {
+        // Guard against duplicate concurrent save requests from rapid taps.
+        if (_isSavingConfig.value) return
         viewModelScope.launch {
             clearError()
             _isSavingConfig.value = true
@@ -178,6 +192,8 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun updatePrimaryConfig(url: String, apiKey: String, bucketName: String) {
+        // Guard against duplicate concurrent save requests from rapid taps.
+        if (_isSavingConfig.value) return
         viewModelScope.launch {
             clearError()
             _isSavingConfig.value = true
@@ -193,6 +209,8 @@ class SettingsViewModel @Inject constructor(
 
 
     fun updateCompression(enabled: Boolean) {
+        // Guard against duplicate concurrent save requests from rapid taps.
+        if (_isSavingConfig.value) return
         viewModelScope.launch {
             _isSavingConfig.value = true
             try {
@@ -204,6 +222,8 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun clearProviderConfig(provider: StorageProvider) {
+        // Guard against duplicate concurrent storage-provider clear requests from rapid taps.
+        if (_isSavingConfig.value) return
         viewModelScope.launch {
             storageRepository.clearProviderConfig(provider)
         }
