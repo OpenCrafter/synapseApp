@@ -326,8 +326,8 @@ class CreateGroupViewModel @Inject constructor(
     fun removeGroupMember(userId: String) {
         val chatId = _createdChatId.value ?: return
         if (_isRemovingMember.value) return
+        _isRemovingMember.value = true
         viewModelScope.launch {
-            _isRemovingMember.value = true
             _saveStatus.value = GroupHubSaveStatus.Saving
             try {
                 val result = chatRepository.removeGroupMember(chatId, userId)
