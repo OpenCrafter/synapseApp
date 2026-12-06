@@ -198,8 +198,12 @@ class NotificationSettingsViewModel @Inject constructor(
         _notificationPreferences.value = newPreferences
         val requestVersion = latestPreferenceUpdateVersion.incrementAndGet()
 
+        // Guard against rapid-tap duplicate requests: ignore a second tap while a preference
+        // update is already in flight. Flag is set synchronously before launch to prevent a
+        // TOCTOU race where two rapid taps both pass the guard before either sets the flag.
+        if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             try {
                 val userId = authRepository.getCurrentUserId()
                     ?: throw IllegalStateException("User is not authenticated")
