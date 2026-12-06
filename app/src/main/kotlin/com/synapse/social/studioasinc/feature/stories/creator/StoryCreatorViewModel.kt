@@ -213,14 +213,14 @@ class StoryCreatorViewModel @Inject constructor(
         val mediaUri = _state.value.capturedMediaUri ?: return
 
         // Guard against rapid-tap duplicate requests: ignore a second postStory() call while
-        // one is already in flight. This mirrors the in-flight guard pattern used by
-        // BlockingViewModel.blockUser/unblockUser and complements the UI-side
-        // `enabled = !isPosting` on the Post button.
+        // one is already in flight. The `isPosting` flag is raised synchronously before the
+        // coroutine launch to close the TOCTOU window where two rapid taps could both pass the
+        // guard before either sets the flag inside the launch block. This matches the pattern
+        // used by other fixed ViewModels (e.g. EchoLobbyViewModel.submitCreate).
         if (_state.value.isPosting) return
+        _state.update { it.copy(isPosting = true, error = null) }
 
         viewModelScope.launch {
-            _state.update { it.copy(isPosting = true, error = null) }
-
             val duration = if (_state.value.mediaType == StoryMediaType.VIDEO) {
                 (_state.value.recordingProgress * 15).toInt().coerceAtLeast(1)
             } else {
