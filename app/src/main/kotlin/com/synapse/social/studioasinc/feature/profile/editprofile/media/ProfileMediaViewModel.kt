@@ -297,6 +297,9 @@ class ProfileMediaViewModel @Inject constructor(
     }
 
     private fun removeAvatar() {
+        val state = _uiState.value
+        if (state.removingAvatar) return
+
         _uiState.update { it.copy(removingAvatar = true, error = null) }
         viewModelScope.launch {
             val userId = repository.getCurrentUserId() ?: run {
