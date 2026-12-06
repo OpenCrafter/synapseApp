@@ -104,9 +104,10 @@ class RequestAccountInfoViewModel @Inject constructor(application: Application) 
     }
 
     fun requestReport() {
+        // Guard against duplicate concurrent report requests from rapid taps.
+        if (_uiState.value.status == RequestStatus.Processing) return
+        _uiState.value = _uiState.value.copy(status = RequestStatus.Processing)
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(status = RequestStatus.Processing)
-
             try {
 
                 delay(3000)
@@ -135,16 +136,18 @@ class RequestAccountInfoViewModel @Inject constructor(application: Application) 
     }
 
     fun downloadReport() {
+        // Guard against duplicate concurrent download requests from rapid taps.
+        if (_uiState.value.isDownloading) return
+        if (_uiState.value.status !is RequestStatus.Ready) {
+            _uiState.value = _uiState.value.copy(
+                error = getApplication<Application>().getString(R.string.download_report_not_ready)
+            )
+            return
+        }
+
+        _uiState.value = _uiState.value.copy(isDownloading = true)
+
         viewModelScope.launch {
-            if (_uiState.value.status !is RequestStatus.Ready) {
-                _uiState.value = _uiState.value.copy(
-                    error = getApplication<Application>().getString(R.string.download_report_not_ready)
-                )
-                return@launch
-            }
-
-            _uiState.value = _uiState.value.copy(isDownloading = true)
-
             try {
                 delay(2000)
 
