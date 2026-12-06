@@ -1403,9 +1403,11 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
 
     /** Assigns the open chat to a chat folder, mirroring the inbox's folder assignment. */
     fun assignCurrentChatToFolder(folderId: String) {
+        // Guard against rapid-tap duplicate requests: ignore a second call while an assignment is in flight.
+        if (_folderAssignmentSaveStatus.value == FolderAssignmentSaveStatus.Saving) return
         val chatId = currentChatId ?: return
+        _folderAssignmentSaveStatus.value = FolderAssignmentSaveStatus.Saving
         viewModelScope.launch {
-            _folderAssignmentSaveStatus.value = FolderAssignmentSaveStatus.Saving
             val updated = chatFolders.value.map { folder ->
                 if (folder.id == folderId) {
                     folder.copy(
