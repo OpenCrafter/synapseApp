@@ -249,10 +249,16 @@ class ChatSettingsViewModel @Inject constructor(
     }
 
     fun updateThemeMode(mode: ThemeMode) {
+        // Guard against duplicate concurrent theme-mode writes from rapid taps.
+        if (_isLoading.value) return
+        _isLoading.value = true
+        _error.value = null
         viewModelScope.launch {
-            _isLoading.value = true
             try {
                 observeChatSettingsUseCase.updateThemeMode(mode)
+            } catch (e: Exception) {
+                _error.value = "Failed to update theme mode"
+                Log.e("ChatSettingsViewModel", "updateThemeMode failed", e)
             } finally {
                 _isLoading.value = false
             }
