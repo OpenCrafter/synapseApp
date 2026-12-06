@@ -1624,6 +1624,8 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
         _isBlocking.value = false
         _isUnblocking.value = false
         _isExportingChat.value = false
+        _createFolderSaveStatus.value = CreateFolderSaveStatus.Idle
+        _folderAssignmentSaveStatus.value = FolderAssignmentSaveStatus.Idle
         _error.value = null
         chatRepository.setActiveChatId(null)
         viewModelScope.launch {
