@@ -48,6 +48,8 @@ class ChatSettingsDelegate(
     }
 
     fun setDisappearingMode(mode: DisappearingMode) {
+        // Guard against rapid-tap duplicate requests: ignore a second call while a save is in flight.
+        if (_disappearingModeSaveStatus.value == DisappearingModeSaveStatus.Saving) return
         val chatId = currentChatIdProvider() ?: return
         val previousMode = _disappearingMode.value
         _disappearingMode.value = mode
