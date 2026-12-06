@@ -45,6 +45,8 @@ class ChatAiDelegate(
     private val activeJobs = ConcurrentHashMap<Job, Unit>()
     /** Guard against duplicate concurrent chat-summarization requests from rapid taps. */
     private val isSummarizingChat = AtomicBoolean(false)
+    /** Guard against duplicate concurrent message-summarization requests from rapid taps. */
+    private val isSummarizingMessageGuard = AtomicBoolean(false)
 
     fun cancelPendingSmartReplies() {
         smartRepliesGeneration++
@@ -132,12 +134,18 @@ class ChatAiDelegate(
     }
 
     fun summarizeMessage(content: String) {
+        // Guard against duplicate concurrent message-summarization requests from rapid taps.
+        if (!isSummarizingMessageGuard.compareAndSet(false, true)) return
         val job = viewModelScope.launch {
-            _isSummarizingMessage.value = true
-            summarizeMessageUseCase(content, chatIdProvider())
-                .onSuccess { _messageSummary.value = it }
-                .onFailure { _messageSummary.value = "Failed to summarize: ${it.message}" }
-            _isSummarizingMessage.value = false
+            try {
+                _isSummarizingMessage.value = true
+                summarizeMessageUseCase(content, chatIdProvider())
+                    .onSuccess { _messageSummary.value = it }
+                    .onFailure { _messageSummary.value = "Failed to summarize: ${it.message}" }
+            } finally {
+                _isSummarizingMessage.value = false
+                isSummarizingMessageGuard.set(false)
+            }
         }
         activeJobs[job] = Unit
         job.invokeOnCompletion { activeJobs.remove(job) }
