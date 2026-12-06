@@ -260,6 +260,12 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
     private val _isClearingChat = MutableStateFlow(false)
     val isClearingChat: StateFlow<Boolean> = _isClearingChat.asStateFlow()
 
+    // True while `exportChat` is in flight. Guards against rapid-tap duplicate chat-export
+    // requests, matching the guard pattern used by sibling methods `clearCurrentChat` and
+    // `deleteCurrentChat`.
+    private val _isExportingChat = MutableStateFlow(false)
+    val isExportingChat: StateFlow<Boolean> = _isExportingChat.asStateFlow()
+
     // True while any media upload/send job is in flight. Used by ChatScreen to keep the
     // MediaPreviewDialog open and guard its dismissal/send until uploads complete.
     val isMediaUploading: Boolean
@@ -1285,14 +1291,21 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
 
     fun exportChat(onSuccess: (String) -> Unit, onError: (String) -> Unit) {
         val chatId = currentChatId ?: return
+        // Guard against rapid-tap duplicate chat-export requests.
+        if (_isExportingChat.value) return
+        _isExportingChat.value = true
         viewModelScope.launch {
-            exportChatUseCase(chatId)
-                .onSuccess { formattedText ->
-                    onSuccess(formattedText)
-                }
-                .onFailure {
-                    onError("Failed to export chat")
-                }
+            try {
+                exportChatUseCase(chatId)
+                    .onSuccess { formattedText ->
+                        onSuccess(formattedText)
+                    }
+                    .onFailure {
+                        onError("Failed to export chat")
+                    }
+            } finally {
+                _isExportingChat.value = false
+            }
         }
     }
 
