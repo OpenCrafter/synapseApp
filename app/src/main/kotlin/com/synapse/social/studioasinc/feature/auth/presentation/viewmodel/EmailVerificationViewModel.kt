@@ -51,10 +51,10 @@ class EmailVerificationViewModel @Inject constructor(
 
     fun onResendVerificationEmail() {
         val state = _uiState.value as? AuthUiState.EmailVerification ?: return
-        if (!state.canResend) return
+        if (!state.canResend || state.isLoading) return
 
-        // Mark loading synchronously before launching to prevent a TOCTOU race where two
-        // rapid taps both pass the canResend guard before either sets isLoading inside the coroutine.
+        // Mark in flight synchronously before launching so a near-simultaneous second tap
+        // cannot pass the canResend check before the coroutine sets isLoading (TOCTOU).
         _uiState.value = state.copy(isLoading = true)
 
         viewModelScope.launch {
