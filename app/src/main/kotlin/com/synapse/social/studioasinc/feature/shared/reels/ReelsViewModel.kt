@@ -98,8 +98,11 @@ class ReelsViewModel @Inject constructor(
         val currentState = _uiState.value
         if (currentState.isLoadMoreLoading || currentState.isEndReached || currentState.isLoading) return
 
+        // Mark load-more loading synchronously before launching to prevent a TOCTOU race where
+        // two rapid taps both pass the guard before either sets the flag inside the coroutine.
+        _uiState.update { it.copy(isLoadMoreLoading = true) }
+
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoadMoreLoading = true) }
             val nextPage = currentPage + 1
             val result = reelRepository.getReels(nextPage, pageSize)
             result.onSuccess { newReels ->
