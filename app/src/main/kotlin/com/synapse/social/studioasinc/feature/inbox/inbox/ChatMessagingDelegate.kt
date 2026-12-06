@@ -307,6 +307,10 @@ class ChatMessagingDelegate(
     // tap on one message's edit never blocks edit saves on a different message.
     private val inFlightEditIds = MutableStateFlow<Set<String>>(emptySet())
 
+    // Message IDs with a delete-for-me request currently in flight. Scoped per message so that a
+    // rapid tap on one message's delete never blocks deletes on a different message.
+    private val inFlightDeleteForMeIds = MutableStateFlow<Set<String>>(emptySet())
+
     fun saveEdit(
         message: Message,
         newContent: String,
@@ -411,15 +415,25 @@ class ChatMessagingDelegate(
         onError: (String?) -> Unit = {},
         onSuccess: () -> Unit = {}
     ) {
+        // Guard against rapid-tap duplicate delete-for-me requests on the same message.
+        // Other messages remain deletable while one message's delete is in flight.
+        if (inFlightDeleteForMeIds.value.contains(messageId)) return
+        // Mark in flight synchronously before launching to prevent a TOCTOU race where two
+        // rapid taps both pass the guard before either sets the marker.
+        inFlightDeleteForMeIds.value = inFlightDeleteForMeIds.value + messageId
         viewModelScope.launch {
-            deleteMessageForMeUseCase(messageId)
-                .onSuccess {
-                    removeMessages(setOf(messageId))
-                    onSuccess()
-                }
-                .onFailure { e ->
-                    onError(e.message ?: "Failed to delete message")
-                }
+            try {
+                deleteMessageForMeUseCase(messageId)
+                    .onSuccess {
+                        removeMessages(setOf(messageId))
+                        onSuccess()
+                    }
+                    .onFailure { e ->
+                        onError(e.message ?: "Failed to delete message")
+                    }
+            } finally {
+                inFlightDeleteForMeIds.value = inFlightDeleteForMeIds.value - messageId
+            }
         }
     }
 
