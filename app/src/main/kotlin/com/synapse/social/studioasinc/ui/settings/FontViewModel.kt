@@ -88,6 +88,8 @@ class FontViewModel @Inject constructor(
     }
 
     fun importFont(uri: Uri) {
+        // Guard against duplicate concurrent font-import requests from rapid taps.
+        if (_uiState.value.isImporting) return
         viewModelScope.launch {
             _uiState.update { it.copy(isImporting = true, error = null) }
             try {
