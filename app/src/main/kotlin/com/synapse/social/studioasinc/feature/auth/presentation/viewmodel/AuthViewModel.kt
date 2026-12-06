@@ -142,6 +142,9 @@ class AuthViewModel @Inject constructor(
             return
         }
 
+        // Guard against duplicate concurrent sign-in requests from rapid taps.
+        if (state.isLoading) return
+
         viewModelScope.launch {
             _uiState.value = state.copy(isLoading = true, generalError = null, isErrorDismissed = false)
             signInUseCase(state.email, state.password).fold(
@@ -162,6 +165,9 @@ class AuthViewModel @Inject constructor(
 
     fun signInWithPasskey() {
         val state = _uiState.value as? AuthUiState.SignIn ?: return
+
+        // Guard against duplicate concurrent passkey sign-in requests from rapid taps.
+        if (state.isLoading) return
 
         viewModelScope.launch {
             _uiState.value = state.copy(isLoading = true, generalError = null, isErrorDismissed = false)
@@ -198,6 +204,9 @@ class AuthViewModel @Inject constructor(
         }
 
         if (state.validationErrors[AuthField.USERNAME] != null) return
+
+        // Guard against duplicate concurrent sign-up requests from rapid taps.
+        if (state.isLoading) return
 
         viewModelScope.launch {
             _uiState.value = state.copy(isLoading = true, generalError = null, isErrorDismissed = false)
@@ -258,6 +267,9 @@ class AuthViewModel @Inject constructor(
         val state = _uiState.value as? AuthUiState.EmailVerification ?: return
         if (!state.canResend) return
 
+        // Guard against duplicate concurrent resend requests from rapid taps.
+        if (state.isLoading) return
+
         viewModelScope.launch {
             _uiState.value = state.copy(isLoading = true)
             resendVerificationEmailUseCase(state.email).fold(
@@ -283,6 +295,11 @@ class AuthViewModel @Inject constructor(
     }
 
     fun onOAuthClick(provider: String) {
+        val state = _uiState.value
+        // Guard against duplicate concurrent OAuth sign-in requests from rapid taps.
+        if (state is AuthUiState.SignIn && state.isLoading) return
+        if (state is AuthUiState.SignUp && state.isLoading) return
+
         viewModelScope.launch {
              if (provider.equals("Google", ignoreCase = true)) {
                  when (val state = _uiState.value) {
