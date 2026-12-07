@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
 import org.json.JSONObject
 import javax.inject.Inject
 
@@ -38,6 +39,9 @@ class FeedbackViewModel @Inject constructor(
     private val _submissionState = MutableStateFlow(FeedbackSubmissionState.Idle)
     val submissionState: StateFlow<FeedbackSubmissionState> = _submissionState.asStateFlow()
 
+    /** Guard against duplicate concurrent feedback submissions from rapid taps. */
+    private val isSubmitting = AtomicBoolean(false)
+
     fun clearValidationError() {
         if (_submissionState.value == FeedbackSubmissionState.InvalidDescription ||
             _submissionState.value == FeedbackSubmissionState.InvalidEmail
@@ -45,11 +49,13 @@ class FeedbackViewModel @Inject constructor(
     }
 
     fun submitFeedback(category: String, email: String, description: String, includeDiagnostics: Boolean) {
-        if (_submissionState.value == FeedbackSubmissionState.Sending) return
+        // Atomic guard prevents duplicate concurrent feedback submissions from rapid taps.
+        if (!isSubmitting.compareAndSet(false, true)) return
         val cleanedEmail = email.trim()
         val validation = validateFeedbackUseCase(cleanedEmail, description)
         val validationError = validation.exceptionOrNull()
         if (validationError != null) {
+            isSubmitting.set(false)
             _submissionState.value = when ((validationError as? FeedbackValidationException)?.issue) {
                 FeedbackValidationIssue.DescriptionRequired -> FeedbackSubmissionState.InvalidDescription
                 FeedbackValidationIssue.InvalidEmail -> FeedbackSubmissionState.InvalidEmail
@@ -59,34 +65,41 @@ class FeedbackViewModel @Inject constructor(
         }
 
         _submissionState.value = FeedbackSubmissionState.Sending
-        viewModelScope.launch {
-            try {
-                val submission = withContext(Dispatchers.IO) {
-                    val app = getApplication<Application>()
-                    val packageInfo = app.packageManager.getPackageInfo(app.packageName, 0)
-                    val appVersion = packageInfo.versionName ?: app.getString(com.synapse.social.studioasinc.R.string.about_version_unknown)
-                    val buildNumber = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                        packageInfo.longVersionCode.toString()
-                    } else {
-                        @Suppress("DEPRECATION")
-                        packageInfo.versionCode.toString()
+        try {
+            viewModelScope.launch {
+                try {
+                    val submission = withContext(Dispatchers.IO) {
+                        val app = getApplication<Application>()
+                        val packageInfo = app.packageManager.getPackageInfo(app.packageName, 0)
+                        val appVersion = packageInfo.versionName ?: app.getString(com.synapse.social.studioasinc.R.string.about_version_unknown)
+                        val buildNumber = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                            packageInfo.longVersionCode.toString()
+                        } else {
+                            @Suppress("DEPRECATED")
+                            packageInfo.versionCode.toString()
+                        }
+                        FeedbackSubmission(
+                            category = category,
+                            email = cleanedEmail,
+                            description = description.trim(),
+                            appVersion = appVersion,
+                            buildNumber = buildNumber,
+                            deviceInfo = buildDeviceInfoPacket(includeDiagnostics)
+                        )
                     }
-                    FeedbackSubmission(
-                        category = category,
-                        email = cleanedEmail,
-                        description = description.trim(),
-                        appVersion = appVersion,
-                        buildNumber = buildNumber,
-                        deviceInfo = buildDeviceInfoPacket(includeDiagnostics)
-                    )
+                    val result = submitFeedbackUseCase(submission)
+                    _submissionState.value = if (result.isSuccess) FeedbackSubmissionState.Sent else FeedbackSubmissionState.Failed
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    _submissionState.value = FeedbackSubmissionState.Failed
+                } finally {
+                    isSubmitting.set(false)
                 }
-                val result = submitFeedbackUseCase(submission)
-                _submissionState.value = if (result.isSuccess) FeedbackSubmissionState.Sent else FeedbackSubmissionState.Failed
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                _submissionState.value = FeedbackSubmissionState.Failed
             }
+        } catch (e: Exception) {
+            isSubmitting.set(false)
+            throw e
         }
     }
 
@@ -108,6 +121,7 @@ class FeedbackViewModel @Inject constructor(
         .map { frame -> frame.className.substringBefore('$') + "." + frame.methodName }
         .joinToString(separator = "\n")
         .take(MAX_DIAGNOSTIC_CHARACTERS)
+
 
 
     companion object {
