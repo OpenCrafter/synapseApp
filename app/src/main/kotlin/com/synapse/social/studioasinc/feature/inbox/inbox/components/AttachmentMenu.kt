@@ -331,9 +331,10 @@ fun MediaPreviewDialog(
                     ) {
                         FloatingActionButton(
                             onClick = {
-                                onSendMedia(mediaItems.toList(), caption.takeIf { it.isNotBlank() }, quality)
+                                if (!isMediaUploading) {
+                                    onSendMedia(mediaItems.toList(), caption.takeIf { it.isNotBlank() }, quality)
+                                }
                             },
-                            enabled = !isMediaUploading,
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary
                         ) {
