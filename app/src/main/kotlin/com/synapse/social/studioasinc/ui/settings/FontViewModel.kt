@@ -22,6 +22,7 @@ data class FontUiState(
     val fonts: List<AppFontFamily> = emptyList(),
     val selectedFontId: String = "product_sans",
     val isImporting: Boolean = false,
+    val isSelecting: Boolean = false,
     val error: String? = null
 )
 
@@ -78,11 +79,16 @@ class FontViewModel @Inject constructor(
     }
 
     fun selectFont(id: String) {
+        // Guard against duplicate concurrent font selection requests from rapid taps.
+        if (_uiState.value.isSelecting) return
+        _uiState.update { it.copy(isSelecting = true, error = null) }
         viewModelScope.launch {
             try {
                 settingsRepository.setSelectedFontId(id)
             } catch (e: Exception) {
                 _uiState.update { it.copy(error = "Failed to select font") }
+            } finally {
+                _uiState.update { it.copy(isSelecting = false) }
             }
         }
     }
