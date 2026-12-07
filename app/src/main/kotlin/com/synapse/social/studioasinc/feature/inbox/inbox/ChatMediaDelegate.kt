@@ -14,6 +14,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -38,10 +41,20 @@ class ChatMediaDelegate(
 
     private val activeUploadJobs = ConcurrentHashMap<Job, Unit>()
 
-    /** True while any media upload/send job is in flight. Used by ChatScreen to guard the
-     *  MediaPreviewDialog dismissal and send button while uploads are running. */
-    val isMediaUploading: Boolean
-        get() = activeUploadJobs.isNotEmpty()
+    /** True while any media upload/send job is in flight. Exposed as a StateFlow so UI can collect
+     *  reactively and guard buttons/dialog dismissal while uploads are running. */
+    private val _isMediaUploading = MutableStateFlow(false)
+    val isMediaUploading: StateFlow<Boolean> = _isMediaUploading.asStateFlow()
+
+    private fun jobStarted(job: Job) {
+        activeUploadJobs[job] = Unit
+        _isMediaUploading.value = true
+    }
+
+    private fun jobCompleted(job: Job) {
+        activeUploadJobs.remove(job)
+        _isMediaUploading.value = activeUploadJobs.isNotEmpty()
+    }
 
     suspend fun uploadAndSendVoiceMessageSuspend(
         audioFile: java.io.File,
@@ -165,8 +178,8 @@ class ChatMediaDelegate(
                 onResult = onResult
             )
         }
-        activeUploadJobs[job] = Unit
-        job.invokeOnCompletion { activeUploadJobs.remove(job) }
+        jobStarted(job)
+        job.invokeOnCompletion { jobCompleted(job) }
         return job
     }
 
@@ -211,8 +224,8 @@ class ChatMediaDelegate(
                 onOptimisticMessageFailed(tempId, "Failed to send: ${e.message}")
             }
         }
-        activeUploadJobs[job] = Unit
-        job.invokeOnCompletion { activeUploadJobs.remove(job) }
+        jobStarted(job)
+        job.invokeOnCompletion { jobCompleted(job) }
     }
 
     fun uploadAndSendMedia(
@@ -298,8 +311,8 @@ class ChatMediaDelegate(
                 onOptimisticMessageFailed(tempId, "Upload failed: ${e.message}")
             }
         }
-        activeUploadJobs[job] = Unit
-        job.invokeOnCompletion { activeUploadJobs.remove(job) }
+        jobStarted(job)
+        job.invokeOnCompletion { jobCompleted(job) }
     }
 
     fun uploadAndSendMultipleMedia(
@@ -460,12 +473,13 @@ class ChatMediaDelegate(
                 onOptimisticMessageFailed(tempId, "Failed to send: ${e.message}")
             }
         }
-        activeUploadJobs[job] = Unit
-        job.invokeOnCompletion { activeUploadJobs.remove(job) }
+        jobStarted(job)
+        job.invokeOnCompletion { jobCompleted(job) }
     }
 
     fun cleanup() {
         activeUploadJobs.keys.forEach { it.cancel() }
         activeUploadJobs.clear()
+        _isMediaUploading.value = false
     }
 }

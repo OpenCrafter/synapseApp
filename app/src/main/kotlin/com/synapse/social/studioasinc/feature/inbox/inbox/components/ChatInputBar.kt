@@ -75,6 +75,7 @@ fun ChatInputBar(
     onAttachmentSelected: (ChatAttachmentCategory) -> Unit,
     replyingToSenderName: String? = null,
     fontScale: Float = 1f,
+    isMediaUploading: Boolean = false,
     // The layer the conversation was captured into, handed down so the composer's pill and the disc
     // it sits on can sample it. Null keeps the solid surfaces this bar had before.
     backdrop: Backdrop? = null
@@ -246,6 +247,7 @@ fun ChatInputBar(
                     val attachmentAction: @Composable () -> Unit = {
                         IconButton(
                             onClick = { showAttachmentMenu = true },
+                            enabled = !isMediaUploading,
                             modifier = Modifier.fillMaxSize(),
                             interactionSource = attachmentInteraction
                         ) {
