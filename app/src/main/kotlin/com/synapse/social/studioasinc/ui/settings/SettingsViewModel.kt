@@ -106,12 +106,12 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun updatePhotoProvider(providerName: String?) {
+    fun updatePhotoProvider(provider: StorageProvider) {
         if (_isUpdatingPhotoProvider.value) return
         _isUpdatingPhotoProvider.value = true
         viewModelScope.launch {
             try {
-                updateStorageProviderUseCase(MediaType.PHOTO, providerName.toStorageProvider())
+                updateStorageProviderUseCase(MediaType.PHOTO, provider)
             } catch (e: Exception) {
                 _error.value = e.message ?: "Failed to update photo storage provider"
             } finally {
@@ -120,12 +120,12 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun updateVideoProvider(providerName: String?) {
+    fun updateVideoProvider(provider: StorageProvider) {
         if (_isUpdatingVideoProvider.value) return
         _isUpdatingVideoProvider.value = true
         viewModelScope.launch {
             try {
-                updateStorageProviderUseCase(MediaType.VIDEO, providerName.toStorageProvider())
+                updateStorageProviderUseCase(MediaType.VIDEO, provider)
             } catch (e: Exception) {
                 _error.value = e.message ?: "Failed to update video storage provider"
             } finally {
@@ -134,12 +134,12 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun updateOtherProvider(providerName: String?) {
+    fun updateOtherProvider(provider: StorageProvider) {
         if (_isUpdatingOtherProvider.value) return
         _isUpdatingOtherProvider.value = true
         viewModelScope.launch {
             try {
-                updateStorageProviderUseCase(MediaType.OTHER, providerName.toStorageProvider())
+                updateStorageProviderUseCase(MediaType.OTHER, provider)
             } catch (e: Exception) {
                 _error.value = e.message ?: "Failed to update file storage provider"
             } finally {
@@ -253,16 +253,6 @@ class SettingsViewModel @Inject constructor(
             } finally {
                 _clearingProviders.value = _clearingProviders.value - provider
             }
-        }
-    }
-
-    private fun String?.toStorageProvider(): StorageProvider {
-        return when (this) {
-            "ImgBB" -> StorageProvider.IMGBB
-            "Cloudinary" -> StorageProvider.CLOUDINARY
-            "Supabase" -> StorageProvider.PRIMARY
-            "Cloudflare R2" -> StorageProvider.CLOUDFLARE_R2
-            else -> StorageProvider.DEFAULT
         }
     }
 }

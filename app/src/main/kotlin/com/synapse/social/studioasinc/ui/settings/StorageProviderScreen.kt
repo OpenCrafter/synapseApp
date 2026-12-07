@@ -222,7 +222,7 @@ private fun MediaAssignmentRow(
     selectedProvider: StorageProvider,
     isPhotos: Boolean = true,
     isUpdatingProvider: Boolean = false,
-    onProviderSelect: (String) -> Unit
+    onProviderSelect: (StorageProvider) -> Unit
 ) {
     var showSheet by remember { mutableStateOf(false) }
     val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
@@ -298,7 +298,7 @@ private fun ProviderSelectionList(
     title: String,
     selectedProvider: StorageProvider,
     isPhotos: Boolean = true,
-    onProviderSelect: (String) -> Unit
+    onProviderSelect: (StorageProvider) -> Unit
 ) {
     val providers = if (isPhotos) {
         listOf(
@@ -335,7 +335,7 @@ private fun ProviderSelectionList(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { onProviderSelect(displayName) }
+                    .clickable { onProviderSelect(provider) }
                     .padding(horizontal = Spacing.space16, vertical = Spacing.space16),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
