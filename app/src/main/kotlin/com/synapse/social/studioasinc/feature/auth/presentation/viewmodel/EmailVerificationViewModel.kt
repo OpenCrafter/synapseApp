@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 @HiltViewModel
@@ -36,6 +37,8 @@ class EmailVerificationViewModel @Inject constructor(
 
     private var cooldownJob: Job? = null
     private var verificationPollJob: Job? = null
+    /** Guards onResendVerificationEmail() against rapid-tap duplicate requests (TOCTOU on canResend). */
+    private val isResending = AtomicBoolean(false)
     private val RESEND_COOLDOWN_SECONDS = 60
 
     fun initEmail(email: String) {
@@ -52,19 +55,26 @@ class EmailVerificationViewModel @Inject constructor(
     fun onResendVerificationEmail() {
         val state = _uiState.value as? AuthUiState.EmailVerification ?: return
         if (!state.canResend) return
+        // Atomic in-flight guard: close the TOCTOU window where two rapid taps both see
+        // canResend == true before the cooldown is started, firing duplicate resend requests.
+        if (!isResending.compareAndSet(false, true)) return
 
         viewModelScope.launch {
             _uiState.value = state.copy(isLoading = true)
-            resendVerificationEmailUseCase(state.email).fold(
-                onSuccess = {
-                    _uiState.value = state.copy(isLoading = false, isResent = true)
-                    startResendCooldown()
-                },
-                onFailure = { error ->
-                    _uiState.value = state.copy(isLoading = false)
-                    viewModelScope.launch { UiEventManager.emit(UiEvent.Error(error.message ?: "Error")) }
-                }
-            )
+            try {
+                resendVerificationEmailUseCase(state.email).fold(
+                    onSuccess = {
+                        _uiState.value = state.copy(isLoading = false, isResent = true)
+                        startResendCooldown()
+                    },
+                    onFailure = { error ->
+                        _uiState.value = state.copy(isLoading = false)
+                        viewModelScope.launch { UiEventManager.emit(UiEvent.Error(error.message ?: "Error")) }
+                    }
+                )
+            } finally {
+                isResending.set(false)
+            }
         }
     }
 
