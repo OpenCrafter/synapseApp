@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 /**
@@ -102,6 +103,11 @@ class GroupInfoViewModel @Inject constructor(
     private var currentChatId: String? = null
     private var addMemberSearchJob: Job? = null
     private var addableContactsCache = emptyList<User>()
+
+    /** Atomic in-flight guards for destructive group operations, preventing rapid-tap duplicates. */
+    private val isLeavingGuard = AtomicBoolean(false)
+    private val isDeletingGuard = AtomicBoolean(false)
+    private val isReportingGuard = AtomicBoolean(false)
 
     // region Loading
 
@@ -738,65 +744,81 @@ class GroupInfoViewModel @Inject constructor(
 
     fun leaveGroup(onLeft: () -> Unit) {
         val chatId = currentChatId ?: return
-        // Guard against duplicate concurrent leave requests from rapid taps.
-        if (_uiState.value.isLeaving) return
+        // Atomic guard against duplicate concurrent leave requests from rapid taps.
+        if (!isLeavingGuard.compareAndSet(false, true)) return
         _uiState.value = _uiState.value.copy(isLeaving = true)
         viewModelScope.launch {
-            chatRepository.leaveGroup(chatId)
-                .onSuccess {
-                    _uiState.value = _uiState.value.copy(isLeaving = false)
-                    onLeft()
-                }
-                .onFailure {
-                    _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_create, isLeaving = false)
-                }
+            try {
+                chatRepository.leaveGroup(chatId)
+                    .onSuccess {
+                        _uiState.value = _uiState.value.copy(isLeaving = false)
+                        onLeft()
+                    }
+                    .onFailure {
+                        _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_create, isLeaving = false)
+                    }
+            } finally {
+                _uiState.value = _uiState.value.copy(isLeaving = false)
+                isLeavingGuard.set(false)
+            }
         }
     }
 
     fun deleteGroup(onDeleted: () -> Unit) {
         val chatId = currentChatId ?: return
-        if (_uiState.value.isDeleting) return
+        // Atomic guard against duplicate concurrent delete requests from rapid taps.
+        if (!isDeletingGuard.compareAndSet(false, true)) return
         _uiState.value = _uiState.value.copy(isDeleting = true)
         viewModelScope.launch {
-            chatRepository.deleteGroup(chatId)
-                .onSuccess {
-                    _uiState.value = _uiState.value.copy(
-                        isDeleting = false,
-                        errorRes = null
-                    )
-                    onDeleted()
-                }
-                .onFailure {
-                    _uiState.value = _uiState.value.copy(
-                        errorRes = R.string.group_error_create,
-                        isDeleting = false
-                    )
-                }
+            try {
+                chatRepository.deleteGroup(chatId)
+                    .onSuccess {
+                        _uiState.value = _uiState.value.copy(
+                            isDeleting = false,
+                            errorRes = null
+                        )
+                        onDeleted()
+                    }
+                    .onFailure {
+                        _uiState.value = _uiState.value.copy(
+                            errorRes = R.string.group_error_create,
+                            isDeleting = false
+                        )
+                    }
+            } finally {
+                _uiState.value = _uiState.value.copy(isDeleting = false)
+                isDeletingGuard.set(false)
+            }
         }
     }
 
     fun reportGroup(reason: String, onResult: (Boolean) -> Unit = {}) {
         val chatId = currentChatId ?: return
-        // Guard against duplicate concurrent group-report requests from rapid taps.
-        if (_uiState.value.isReporting) return
+        // Atomic guard against duplicate concurrent report requests from rapid taps.
+        if (!isReportingGuard.compareAndSet(false, true)) return
         _uiState.value = _uiState.value.copy(isReporting = true)
         viewModelScope.launch {
-            chatRepository.reportChat(chatId, reason)
-                .onSuccess {
-                    _uiState.value = _uiState.value.copy(
-                        successMessageRes = R.string.group_report_success,
-                        errorRes = null,
-                        isReporting = false
-                    )
-                    onResult(true)
-                }
-                .onFailure {
-                    _uiState.value = _uiState.value.copy(
-                        errorRes = R.string.group_error_report,
-                        isReporting = false
-                    )
-                    onResult(false)
-                }
+            try {
+                chatRepository.reportChat(chatId, reason)
+                    .onSuccess {
+                        _uiState.value = _uiState.value.copy(
+                            successMessageRes = R.string.group_report_success,
+                            errorRes = null,
+                            isReporting = false
+                        )
+                        onResult(true)
+                    }
+                    .onFailure {
+                        _uiState.value = _uiState.value.copy(
+                            errorRes = R.string.group_error_report,
+                            isReporting = false
+                        )
+                        onResult(false)
+                    }
+            } finally {
+                _uiState.value = _uiState.value.copy(isReporting = false)
+                isReportingGuard.set(false)
+            }
         }
     }
 
