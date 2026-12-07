@@ -300,17 +300,17 @@ class PostDetailViewModel @Inject constructor(
         }
     }
 
-    private var isSubmittingComment = false
-
     fun addComment(content: String, mediaUri: Uri? = null) {
-        if (isSubmittingComment) return
         val postId = currentPostId ?: return
+        // Guard against duplicate concurrent comment submissions from rapid taps.
+        if (_uiState.value.isCommentSubmitting) return
         val parentId = _uiState.value.replyToComment?.id
+        // Mark in flight synchronously before launching to prevent a TOCTOU race where two
+        // rapid taps both pass the guard before either sets the flag.
+        _uiState.update { it.copy(isCommentSubmitting = true, error = null, commentError = null) }
 
-        isSubmittingComment = true
         viewModelScope.launch {
             try {
-                _uiState.update { it.copy(error = null, commentError = null) }
                 var mediaUrl: String? = null
                 if (mediaUri != null) {
                     val mediaItem = MediaItem(id = java.util.UUID.randomUUID().toString(), url = mediaUri.toString(), type = MediaType.IMAGE)
@@ -328,8 +328,11 @@ class PostDetailViewModel @Inject constructor(
             } catch (e: Exception) {
                 _uiState.update { it.copy(commentError = e.message ?: "Failed to upload media") }
             } finally {
-                isSubmittingComment = false
-                _uiState.update { it.copy(commentSubmitted = true) }
+                // Always reset the guard so the user can retry after success or failure.
+                _uiState.update { it.copy(
+                    isCommentSubmitting = false,
+                    commentSubmitted = true
+                ) }
             }
         }
     }

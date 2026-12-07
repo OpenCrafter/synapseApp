@@ -27,6 +27,8 @@ data class PostDetailUiState(
     val reportPostSuccess: Boolean = false,
     val reportPostError: String? = null,
     val commentSubmitted: Boolean = false,
+    /** True while a comment submission is in flight; guards against rapid-tap duplicate submissions. */
+    val isCommentSubmitting: Boolean = false,
     val ancestorComments: List<CommentWithUser> = emptyList(),
     val postSummary: String? = null,
     val commentError: String? = null,
