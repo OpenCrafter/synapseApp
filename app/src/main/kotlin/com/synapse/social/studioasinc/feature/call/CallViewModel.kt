@@ -429,8 +429,11 @@ class CallViewModel @Inject constructor(
         // first is in flight. Cross-check isEndingCall so a concurrent endAndClose() cannot bypass
         // this guard, mirroring the guard in endAndClose().
         if (_uiState.value.isCallControlInFlight || _uiState.value.isEndingCall) return
+        // Mark in flight synchronously before launching to prevent a TOCTOU race: a rapid second
+        // tap could otherwise pass the guard before the flag is raised, launching duplicate
+        // call-control operations (e.g. double-mute, double-end-call). Mirrors endAndClose().
+        _uiState.update { it.copy(isCallControlInFlight = true) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isCallControlInFlight = true) }
             try {
                 action().onFailure { error ->
                     if (error is CallBackendException && error.kind == CallErrorKind.PERMISSION_DENIED) {
