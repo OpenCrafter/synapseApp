@@ -351,8 +351,19 @@ class ChatMessagingDelegate(
     }
 
     fun editMessage(messageId: String, newContent: String) {
+        // Guard against rapid-tap duplicate edit requests: ignore a second edit on the same
+        // message while its edit is in flight. Other messages remain editable.
+        if (inFlightEditIds.value.contains(messageId)) return
+        // Mark in flight synchronously before launching so a near-simultaneous second tap cannot
+        // pass the guard before the coroutine sets the marker (TOCTOU).
+        inFlightEditIds.value = inFlightEditIds.value + messageId
         viewModelScope.launch {
-            editMessageUseCase(messageId, newContent)
+            try {
+                editMessageUseCase(messageId, newContent)
+            } finally {
+                // Always clear the in-flight marker so the user can retry after success or failure.
+                inFlightEditIds.value = inFlightEditIds.value - messageId
+            }
         }
     }
 
