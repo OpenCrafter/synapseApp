@@ -36,6 +36,10 @@ class StoryTrayViewModel @Inject constructor(
     }
 
     private var loadStoriesJob: kotlinx.coroutines.Job? = null
+    // Tracks story IDs with a markStoryAsSeen request in flight, scoped per story so that a rapid
+    // tap on one story never blocks marking another story as seen. Set before the coroutine
+    // launches to avoid a TOCTOU race; cleared on both success and failure.
+    private val inFlightMarkAsSeenIds = MutableStateFlow<Set<String>>(emptySet())
 
     private fun loadCurrentUser() {
         viewModelScope.launch {
@@ -94,10 +98,18 @@ class StoryTrayViewModel @Inject constructor(
 
     fun markStoryAsSeen(storyId: String) {
         val viewerId = currentUserId ?: return
-
+        // Guard against duplicate concurrent markStoryAsSeen requests from rapid taps on the same story.
+        if (inFlightMarkAsSeenIds.value.contains(storyId)) return
+        // Mark in flight synchronously before launching to prevent a TOCTOU race where two
+        // rapid taps both pass the guard before either records the ID.
+        inFlightMarkAsSeenIds.value = inFlightMarkAsSeenIds.value + storyId
         viewModelScope.launch {
-            withContext(Dispatchers.IO) {
-                storyRepository.markAsSeen(storyId, viewerId)
+            try {
+                withContext(Dispatchers.IO) {
+                    storyRepository.markAsSeen(storyId, viewerId)
+                }
+            } finally {
+                inFlightMarkAsSeenIds.value = inFlightMarkAsSeenIds.value - storyId
             }
         }
     }
