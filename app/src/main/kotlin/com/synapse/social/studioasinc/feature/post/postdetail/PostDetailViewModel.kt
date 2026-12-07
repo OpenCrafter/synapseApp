@@ -300,17 +300,25 @@ class PostDetailViewModel @Inject constructor(
         }
     }
 
-    private var isSubmittingComment = false
-
     fun addComment(content: String, mediaUri: Uri? = null) {
-        if (isSubmittingComment) return
         val postId = currentPostId ?: return
         val parentId = _uiState.value.replyToComment?.id
+        // Atomically check-and-set the guard inside a single _uiState.update to prevent
+        // TOCTOU races where two rapid taps both pass a separate check before either sets the flag.
+        var guardAcquired = false
+        _uiState.update { state ->
+            if (state.isCommentSubmitting) {
+                guardAcquired = false
+                state
+            } else {
+                guardAcquired = true
+                state.copy(isCommentSubmitting = true, error = null, commentError = null)
+            }
+        }
+        if (!guardAcquired) return
 
-        isSubmittingComment = true
         viewModelScope.launch {
             try {
-                _uiState.update { it.copy(error = null, commentError = null) }
                 var mediaUrl: String? = null
                 if (mediaUri != null) {
                     val mediaItem = MediaItem(id = java.util.UUID.randomUUID().toString(), url = mediaUri.toString(), type = MediaType.IMAGE)
@@ -322,14 +330,16 @@ class PostDetailViewModel @Inject constructor(
                     refreshComments()
                     invalidateComments()
                     setReplyTo(null)
+                    // Only mark submitted on success — a failure should not signal success to the UI.
+                    _uiState.update { it.copy(commentSubmitted = true) }
                 }.onFailure { e ->
                     _uiState.update { it.copy(commentError = e.message ?: "Failed to add comment") }
                 }
             } catch (e: Exception) {
                 _uiState.update { it.copy(commentError = e.message ?: "Failed to upload media") }
             } finally {
-                isSubmittingComment = false
-                _uiState.update { it.copy(commentSubmitted = true) }
+                // Always reset the guard so the user can retry after success or failure.
+                _uiState.update { it.copy(isCommentSubmitting = false) }
             }
         }
     }
