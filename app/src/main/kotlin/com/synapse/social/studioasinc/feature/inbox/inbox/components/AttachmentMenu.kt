@@ -118,7 +118,10 @@ fun MediaPreviewDialog(
                         )
                     },
                     navigationIcon = {
-                        IconButton(onClick = onDismissRequest) {
+                        IconButton(
+                            onClick = onDismissRequest,
+                            enabled = !isMediaUploading
+                        ) {
                             Icon(Icons.Default.Close, contentDescription = "Close Preview")
                         }
                     },

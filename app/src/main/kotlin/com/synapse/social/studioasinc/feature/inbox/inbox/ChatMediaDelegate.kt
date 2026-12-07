@@ -15,6 +15,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.time.Instant
 import java.util.UUID
@@ -479,5 +480,6 @@ class ChatMediaDelegate(
     fun cleanup() {
         activeUploadJobs.keys.forEach { it.cancel() }
         activeUploadJobs.clear()
+        _isMediaUploading.value = false
     }
 }
