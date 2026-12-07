@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 
 class ChatInputDelegate(
     private val broadcastTypingStatusUseCase: BroadcastTypingStatusUseCase,
@@ -233,8 +234,8 @@ class ChatInputDelegate(
         const val STOP_ATTEMPTS = 3
     }
 
-    // True while an edit save is in flight, used to block re-entry from rapid send taps.
-    private var isSavingEdit = false
+    // Atomic in-flight guard for edit saves, preventing rapid-tap duplicate saveEdit requests.
+    private val isSavingEdit = AtomicBoolean(false)
 
     fun sendMessage() {
         stopTyping()
@@ -246,16 +247,15 @@ class ChatInputDelegate(
         if (editingMsg != null) {
             // Block re-entry while an edit save is in flight so rapid send taps cannot enqueue
             // duplicate saveEdit calls for the same message.
-            if (isSavingEdit) return
-            isSavingEdit = true
+            if (!isSavingEdit.compareAndSet(false, true)) return
             messagingDelegate.saveEdit(
                 message = editingMsg,
                 newContent = text,
                 onError = { _error.value = "Failed to edit: $it";
-                    isSavingEdit = false
+                    isSavingEdit.set(false)
                 },
                 onSuccess = {
-                    isSavingEdit = false
+                    isSavingEdit.set(false)
                     _editingMessage.value = null
                     _inputText.value = ""
                 }
