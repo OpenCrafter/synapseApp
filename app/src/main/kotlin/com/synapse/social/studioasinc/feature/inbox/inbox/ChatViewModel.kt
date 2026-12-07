@@ -1540,7 +1540,6 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
         durationMs: Long = 0L,
         onResult: ((Boolean, String?) -> Unit)? = null
     ): Job {
-        val replyToId = _replyingToMessage.value?.id
         inputDelegate.stopTyping()
         playMessageCue(SoundEffect.MessageOutgoing)
         return viewModelScope.launch {
@@ -1563,8 +1562,6 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
                 sendMessageUseCase = sendMessageUseCase,
                 currentUserIdProvider = { currentUserId.value },
                 chatIdProvider = { currentChatId },
-                replyToId = replyToId,
-                clearReplySelection = true,
                 onResult = onResult
             )
             return@launch Unit
