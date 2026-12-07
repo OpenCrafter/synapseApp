@@ -188,7 +188,19 @@ class ChatMessagingDelegate(
         replaceMessageId: String? = null
     ) {
         viewModelScope.launch {
-            val tempId = UUID.randomUUID().toString()
+            // Guard against rapid-tap duplicate retries on the same message. Only applies when this
+            // is a retry (replaceMessageId is set); fresh sends are not affected. The marker is set
+            // synchronously before any state change so a near-simultaneous second tap cannot pass
+            // the guard (TOCTOU), and is cleared in the finally block below so the user can retry
+            // after the first attempt settles.
+            val isRetry = replaceMessageId != null
+            if (isRetry) {
+                val id = replaceMessageId!!
+                if (inFlightRetryIds.value.contains(id)) return@launch
+                inFlightRetryIds.value = inFlightRetryIds.value + id
+            }
+            try {
+                val tempId = UUID.randomUUID().toString()
             pendingTempIds.update { it + tempId }
 
             val latestTimestamp = _messages.value.lastOrNull()?.createdAt
@@ -270,8 +282,18 @@ class ChatMessagingDelegate(
                     }
                 }
             }
+        } finally {
+            // Always clear the retry in-flight marker so the user can retry after the first attempt
+            // settles, even if the coroutine is cancelled or an exception is thrown.
+            if (isRetry) {
+                val id = replaceMessageId!!
+                if (inFlightRetryIds.value.contains(id)) {
+                    inFlightRetryIds.value = inFlightRetryIds.value - id
+                }
+            }
         }
     }
+}
 
     fun completeOptimisticSend(tempId: String, actualMessage: Message) {
         pendingTempIds.update { it - tempId }
@@ -318,6 +340,10 @@ class ChatMessagingDelegate(
     // Message IDs with a message edit save currently in flight. Scoped per message so that a rapid
     // tap on one message's edit never blocks edit saves on a different message.
     private val inFlightEditIds = MutableStateFlow<Set<String>>(emptySet())
+
+    // Message IDs with a message retry send currently in flight. Scoped per message so that a rapid
+    // tap on one message's retry never blocks retries on a different message.
+    private val inFlightRetryIds = MutableStateFlow<Set<String>>(emptySet())
 
     fun saveEdit(
         message: Message,
