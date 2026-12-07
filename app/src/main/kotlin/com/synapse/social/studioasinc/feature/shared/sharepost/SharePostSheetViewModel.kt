@@ -93,32 +93,37 @@ class SharePostSheetViewModel @Inject constructor(
         if (!isSending.compareAndSet(false, true)) return
 
         _uiState.update { it.copy(sendingChatId = conversation.chatId) }
-        viewModelScope.launch {
-            try {
-                val sharedPost = currentPost.toSharedPostMetadata()
-                sharePostToChatUseCase(
-                    chatId = conversation.chatId,
-                    sharedPost = sharedPost,
-                    previewText = application.getString(R.string.share_post_chat_preview, sharedPost.authorName)
-                ).onSuccess {
-                    _uiState.update {
-                        it.copy(
-                            sendingChatId = null,
-                            pendingConversation = null,
-                            confirmation = application.getString(R.string.shared_to_chat, conversation.participantName)
-                        )
+        try {
+            viewModelScope.launch {
+                try {
+                    val sharedPost = currentPost.toSharedPostMetadata()
+                    sharePostToChatUseCase(
+                        chatId = conversation.chatId,
+                        sharedPost = sharedPost,
+                        previewText = application.getString(R.string.share_post_chat_preview, sharedPost.authorName)
+                    ).onSuccess {
+                        _uiState.update {
+                            it.copy(
+                                sendingChatId = null,
+                                pendingConversation = null,
+                                confirmation = application.getString(R.string.shared_to_chat, conversation.participantName)
+                            )
+                        }
+                    }.onFailure { throwable ->
+                        _uiState.update {
+                            it.copy(
+                                sendingChatId = null,
+                                error = throwable.message ?: application.getString(R.string.share_to_chat_failed)
+                            )
+                        }
                     }
-                }.onFailure { throwable ->
-                    _uiState.update {
-                        it.copy(
-                            sendingChatId = null,
-                            error = throwable.message ?: application.getString(R.string.share_to_chat_failed)
-                        )
-                    }
+                } finally {
+                    isSending.set(false)
                 }
-            } finally {
-                isSending.set(false)
             }
+        } catch (e: Exception) {
+            isSending.set(false)
+            throw e
         }
     }
 
