@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 data class SharePostSheetUiState(
@@ -39,6 +40,9 @@ class SharePostSheetViewModel @Inject constructor(
     val uiState: StateFlow<SharePostSheetUiState> = _uiState.asStateFlow()
 
     private var post: Post? = null
+
+    /** Guard against duplicate concurrent share-to-chat requests from rapid taps. */
+    private val isSending = AtomicBoolean(false)
 
     fun start(post: Post) {
         if (post.id == this.post?.id) return
@@ -85,31 +89,41 @@ class SharePostSheetViewModel @Inject constructor(
     fun confirmSend() {
         val conversation = _uiState.value.pendingConversation ?: return
         val currentPost = post ?: return
-        if (_uiState.value.sendingChatId != null) return
+        // Atomic guard prevents duplicate concurrent share requests from rapid taps.
+        if (!isSending.compareAndSet(false, true)) return
 
         _uiState.update { it.copy(sendingChatId = conversation.chatId) }
-        viewModelScope.launch {
-            val sharedPost = currentPost.toSharedPostMetadata()
-            sharePostToChatUseCase(
-                chatId = conversation.chatId,
-                sharedPost = sharedPost,
-                previewText = application.getString(R.string.share_post_chat_preview, sharedPost.authorName)
-            ).onSuccess {
-                _uiState.update {
-                    it.copy(
-                        sendingChatId = null,
-                        pendingConversation = null,
-                        confirmation = application.getString(R.string.shared_to_chat, conversation.participantName)
-                    )
-                }
-            }.onFailure { throwable ->
-                _uiState.update {
-                    it.copy(
-                        sendingChatId = null,
-                        error = throwable.message ?: application.getString(R.string.share_to_chat_failed)
-                    )
+        try {
+            viewModelScope.launch {
+                try {
+                    val sharedPost = currentPost.toSharedPostMetadata()
+                    sharePostToChatUseCase(
+                        chatId = conversation.chatId,
+                        sharedPost = sharedPost,
+                        previewText = application.getString(R.string.share_post_chat_preview, sharedPost.authorName)
+                    ).onSuccess {
+                        _uiState.update {
+                            it.copy(
+                                sendingChatId = null,
+                                pendingConversation = null,
+                                confirmation = application.getString(R.string.shared_to_chat, conversation.participantName)
+                            )
+                        }
+                    }.onFailure { throwable ->
+                        _uiState.update {
+                            it.copy(
+                                sendingChatId = null,
+                                error = throwable.message ?: application.getString(R.string.share_to_chat_failed)
+                            )
+                        }
+                    }
+                } finally {
+                    isSending.set(false)
                 }
             }
+        } catch (e: Exception) {
+            isSending.set(false)
+            throw e
         }
     }
 
