@@ -758,6 +758,7 @@ class GroupInfoViewModel @Inject constructor(
                         _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_create, isLeaving = false)
                     }
             } finally {
+                _uiState.value = _uiState.value.copy(isLeaving = false)
                 isLeavingGuard.set(false)
             }
         }
@@ -785,6 +786,7 @@ class GroupInfoViewModel @Inject constructor(
                         )
                     }
             } finally {
+                _uiState.value = _uiState.value.copy(isDeleting = false)
                 isDeletingGuard.set(false)
             }
         }
@@ -814,6 +816,7 @@ class GroupInfoViewModel @Inject constructor(
                         onResult(false)
                     }
             } finally {
+                _uiState.value = _uiState.value.copy(isReporting = false)
                 isReportingGuard.set(false)
             }
         }
