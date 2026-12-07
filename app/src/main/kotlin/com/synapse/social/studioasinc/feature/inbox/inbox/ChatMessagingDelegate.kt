@@ -187,18 +187,18 @@ class ChatMessagingDelegate(
         onError: (String?) -> Unit,
         replaceMessageId: String? = null
     ) {
+        // Guard against rapid-tap duplicate retries on the same message. Only applies when this
+        // is a retry (replaceMessageId is set); fresh sends are not affected. The check-and-set is
+        // performed synchronously before the coroutine launches so a near-simultaneous second tap
+        // cannot pass the guard before the marker is recorded (TOCTOU-safe). Other messages remain
+        // retryable. The marker is cleared in the finally block inside the coroutine.
+        val isRetry = replaceMessageId != null
+        if (isRetry) {
+            val id = replaceMessageId!!
+            if (inFlightRetryIds.value.contains(id)) return
+            inFlightRetryIds.value = inFlightRetryIds.value + id
+        }
         viewModelScope.launch {
-            // Guard against rapid-tap duplicate retries on the same message. Only applies when this
-            // is a retry (replaceMessageId is set); fresh sends are not affected. The marker is set
-            // synchronously before any state change so a near-simultaneous second tap cannot pass
-            // the guard (TOCTOU), and is cleared in the finally block below so the user can retry
-            // after the first attempt settles.
-            val isRetry = replaceMessageId != null
-            if (isRetry) {
-                val id = replaceMessageId!!
-                if (inFlightRetryIds.value.contains(id)) return@launch
-                inFlightRetryIds.value = inFlightRetryIds.value + id
-            }
             try {
                 val tempId = UUID.randomUUID().toString()
             pendingTempIds.update { it + tempId }
