@@ -59,7 +59,8 @@ class SettingsViewModel @Inject constructor(
             try {
                 val result = resetE2EUseCase()
                 if (result.isSuccess) {
-                    _error.value = "Encryption keys reset successfully"
+                    // Success: do not populate error state. Success is surfaced through the
+                    // operation result observed by the caller/UI.
                 } else {
                     _error.value = result.exceptionOrNull()?.message ?: "Failed to reset encryption keys"
                 }
