@@ -46,6 +46,7 @@ import com.synapse.social.studioasinc.shared.domain.model.settings.MediaUploadQu
 fun MediaPreviewDialog(
     selectedFiles: List<PickedFile>,
     context: Context,
+    isMediaUploading: Boolean = false,
     onDismissRequest: () -> Unit,
     onSendMedia: (List<PickedFile>, String?, MediaUploadQuality) -> Unit
 ) {
@@ -329,6 +330,7 @@ fun MediaPreviewDialog(
                             onClick = {
                                 onSendMedia(mediaItems.toList(), caption.takeIf { it.isNotBlank() }, quality)
                             },
+                            enabled = !isMediaUploading,
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary
                         ) {
@@ -347,6 +349,7 @@ fun MediaPreviewDialog(
     selectedMediaUri: Uri,
     selectedMediaType: String,
     context: Context,
+    isMediaUploading: Boolean = false,
     onDismissRequest: () -> Unit,
     onSendMedia: (Uri, String, String?) -> Unit
 ) {
@@ -366,6 +369,7 @@ fun MediaPreviewDialog(
     MediaPreviewDialog(
         selectedFiles = listOf(singleFile),
         context = context,
+        isMediaUploading = isMediaUploading,
         onDismissRequest = onDismissRequest,
         onSendMedia = { files, caption, _ ->
             val first = files.firstOrNull()

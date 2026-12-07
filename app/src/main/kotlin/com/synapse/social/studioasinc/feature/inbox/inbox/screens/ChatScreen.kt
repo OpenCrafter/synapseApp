@@ -175,7 +175,7 @@ val currentUserId = currentUserIdState ?: ""
     val chatMessageCornerRadius by viewModel.chatMessageCornerRadius.collectAsState()
     val chatAvatarDisabled by viewModel.chatAvatarDisabled.collectAsState()
     val isDeletingChat by viewModel.isDeletingChat.collectAsState()
-    val isMediaUploading = viewModel.isMediaUploading
+    val isMediaUploading by viewModel.isMediaUploading.collectAsState(initial = false)
     val wordEffects by viewModel.wordEffects.collectAsState(emptyList())
 
     val participantAvatarUrl = participantProfile?.avatar
@@ -985,6 +985,7 @@ val currentUserId = currentUserIdState ?: ""
                             initialParticipantName = initialParticipantName
                         ),
                         fontScale = chatFontScale,
+                        isMediaUploading = isMediaUploading,
                         getLinkMetadataUseCase = linkPreviewViewModel.getLinkMetadataUseCase,
                         context = context,
                         voiceState = voiceState,
@@ -1366,6 +1367,7 @@ val currentUserId = currentUserIdState ?: ""
             MediaPreviewDialog(
                 selectedFiles = files,
                 context = context,
+                isMediaUploading = isMediaUploading,
                 onDismissRequest = {
                     if (!isMediaUploading) selectedMediaFiles = null
                 },
