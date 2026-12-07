@@ -54,6 +54,8 @@ class RequestAccountInfoViewModel @Inject constructor(application: Application) 
     private val _uiState = MutableStateFlow(RequestAccountInfoUiState())
     val uiState: StateFlow<RequestAccountInfoUiState> = _uiState.asStateFlow()
 
+    /** Guards against duplicate concurrent report requests from rapid taps. */
+    private val isRequestingReport = AtomicBoolean(false)
     /** Guards against duplicate concurrent auto-report toggle requests from rapid taps. */
     private val isTogglingAutoReport = AtomicBoolean(false)
 
@@ -109,6 +111,8 @@ class RequestAccountInfoViewModel @Inject constructor(application: Application) 
     }
 
     fun requestReport() {
+        // Guard against duplicate concurrent report requests from rapid taps.
+        if (!isRequestingReport.compareAndSet(false, true)) return
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(status = RequestStatus.Processing)
 
@@ -129,6 +133,8 @@ class RequestAccountInfoViewModel @Inject constructor(application: Application) 
                     status = RequestStatus.Idle,
                     error = "Failed to request report. Please try again."
                 )
+            } finally {
+                isRequestingReport.set(false)
             }
         }
     }
