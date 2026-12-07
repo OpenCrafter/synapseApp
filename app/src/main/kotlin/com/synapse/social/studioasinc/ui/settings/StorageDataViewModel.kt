@@ -99,6 +99,8 @@ class StorageDataViewModel(
     }
 
     fun setAutoDownloadRule(networkType: String, mediaTypes: Set<MediaType>) {
+        // Guard against duplicate concurrent auto-download rule writes from rapid taps.
+        if (_autoDownloadRuleStatus.value == AutoDownloadRuleStatus.Saving) return
         _autoDownloadRuleStatus.value = AutoDownloadRuleStatus.Saving
         viewModelScope.launch {
             try {
