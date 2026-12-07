@@ -1446,33 +1446,43 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
             _createFolderSaveStatus.value = CreateFolderSaveStatus.Failure
             return onResult(false)
         }
+        // Guard against duplicate concurrent folder-creation requests from rapid taps.
+        if (_createFolderSaveStatus.value == CreateFolderSaveStatus.Saving) return onResult(false)
         _createFolderSaveStatus.value = CreateFolderSaveStatus.Saving
         viewModelScope.launch {
-            val newFolder = ChatFolder(
-                id = UUID.randomUUID().toString(),
-                name = cleanName,
-                includedChatIds = listOf(chatId)
-            )
-            // Putting the chat in the new folder means taking it out of the others, exactly as
-            // assignCurrentChatToFolder does, so the two paths cannot disagree about where a chat
-            // lives.
-            val leaving = chatFolders.value.map { folder ->
-                val wasIncluded = chatId in folder.includedChatIds
-                folder.copy(
-                    includedChatIds = folder.includedChatIds - chatId,
-                    excludedChatIds = if (wasIncluded) {
-                        (folder.excludedChatIds + chatId).distinct()
-                    } else {
-                        folder.excludedChatIds
-                    }
+            try {
+                val newFolder = ChatFolder(
+                    id = UUID.randomUUID().toString(),
+                    name = cleanName,
+                    includedChatIds = listOf(chatId)
                 )
+                // Putting the chat in the new folder means taking it out of the others, exactly as
+                // assignCurrentChatToFolder does, so the two paths cannot disagree about where a chat
+                // lives.
+                val leaving = chatFolders.value.map { folder ->
+                    val wasIncluded = chatId in folder.includedChatIds
+                    folder.copy(
+                        includedChatIds = folder.includedChatIds - chatId,
+                        excludedChatIds = if (wasIncluded) {
+                            (folder.excludedChatIds + chatId).distinct()
+                        } else {
+                            folder.excludedChatIds
+                        }
+                    )
+                }
+                val success = persistChatFolders(leaving + newFolder)
+                _createFolderSaveStatus.value = if (success) CreateFolderSaveStatus.Success else CreateFolderSaveStatus.Failure
+                if (!success) {
+                    _error.value = "Failed to create folder"
+                }
+                onResult(success)
+            } finally {
+                // Reset the guard flag if still Saving (coroutine cancelled or threw before
+                // setting Success/Failure), so the user can retry.
+                if (_createFolderSaveStatus.value == CreateFolderSaveStatus.Saving) {
+                    _createFolderSaveStatus.value = CreateFolderSaveStatus.Idle
+                }
             }
-            val success = persistChatFolders(leaving + newFolder)
-            _createFolderSaveStatus.value = if (success) CreateFolderSaveStatus.Success else CreateFolderSaveStatus.Failure
-            if (!success) {
-                _error.value = "Failed to create folder"
-            }
-            onResult(success)
         }
     }
 
