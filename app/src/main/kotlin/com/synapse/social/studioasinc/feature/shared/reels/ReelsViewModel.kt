@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import kotlin.math.max
 
@@ -57,6 +58,8 @@ class ReelsViewModel @Inject constructor(
     // Creator IDs with a block request currently in flight. Prevents duplicate concurrent block
     // requests when the user taps Block repeatedly while the first is still in flight.
     private val inFlightBlockCreatorIds = mutableSetOf<String>()
+    /** Atomic in-flight guard for loadMoreReels() against rapid-tap duplicate requests (TOCTOU on isLoadMoreLoading). */
+    private val isLoadMoreInFlight = AtomicBoolean(false)
 
     private val _uiState = MutableStateFlow(ReelsUiState())
     val uiState: StateFlow<ReelsUiState> = _uiState.asStateFlow()
@@ -95,30 +98,42 @@ class ReelsViewModel @Inject constructor(
     }
 
     fun loadMoreReels() {
+        // Atomic in-flight guard: close the TOCTOU window where two rapid taps both read
+        // isLoadMoreLoading == false before either coroutine sets it, firing duplicate
+        // load-more requests.
+        if (!isLoadMoreInFlight.compareAndSet(false, true)) return
+
         val currentState = _uiState.value
-        if (currentState.isLoadMoreLoading || currentState.isEndReached || currentState.isLoading) return
+        if (currentState.isEndReached || currentState.isLoading) {
+            isLoadMoreInFlight.set(false)
+            return
+        }
 
         viewModelScope.launch {
             _uiState.update { it.copy(isLoadMoreLoading = true) }
-            val nextPage = currentPage + 1
-            val result = reelRepository.getReels(nextPage, pageSize)
-            result.onSuccess { newReels ->
-                if (newReels.isEmpty()) {
-                    _uiState.update { it.copy(isEndReached = true, isLoadMoreLoading = false) }
-                } else {
-                    currentPage = nextPage
-                    _uiState.update { state ->
-                        val existingIds = state.reels.map { it.id }.toSet()
-                        val uniqueNewReels = newReels.filter { it.id !in existingIds }
-                        state.copy(
-                            reels = state.reels + uniqueNewReels,
-                            isLoadMoreLoading = false,
-                            isEndReached = newReels.size < pageSize
-                        )
+            try {
+                val nextPage = currentPage + 1
+                val result = reelRepository.getReels(nextPage, pageSize)
+                result.onSuccess { newReels ->
+                    if (newReels.isEmpty()) {
+                        _uiState.update { it.copy(isEndReached = true, isLoadMoreLoading = false) }
+                    } else {
+                        currentPage = nextPage
+                        _uiState.update { state ->
+                            val existingIds = state.reels.map { it.id }.toSet()
+                            val uniqueNewReels = newReels.filter { it.id !in existingIds }
+                            state.copy(
+                                reels = state.reels + uniqueNewReels,
+                                isLoadMoreLoading = false,
+                                isEndReached = newReels.size < pageSize
+                            )
+                        }
                     }
+                }.onFailure { e ->
+                    _uiState.update { it.copy(error = e.message, isLoadMoreLoading = false) }
                 }
-            }.onFailure { e ->
-                _uiState.update { it.copy(error = e.message, isLoadMoreLoading = false) }
+            } finally {
+                isLoadMoreInFlight.set(false)
             }
         }
     }
