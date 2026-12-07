@@ -29,6 +29,9 @@ class StorageDataViewModel(
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
+    private val _isSavingAutoDownloadRule = MutableStateFlow(false)
+    val isSavingAutoDownloadRule: StateFlow<Boolean> = _isSavingAutoDownloadRule.asStateFlow()
+
     private val _isClearingCache = MutableStateFlow(false)
 
     private val _error = MutableStateFlow<String?>(null)
@@ -100,10 +103,12 @@ class StorageDataViewModel(
 
     fun setAutoDownloadRule(networkType: String, mediaTypes: Set<MediaType>) {
         // Guard against duplicate concurrent auto-download rule save requests from rapid taps.
-        if (_isLoading.value) return
+        if (_isSavingAutoDownloadRule.value) return
         // Mark saving synchronously before launching so a near-simultaneous second tap cannot
         // pass the guard before the flag is raised (TOCTOU). Matches setMediaUploadQuality/setUseLessDataCalls.
-        _isLoading.value = true
+        // Uses a dedicated flag instead of sharing _isLoading with calculateCacheSize() so an
+        // in-flight cache calculation does not silently block a user's save tap.
+        _isSavingAutoDownloadRule.value = true
         _autoDownloadRuleStatus.value = AutoDownloadRuleStatus.Saving
         viewModelScope.launch {
             try {
@@ -112,7 +117,12 @@ class StorageDataViewModel(
             } catch (e: Exception) {
                 _autoDownloadRuleStatus.value = AutoDownloadRuleStatus.Failure(e.message ?: "Failed to save auto-download rule")
             } finally {
-                _isLoading.value = false
+                _isSavingAutoDownloadRule.value = false
+                // Defensive: if status is still Saving (e.g. coroutine cancelled before catch ran),
+                // reset it to Idle so the UI isn't stuck in a permanent Saving state.
+                if (_autoDownloadRuleStatus.value is AutoDownloadRuleStatus.Saving) {
+                    _autoDownloadRuleStatus.value = AutoDownloadRuleStatus.Idle
+                }
             }
         }
     }
