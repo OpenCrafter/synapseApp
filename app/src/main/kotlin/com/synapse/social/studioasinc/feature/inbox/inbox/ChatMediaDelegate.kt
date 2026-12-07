@@ -17,7 +17,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import java.time.Instant
+import com.synapse.social.studioasinc.shared.util.TimeProvider
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
@@ -104,7 +104,7 @@ class ChatMediaDelegate(
             mediaUrl = audioFile.absolutePath,
             messageType = MessageType.AUDIO,
             deliveryStatus = DeliveryStatus.SENDING,
-            createdAt = Instant.now().toString(),
+            createdAt = TimeProvider.nowInstant().toString(),
             attachments = listOf(audioAttachment),
             replyToId = selectedReplyToId
         )
@@ -207,7 +207,7 @@ class ChatMediaDelegate(
                 content = "Sending...",
                 messageType = type,
                 deliveryStatus = DeliveryStatus.SENDING,
-                createdAt = Instant.now().toString(),
+                createdAt = TimeProvider.nowInstant().toString(),
                 replyToId = replyToId
             )
             onOptimisticMessageAdded(newMessage, tempId)
@@ -276,7 +276,7 @@ class ChatMediaDelegate(
                 mediaUrl = filePath,
                 messageType = type,
                 deliveryStatus = DeliveryStatus.SENDING,
-                createdAt = Instant.now().toString(),
+                createdAt = TimeProvider.nowInstant().toString(),
                 replyToId = replyToId
             )
             onOptimisticMessageAdded(newMessage, tempId)
@@ -364,7 +364,7 @@ class ChatMediaDelegate(
                 content = if (!caption.isNullOrBlank()) caption else "",
                 messageType = MessageType.MEDIA_GROUP,
                 deliveryStatus = DeliveryStatus.SENDING,
-                createdAt = Instant.now().toString(),
+                createdAt = TimeProvider.nowInstant().toString(),
                 attachments = currentAttachments,
                 mediaGroupId = batchMediaGroupId,
                 replyToId = replyToId
