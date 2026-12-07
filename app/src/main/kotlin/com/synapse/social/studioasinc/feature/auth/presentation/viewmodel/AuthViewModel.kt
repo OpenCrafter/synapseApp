@@ -142,6 +142,8 @@ class AuthViewModel @Inject constructor(
             return
         }
 
+        if (state.isLoading) return
+
         viewModelScope.launch {
             _uiState.value = state.copy(isLoading = true, generalError = null, isErrorDismissed = false)
             signInUseCase(state.email, state.password).fold(
