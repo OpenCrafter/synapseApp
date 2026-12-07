@@ -57,9 +57,20 @@ class PasskeysViewModel @Inject constructor(
     }
 
     fun addPasskey() {
-        // Guard against duplicate concurrent passkey-add requests from rapid taps.
-        if (_uiState.value.isAdding) return
-        _uiState.update { it.copy(isAdding = true, error = null) }
+        // Atomically check-and-set the in-flight flag before launching the coroutine to avoid
+        // a TOCTOU race where two rapid taps both pass the check before either sets the flag.
+        var alreadyAdding = false
+        _uiState.update { state ->
+            if (state.isAdding) {
+                alreadyAdding = true
+                state
+            } else {
+                alreadyAdding = false
+                state.copy(isAdding = true, error = null)
+            }
+        }
+        if (alreadyAdding) return
+
         val deviceName = deviceInfoProvider.getDeviceModel()
         viewModelScope.launch {
             addPasskeyUseCase(deviceName)
