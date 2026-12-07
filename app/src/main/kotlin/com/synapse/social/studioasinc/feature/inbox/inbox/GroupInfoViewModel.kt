@@ -760,7 +760,6 @@ class GroupInfoViewModel @Inject constructor(
             } finally {
                 _uiState.value = _uiState.value.copy(isLeaving = false)
                 isLeavingGuard.set(false)
-                _uiState.update { it.copy(isLeaving = false) }
             }
         }
     }
@@ -789,7 +788,6 @@ class GroupInfoViewModel @Inject constructor(
             } finally {
                 _uiState.value = _uiState.value.copy(isDeleting = false)
                 isDeletingGuard.set(false)
-                _uiState.update { it.copy(isDeleting = false) }
             }
         }
     }
@@ -820,7 +818,6 @@ class GroupInfoViewModel @Inject constructor(
             } finally {
                 _uiState.value = _uiState.value.copy(isReporting = false)
                 isReportingGuard.set(false)
-                _uiState.update { it.copy(isReporting = false) }
             }
         }
     }
