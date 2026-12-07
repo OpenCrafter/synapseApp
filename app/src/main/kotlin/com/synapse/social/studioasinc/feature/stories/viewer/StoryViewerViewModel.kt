@@ -66,6 +66,10 @@ class StoryViewerViewModel @Inject constructor(
     private var progressJob: Job? = null
     private val defaultStoryDuration = 5000L
     private val progressUpdateInterval = 50L
+    // Tracks story IDs with a markAsSeen request in flight, scoped per story so that a rapid
+    // tap on one story never blocks marking another story as seen. Set before the coroutine
+    // launches to avoid a TOCTOU race; cleared on both success and failure.
+    private val inFlightMarkAsSeenIds = MutableStateFlow<Set<String>>(emptySet())
 
     fun loadStories(userId: String) {
         _uiState.update { it.copy(isLoading = true) }
@@ -304,8 +308,17 @@ class StoryViewerViewModel @Inject constructor(
     fun markAsSeen(storyId: String?) {
         if (storyId == null) return
         val currentUserId = authRepository.getCurrentUserId() ?: return
+        // Guard against duplicate concurrent markAsSeen requests from rapid taps on the same story.
+        if (inFlightMarkAsSeenIds.value.contains(storyId)) return
+        // Mark in flight synchronously before launching to prevent a TOCTOU race where two
+        // rapid taps both pass the guard before either records the ID.
+        inFlightMarkAsSeenIds.value = inFlightMarkAsSeenIds.value + storyId
         viewModelScope.launch {
-            storyRepository.markAsSeen(storyId, currentUserId)
+            try {
+                storyRepository.markAsSeen(storyId, currentUserId)
+            } finally {
+                inFlightMarkAsSeenIds.value = inFlightMarkAsSeenIds.value - storyId
+            }
         }
     }
 
