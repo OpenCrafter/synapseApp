@@ -98,6 +98,12 @@ class ChatMessagingDelegate(
     // both success and failure.
     private val inFlightDeleteIds = MutableStateFlow<Set<String>>(emptySet())
 
+    // Message IDs with a single-message delete-for-me operation currently in flight. Scoped per
+    // message so that a rapid tap on one message's delete-for-me never blocks deletes on a
+    // different message. Set synchronously before the coroutine launches to avoid a TOCTOU race;
+    // cleared on both success and failure.
+    private val inFlightDeleteForMeIds = MutableStateFlow<Set<String>>(emptySet())
+
     private val paginationCursorLock = Any()
     private var _oldestLoadedPageMessage: Message? = null
 
@@ -439,15 +445,26 @@ class ChatMessagingDelegate(
         onError: (String?) -> Unit = {},
         onSuccess: () -> Unit = {}
     ) {
+        // Guard against rapid-tap duplicate delete-for-me requests: ignore a second delete on the
+        // same message while its deletion is in flight. Other messages remain deletable.
+        if (inFlightDeleteForMeIds.value.contains(messageId)) return
+        // Mark in flight synchronously before launching so a near-simultaneous second tap cannot
+        // pass the guard before the coroutine sets the marker (TOCTOU).
+        inFlightDeleteForMeIds.value = inFlightDeleteForMeIds.value + messageId
         viewModelScope.launch {
-            deleteMessageForMeUseCase(messageId)
-                .onSuccess {
-                    removeMessages(setOf(messageId))
-                    onSuccess()
-                }
-                .onFailure { e ->
-                    onError(e.message ?: "Failed to delete message")
-                }
+            try {
+                deleteMessageForMeUseCase(messageId)
+                    .onSuccess {
+                        removeMessages(setOf(messageId))
+                        onSuccess()
+                    }
+                    .onFailure { e ->
+                        onError(e.message ?: "Failed to delete message")
+                    }
+            } finally {
+                // Always clear the in-flight marker so the user can retry after success or failure.
+                inFlightDeleteForMeIds.value = inFlightDeleteForMeIds.value - messageId
+            }
         }
     }
 
