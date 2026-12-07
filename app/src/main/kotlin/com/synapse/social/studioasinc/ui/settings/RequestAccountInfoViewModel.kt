@@ -18,6 +18,7 @@ import javax.inject.Inject
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 
 
 sealed class RequestStatus {
@@ -52,6 +53,9 @@ class RequestAccountInfoViewModel @Inject constructor(application: Application) 
 
     private val _uiState = MutableStateFlow(RequestAccountInfoUiState())
     val uiState: StateFlow<RequestAccountInfoUiState> = _uiState.asStateFlow()
+
+    /** Guards against duplicate concurrent auto-report toggle requests from rapid taps. */
+    private val isTogglingAutoReport = AtomicBoolean(false)
 
     init {
         loadSettings()
@@ -88,6 +92,8 @@ class RequestAccountInfoViewModel @Inject constructor(application: Application) 
     }
 
     fun toggleAutoReport(enabled: Boolean) {
+        // Guard against duplicate concurrent auto-report toggle requests from rapid taps.
+        if (!isTogglingAutoReport.compareAndSet(false, true)) return
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isAutoReportToggling = true)
             try {
@@ -97,6 +103,7 @@ class RequestAccountInfoViewModel @Inject constructor(application: Application) 
                 settingsDataStore.setChannelsReportsAutoCreate(enabled)
             } finally {
                 _uiState.value = _uiState.value.copy(isAutoReportToggling = false)
+                isTogglingAutoReport.set(false)
             }
         }
     }
