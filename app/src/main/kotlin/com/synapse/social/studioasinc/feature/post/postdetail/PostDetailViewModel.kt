@@ -377,9 +377,21 @@ class PostDetailViewModel @Inject constructor(
 
     fun deleteComment(commentId: String) {
         // Guard against duplicate concurrent delete requests from rapid taps on the same comment.
-        if (_uiState.value.commentActionsLoading.contains(commentId)) return
+        // Atomically check-and-set the in-flight flag before launching the coroutine to avoid
+        // a TOCTOU race where two rapid taps both pass the check before either sets the flag.
+        var alreadyDeleting = false
+        _uiState.update { state ->
+            if (state.commentActionsLoading.contains(commentId)) {
+                alreadyDeleting = true
+                state
+            } else {
+                alreadyDeleting = false
+                state.copy(commentActionsLoading = state.commentActionsLoading + commentId)
+            }
+        }
+        if (alreadyDeleting) return
+
         viewModelScope.launch {
-            _uiState.update { it.copy(commentActionsLoading = it.commentActionsLoading + commentId) }
             commentRepository.deleteComment(commentId).onSuccess {
                 refreshComments()
                 invalidateComments()
