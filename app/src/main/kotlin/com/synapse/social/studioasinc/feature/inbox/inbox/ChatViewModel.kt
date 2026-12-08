@@ -1430,6 +1430,8 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
             _createFolderSaveStatus.value = CreateFolderSaveStatus.Failure
             return onResult(false)
         }
+        // Guard against duplicate concurrent folder-create requests from rapid taps.
+        if (_createFolderSaveStatus.value == CreateFolderSaveStatus.Saving) return
         _createFolderSaveStatus.value = CreateFolderSaveStatus.Saving
         viewModelScope.launch {
             val newFolder = ChatFolder(
