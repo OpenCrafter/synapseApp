@@ -51,17 +51,35 @@ class EmailVerificationViewModel @Inject constructor(
 
     fun onResendVerificationEmail() {
         val state = _uiState.value as? AuthUiState.EmailVerification ?: return
-        if (!state.canResend) return
+        if (!state.canResend || state.isLoading) return
+
+        // Mark loading synchronously before launching to prevent a TOCTOU race where two
+        // rapid taps both pass the canResend guard before either sets isLoading. Setting
+        // isLoading here (before launch) makes a second tap see isLoading == true and
+        // return early, matching the guard pattern used in ForgotPasswordViewModel,
+        // ResetPasswordViewModel, and AuthViewModel.
+        _uiState.value = state.copy(isLoading = true)
 
         viewModelScope.launch {
-            _uiState.value = state.copy(isLoading = true)
             resendVerificationEmailUseCase(state.email).fold(
                 onSuccess = {
-                    _uiState.value = state.copy(isLoading = false, isResent = true)
-                    startResendCooldown()
+                    // Re-read live state instead of closing over the pre-launch `state` snapshot,
+                    // so the committed UI state does not resurrect `canResend = true` ahead of the
+                    // cooldown that `startResendCooldown()` is about to start (reopening the TOCTOU race).
+                    val current = _uiState.value as? AuthUiState.EmailVerification
+                    if (current != null) {
+                        _uiState.value = current.copy(isLoading = false, isResent = true, canResend = false)
+                        startResendCooldown()
+                    }
                 },
                 onFailure = { error ->
-                    _uiState.value = state.copy(isLoading = false)
+                    // Re-read live state instead of closing over the pre-launch `state` snapshot,
+                    // so the committed UI state reflects the current `isLoading`/`canResend` values
+                    // and does not resurrect a stale `canResend = true` ahead of the cooldown.
+                    val current = _uiState.value as? AuthUiState.EmailVerification
+                    if (current != null) {
+                        _uiState.value = current.copy(isLoading = false)
+                    }
                     viewModelScope.launch { UiEventManager.emit(UiEvent.Error(error.message ?: "Error")) }
                 }
             )
