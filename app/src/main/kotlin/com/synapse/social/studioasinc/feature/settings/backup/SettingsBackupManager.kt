@@ -22,7 +22,7 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.security.MessageDigest
-import java.time.Instant
+import com.synapse.social.studioasinc.shared.util.TimeProvider
 import javax.inject.Inject
 import javax.inject.Singleton
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -562,5 +562,5 @@ private data class CloudBackupRecord(
 private data class CloudBackupWrite(
     @SerialName("user_id") val userId: String,
     @SerialName("backup_json") val backup: SettingsBackup,
-    @SerialName("updated_at") val updatedAt: String = Instant.now().toString()
+    @SerialName("updated_at") val updatedAt: String = TimeProvider.nowInstant().toString()
 )
