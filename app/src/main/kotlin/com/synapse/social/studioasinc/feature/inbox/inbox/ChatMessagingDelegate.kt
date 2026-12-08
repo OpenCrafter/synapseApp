@@ -276,6 +276,7 @@ class ChatMessagingDelegate(
                     }
                 }
             }
+            }
             finally {
                 inFlightSendChatIds.value = inFlightSendChatIds.value - chatId
             }
