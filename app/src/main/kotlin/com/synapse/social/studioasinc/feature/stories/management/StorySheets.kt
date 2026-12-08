@@ -26,8 +26,8 @@ import coil3.compose.AsyncImage
 import com.synapse.social.studioasinc.domain.model.StoryReaction
 import com.synapse.social.studioasinc.domain.model.StoryViewWithUser
 import com.synapse.social.studioasinc.domain.model.User
-import java.time.Duration
-import java.time.Instant
+import kotlin.time.Duration
+import kotlin.time.Instant
 import com.synapse.social.studioasinc.shared.util.TimeProvider
 import com.synapse.social.studioasinc.feature.shared.theme.Sizes
 import com.synapse.social.studioasinc.feature.shared.theme.Spacing
