@@ -207,9 +207,9 @@ class AuthViewModel @Inject constructor(
 
         // Guard against duplicate concurrent sign-up requests from rapid taps.
         if (state.isLoading) return
+        _uiState.value = state.copy(isLoading = true, generalError = null, isErrorDismissed = false)
 
         viewModelScope.launch {
-            _uiState.value = state.copy(isLoading = true, generalError = null, isErrorDismissed = false)
             signUpUseCase(state.email, state.password, state.username).fold(
                 onSuccess = {
                     _uiState.value = state.copy(isLoading = false, showSuccessDialog = true)
