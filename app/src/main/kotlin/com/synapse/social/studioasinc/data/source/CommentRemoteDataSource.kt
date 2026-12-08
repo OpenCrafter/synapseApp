@@ -4,6 +4,7 @@ import android.util.Log
 import com.synapse.social.studioasinc.domain.model.CommentWithUser
 import com.synapse.social.studioasinc.domain.model.UserProfile
 import com.synapse.social.studioasinc.domain.model.UserStatus
+import com.synapse.social.studioasinc.shared.util.TimeProvider
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
@@ -178,8 +179,8 @@ class CommentRemoteDataSource @Inject constructor(
             put("in_reply_to_post_id", parentCommentId ?: postId)
             put("root_post_id", rootPostId)
             put("post_type", "TEXT")
-            put("created_at", java.time.Instant.now().toString())
-            put("updated_at", java.time.Instant.now().toString())
+            put("created_at", TimeProvider.nowInstant().toString())
+            put("updated_at", TimeProvider.nowInstant().toString())
             put("reply_to_usernames", buildJsonArray { replyToUsernames.forEach { add(it) } })
         }
 
@@ -196,8 +197,8 @@ class CommentRemoteDataSource @Inject constructor(
             .update({
                 set("post_text", newContent)
                 set("is_edited", true)
-                set("edited_at", java.time.Instant.now().toString())
-                set("updated_at", java.time.Instant.now().toString())
+                set("edited_at", TimeProvider.nowInstant().toString())
+                set("updated_at", TimeProvider.nowInstant().toString())
             }) {
                 filter { eq("id", commentId) }
                 select(Columns.raw(POST_COLUMNS))
@@ -210,7 +211,7 @@ class CommentRemoteDataSource @Inject constructor(
         client.from("posts")
             .update({
                 set("is_deleted", true)
-                set("deleted_at", java.time.Instant.now().toString())
+                set("deleted_at", TimeProvider.nowInstant().toString())
             }) {
                 filter { eq("id", commentId) }
             }
@@ -229,7 +230,7 @@ class CommentRemoteDataSource @Inject constructor(
                 put("target_id", commentId)
                 put("target_type", "comment")
                 put("reason", reason)
-                put("created_at", java.time.Instant.now().toString())
+                put("created_at", TimeProvider.nowInstant().toString())
             })
     }
 
