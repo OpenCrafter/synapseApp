@@ -29,7 +29,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import java.time.Instant
+import com.synapse.social.studioasinc.shared.util.TimeProvider
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.coroutines.CancellationException
@@ -106,7 +106,7 @@ class StoryRepositoryImpl @Inject constructor(
     }
 
     override suspend fun hasActiveStory(userId: String): Result<Boolean> = try {
-        val now = Instant.now().toString()
+        val now = TimeProvider.nowInstant().toString()
 
         val count = client.from(TABLE_STORIES).select {
             filter {
@@ -126,7 +126,7 @@ class StoryRepositoryImpl @Inject constructor(
     override fun getActiveStories(currentUserId: String): Flow<List<StoryWithUser>> = refreshTrigger.flatMapLatest {
         flow {
             try {
-            val now = Instant.now().toString()
+            val now = TimeProvider.nowInstant().toString()
 
 
             val followingList = try {
@@ -238,7 +238,7 @@ class StoryRepositoryImpl @Inject constructor(
     }
 
     override suspend fun getUserStories(userId: String): Result<List<Story>> = try {
-        val now = Instant.now().toString()
+        val now = TimeProvider.nowInstant().toString()
 
         val stories = client.from(TABLE_STORIES)
             .select(columns = Columns.raw("*")) {
@@ -290,7 +290,7 @@ class StoryRepositoryImpl @Inject constructor(
         } ?: throw Exception("Media upload failed")
 
 
-        val now = Instant.now()
+        val now = TimeProvider.nowInstant()
         val expiresAt = now.plusSeconds(24 * 60 * 60)
 
 
