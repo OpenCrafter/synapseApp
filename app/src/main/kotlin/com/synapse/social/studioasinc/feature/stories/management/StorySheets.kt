@@ -353,10 +353,10 @@ private fun formatTimeAgo(timestamp: String?): String {
         val duration = now - instant
 
         when {
-            duration.toMinutes() < 1 -> "Just now"
-            duration.toMinutes() < 60 -> "${duration.toMinutes()}m"
-            duration.toHours() < 24 -> "${duration.toHours()}h"
-            else -> "${duration.toDays()}d"
+            duration.inWholeMinutes < 1 -> "Just now"
+            duration.inWholeMinutes < 60 -> "${duration.inWholeMinutes}m"
+            duration.inWholeHours < 24 -> "${duration.inWholeHours}h"
+            else -> "${duration.inWholeDays}d"
         }
     } catch (e: Exception) {
         ""
