@@ -39,8 +39,8 @@ import com.synapse.social.studioasinc.domain.model.User
 import com.synapse.social.studioasinc.ui.components.ExpressiveLoadingIndicator
 import com.synapse.social.studioasinc.feature.shared.theme.Sizes
 import kotlinx.coroutines.delay
-import java.time.Duration
-import java.time.Instant
+import com.synapse.social.studioasinc.shared.util.TimeProvider
+import kotlin.time.Instant as KotlinInstant
 import com.synapse.social.studioasinc.feature.shared.theme.Spacing
 import com.synapse.social.studioasinc.feature.stories.management.StoryOptionsSheet
 import com.synapse.social.studioasinc.feature.stories.management.StoryReactionsSheet
@@ -663,17 +663,17 @@ fun StoryExpiryCountdown(expiresAt: String) {
 
 private fun calculateRemainingTime(expiresAt: String, context: android.content.Context): String {
     return try {
-        val expiry = Instant.parse(expiresAt)
-        val now = Instant.now()
-        val duration = Duration.between(now, expiry)
-        val minutes = duration.toMinutes()
+        val expiry = KotlinInstant.parse(expiresAt)
+        val now = TimeProvider.nowInstant()
+        val duration = expiry.minus(now)
+        val minutes = duration.inWholeMinutes
 
         when {
             minutes <= 0 -> "Expired"
             minutes < 5 -> context.getString(R.string.story_expiring_soon)
             minutes < 60 -> context.getString(R.string.story_expires_minutes, minutes.toInt())
             else -> {
-                val hours = duration.toHours()
+                val hours = duration.inWholeHours
                 val remMinutes = minutes % 60
                 context.getString(R.string.story_expires_hours_minutes, hours.toInt(), remMinutes.toInt())
             }
@@ -687,15 +687,15 @@ private fun formatTimeAgo(timestamp: String?): String {
     if (timestamp == null) return ""
 
     return try {
-        val instant = Instant.parse(timestamp)
-        val now = Instant.now()
-        val duration = Duration.between(instant, now)
+        val instant = KotlinInstant.parse(timestamp)
+        val now = TimeProvider.nowInstant()
+        val duration = now.minus(instant)
 
         when {
-            duration.toMinutes() < 1 -> "Just now"
-            duration.toMinutes() < 60 -> "${duration.toMinutes()}m"
-            duration.toHours() < 24 -> "${duration.toHours()}h"
-            else -> "${duration.toDays()}d"
+            duration.inWholeMinutes < 1 -> "Just now"
+            duration.inWholeMinutes < 60 -> "${duration.inWholeMinutes}m"
+            duration.inWholeHours < 24 -> "${duration.inWholeHours}h"
+            else -> "${duration.inWholeDays}d"
         }
     } catch (e: Exception) {
         ""
