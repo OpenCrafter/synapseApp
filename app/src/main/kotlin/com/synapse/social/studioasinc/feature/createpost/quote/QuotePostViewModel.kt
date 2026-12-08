@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 data class QuotePostUiState(
@@ -33,6 +34,8 @@ class QuotePostViewModel @Inject constructor(
     val uiState: StateFlow<QuotePostUiState> = _uiState.asStateFlow()
 
     private val postId: String = savedStateHandle.toRoute<AppDestination.QuotePost>().postId
+    /** Guard against rapid-tap duplicate quote-post requests from concurrent rapid taps. */
+    private val isQuoting = AtomicBoolean(false)
 
     init {
         loadPost()
@@ -58,27 +61,32 @@ class QuotePostViewModel @Inject constructor(
     }
 
     fun quotePost(text: String) {
-        // Guard against rapid-tap duplicate requests: ignore a second submit while a quote
-        // operation is already in flight. The flag is checked before launching so concurrent
-        // calls cannot slip through the check-then-launch window.
-        if (_uiState.value.isLoading) return
+        // Guard against rapid-tap duplicate quote-post requests: ignore a second submit while a
+        // quote operation is already in flight. Atomic compare-and-set prevents TOCTOU races where
+        // two taps both pass a non-atomic check before either flag is raised.
+        if (!isQuoting.compareAndSet(false, true)) return
 
         _uiState.value = _uiState.value.copy(isLoading = true)
 
         viewModelScope.launch {
-            quotePostUseCase(postId, text)
-                .onSuccess {
-                    _uiState.value = _uiState.value.copy(
-                        isSuccess = true,
-                        isLoading = false
-                    )
-                }
-                .onFailure { error ->
-                    _uiState.value = _uiState.value.copy(
-                        error = error.message ?: "Failed to quote post",
-                        isLoading = false
-                    )
-                }
+            try {
+                quotePostUseCase(postId, text)
+                    .onSuccess {
+                        _uiState.value = _uiState.value.copy(
+                            isSuccess = true,
+                            isLoading = false
+                        )
+                    }
+                    .onFailure { error ->
+                        _uiState.value = _uiState.value.copy(
+                            error = error.message ?: "Failed to quote post",
+                            isLoading = false
+                        )
+                    }
+            } finally {
+                // Always clear the guard so the user can retry after success or failure.
+                isQuoting.set(false)
+            }
         }
     }
 }
