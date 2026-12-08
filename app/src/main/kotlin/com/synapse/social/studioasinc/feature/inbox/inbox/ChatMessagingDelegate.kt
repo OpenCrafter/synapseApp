@@ -98,6 +98,11 @@ class ChatMessagingDelegate(
     // both success and failure.
     private val inFlightDeleteIds = MutableStateFlow<Set<String>>(emptySet())
 
+    // Chat IDs with a send operation currently in flight. Scoped per chat so that a rapid tap on
+    // one chat's send button never blocks sends on a different chat. Set synchronously before the
+    // coroutine launches to avoid a TOCTOU race; cleared on both success and failure.
+    private val inFlightSendChatIds = MutableStateFlow<Set<String>>(emptySet())
+
     private val paginationCursorLock = Any()
     private var _oldestLoadedPageMessage: Message? = null
 
@@ -181,8 +186,15 @@ class ChatMessagingDelegate(
         onError: (String?) -> Unit,
         replaceMessageId: String? = null
     ) {
+        // Guard against rapid-tap duplicate send requests: ignore a second send on the same chat
+        // while its send is in flight. Other chats remain sendable.
+        if (inFlightSendChatIds.value.contains(chatId)) return
+        // Mark in flight synchronously before launching so a near-simultaneous second tap cannot
+        // pass the guard before the coroutine sets the marker (TOCTOU).
+        inFlightSendChatIds.value = inFlightSendChatIds.value + chatId
         viewModelScope.launch {
-            val tempId = UUID.randomUUID().toString()
+            try {
+                val tempId = UUID.randomUUID().toString()
             pendingTempIds.update { it + tempId }
 
             val latestTimestamp = _messages.value.lastOrNull()?.createdAt
@@ -263,6 +275,9 @@ class ChatMessagingDelegate(
                         )
                     }
                 }
+            }
+            finally {
+                inFlightSendChatIds.value = inFlightSendChatIds.value - chatId
             }
         }
     }
