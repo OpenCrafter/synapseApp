@@ -13,6 +13,8 @@ import com.synapse.social.studioasinc.shared.domain.usecase.chat.UploadMediaUseC
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.util.UUID
@@ -181,13 +183,17 @@ class ChatMediaDelegate(
         messageType: String,
         caption: String? = null
     ) {
-        // Guard against rapid-tap duplicate media-send requests: ignore a second call for the same
-        // media URL while its send is in flight. Other media remain sendable.
-        if (inFlightUploads.value.contains(mediaUrl)) return
-        inFlightUploads.value = inFlightUploads.value + mediaUrl
-
         val chatId = chatIdProvider() ?: return
         val replyToId = replyToMessageIdProvider()
+
+        // Guard against rapid-tap duplicate media-send requests: ignore a second call for the same
+        // media URL while its send is in flight. Other media remain sendable.
+        var added = false
+        inFlightUploads.update { current ->
+            if (current.contains(mediaUrl)) current
+            else { added = true; current + mediaUrl }
+        }
+        if (!added) return
         val job = viewModelScope.launch {
             val tempId = UUID.randomUUID().toString()
             val type = when (messageType) {
@@ -235,13 +241,17 @@ class ChatMediaDelegate(
         caption: String? = null,
         quality: MediaUploadQuality = MediaUploadQuality.STANDARD
     ) {
-        // Guard against rapid-tap duplicate upload requests: ignore a second call for the same
-        // file while its upload is in flight. Other files remain uploadable.
-        if (inFlightUploads.value.contains(filePath)) return
-        inFlightUploads.value = inFlightUploads.value + filePath
-
         val chatId = chatIdProvider() ?: return
         val replyToId = replyToMessageIdProvider()
+
+        // Guard against rapid-tap duplicate upload requests: ignore a second call for the same
+        // file while its upload is in flight. Other files remain uploadable.
+        var added = false
+        inFlightUploads.update { current ->
+            if (current.contains(filePath)) current
+            else { added = true; current + filePath }
+        }
+        if (!added) return
 
         val job = viewModelScope.launch {
             var uploadPath = filePath
@@ -347,14 +357,18 @@ class ChatMediaDelegate(
             return
         }
 
+        val chatId = chatIdProvider() ?: return
+        val replyToId = replyToMessageIdProvider()
+
         // Guard against rapid-tap duplicate multi-media upload requests: ignore a second call
         // while any of the same files are already being uploaded.
         val fileUris = files.map { (_, pickedFile) -> pickedFile.uri.toString() }.toSet()
-        if (inFlightUploads.value.intersect(fileUris).isNotEmpty()) return
-        inFlightUploads.value = inFlightUploads.value + fileUris
-
-        val chatId = chatIdProvider() ?: return
-        val replyToId = replyToMessageIdProvider()
+        var added = false
+        inFlightUploads.update { current ->
+            if (current.intersect(fileUris).isNotEmpty()) current
+            else { added = true; current + fileUris }
+        }
+        if (!added) return
         val job = viewModelScope.launch {
             val batchMediaGroupId = UUID.randomUUID().toString()
             val tempId = UUID.randomUUID().toString()
@@ -498,5 +512,6 @@ class ChatMediaDelegate(
     fun cleanup() {
         activeUploadJobs.keys.forEach { it.cancel() }
         activeUploadJobs.clear()
+        inFlightUploads.value = emptySet()
     }
 }
