@@ -188,12 +188,13 @@ class ChatMediaDelegate(
 
         // Guard against rapid-tap duplicate media-send requests: ignore a second call for the same
         // media URL while its send is in flight. Other media remain sendable.
-        var added = false
-        inFlightUploads.update { current ->
-            if (current.contains(mediaUrl)) current
-            else { added = true; current + mediaUrl }
+        // Atomic check-and-add (compareAndSet) to prevent duplicate concurrent
+        // media sends without a TOCTOU race between the contains check and the write.
+        while (true) {
+            val current = inFlightUploads.value
+            if (current.contains(mediaUrl)) return
+            if (inFlightUploads.compareAndSet(current, current + mediaUrl)) break
         }
-        if (!added) return
         val job = viewModelScope.launch {
             val tempId = UUID.randomUUID().toString()
             val type = when (messageType) {
@@ -246,12 +247,13 @@ class ChatMediaDelegate(
 
         // Guard against rapid-tap duplicate upload requests: ignore a second call for the same
         // file while its upload is in flight. Other files remain uploadable.
-        var added = false
-        inFlightUploads.update { current ->
-            if (current.contains(filePath)) current
-            else { added = true; current + filePath }
+        // Atomic check-and-add (compareAndSet) to prevent duplicate concurrent
+        // uploads without a TOCTOU race between the contains check and the write.
+        while (true) {
+            val current = inFlightUploads.value
+            if (current.contains(filePath)) return
+            if (inFlightUploads.compareAndSet(current, current + filePath)) break
         }
-        if (!added) return
 
         val job = viewModelScope.launch {
             var uploadPath = filePath
@@ -363,12 +365,13 @@ class ChatMediaDelegate(
         // Guard against rapid-tap duplicate multi-media upload requests: ignore a second call
         // while any of the same files are already being uploaded.
         val fileUris = files.map { (_, pickedFile) -> pickedFile.uri.toString() }.toSet()
-        var added = false
-        inFlightUploads.update { current ->
-            if (current.intersect(fileUris).isNotEmpty()) current
-            else { added = true; current + fileUris }
+        // Atomic check-and-add (compareAndSet) to prevent duplicate concurrent
+        // multi-media uploads without a TOCTOU race between the contains check and the write.
+        while (true) {
+            val current = inFlightUploads.value
+            if (current.intersect(fileUris).isNotEmpty()) return
+            if (inFlightUploads.compareAndSet(current, current + fileUris)) break
         }
-        if (!added) return
         val job = viewModelScope.launch {
             val batchMediaGroupId = UUID.randomUUID().toString()
             val tempId = UUID.randomUUID().toString()
