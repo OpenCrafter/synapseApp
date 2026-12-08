@@ -43,6 +43,10 @@ class ChatMediaDelegate(
     val isMediaUploading: Boolean
         get() = activeUploadJobs.isNotEmpty()
 
+    /** File paths currently being uploaded, used to guard against duplicate concurrent
+     *  upload requests from rapid taps. Scoped per file so different files can upload in parallel. */
+    private val inFlightUploads = MutableStateFlow<Set<String>>(emptySet())
+
     suspend fun uploadAndSendVoiceMessageSuspend(
         audioFile: java.io.File,
         durationMs: Long = 0L,
@@ -177,6 +181,11 @@ class ChatMediaDelegate(
         messageType: String,
         caption: String? = null
     ) {
+        // Guard against rapid-tap duplicate media-send requests: ignore a second call for the same
+        // media URL while its send is in flight. Other media remain sendable.
+        if (inFlightUploads.value.contains(mediaUrl)) return
+        inFlightUploads.value = inFlightUploads.value + mediaUrl
+
         val chatId = chatIdProvider() ?: return
         val replyToId = replyToMessageIdProvider()
         val job = viewModelScope.launch {
@@ -212,7 +221,10 @@ class ChatMediaDelegate(
             }
         }
         activeUploadJobs[job] = Unit
-        job.invokeOnCompletion { activeUploadJobs.remove(job) }
+        job.invokeOnCompletion {
+            activeUploadJobs.remove(job)
+            inFlightUploads.value = inFlightUploads.value - mediaUrl
+        }
     }
 
     fun uploadAndSendMedia(
@@ -223,6 +235,11 @@ class ChatMediaDelegate(
         caption: String? = null,
         quality: MediaUploadQuality = MediaUploadQuality.STANDARD
     ) {
+        // Guard against rapid-tap duplicate upload requests: ignore a second call for the same
+        // file while its upload is in flight. Other files remain uploadable.
+        if (inFlightUploads.value.contains(filePath)) return
+        inFlightUploads.value = inFlightUploads.value + filePath
+
         val chatId = chatIdProvider() ?: return
         val replyToId = replyToMessageIdProvider()
 
@@ -299,7 +316,10 @@ class ChatMediaDelegate(
             }
         }
         activeUploadJobs[job] = Unit
-        job.invokeOnCompletion { activeUploadJobs.remove(job) }
+        job.invokeOnCompletion {
+            activeUploadJobs.remove(job)
+            inFlightUploads.value = inFlightUploads.value - filePath
+        }
     }
 
     fun uploadAndSendMultipleMedia(
@@ -326,6 +346,12 @@ class ChatMediaDelegate(
             )
             return
         }
+
+        // Guard against rapid-tap duplicate multi-media upload requests: ignore a second call
+        // while any of the same files are already being uploaded.
+        val fileUris = files.map { (_, pickedFile) -> pickedFile.uri.toString() }.toSet()
+        if (inFlightUploads.value.intersect(fileUris).isNotEmpty()) return
+        inFlightUploads.value = inFlightUploads.value + fileUris
 
         val chatId = chatIdProvider() ?: return
         val replyToId = replyToMessageIdProvider()
@@ -461,7 +487,12 @@ class ChatMediaDelegate(
             }
         }
         activeUploadJobs[job] = Unit
-        job.invokeOnCompletion { activeUploadJobs.remove(job) }
+        job.invokeOnCompletion {
+            activeUploadJobs.remove(job)
+            fileUris.forEach { uri ->
+                inFlightUploads.value = inFlightUploads.value - uri
+            }
+        }
     }
 
     fun cleanup() {
