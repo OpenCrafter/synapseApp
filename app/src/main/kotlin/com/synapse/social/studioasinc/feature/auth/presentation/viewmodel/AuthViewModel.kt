@@ -494,6 +494,9 @@ class AuthViewModel @Inject constructor(
             return
         }
 
+        // Guard against duplicate concurrent password-reset requests from rapid taps.
+        if (state.isLoading) return
+
         viewModelScope.launch {
             _uiState.value = state.copy(isLoading = true)
             resetPasswordUseCase(state.password, resetToken).fold(
