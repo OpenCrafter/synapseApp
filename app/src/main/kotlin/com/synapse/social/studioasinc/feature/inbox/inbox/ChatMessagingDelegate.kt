@@ -99,9 +99,10 @@ class ChatMessagingDelegate(
     private val inFlightDeleteIds = MutableStateFlow<Set<String>>(emptySet())
 
     // Chat IDs with a send operation currently in flight. Scoped per chat so that a rapid tap on
-    // one chat's send button never blocks sends on a different chat. Set synchronously before the
-    // coroutine launches to avoid a TOCTOU race; cleared on both success and failure.
-    private val inFlightSendChatIds = MutableStateFlow<Set<String>>(emptySet())
+    // one chat's send button never blocks sends on a different chat. Marked atomically via
+    // ConcurrentHashMap.putIfAbsent before the coroutine launches to avoid a TOCTOU race; removed
+    // on both success and failure.
+    private val inFlightSendChatIds = ConcurrentHashMap<String, Unit>()
 
     private val paginationCursorLock = Any()
     private var _oldestLoadedPageMessage: Message? = null
@@ -155,6 +156,7 @@ class ChatMessagingDelegate(
     fun cleanup() {
         clearMessages()
         sendMutexes.clear()
+        inFlightSendChatIds.clear()
     }
 
     fun markAllIncomingAsRead(currentUserId: String) {
@@ -188,10 +190,9 @@ class ChatMessagingDelegate(
     ) {
         // Guard against rapid-tap duplicate send requests: ignore a second send on the same chat
         // while its send is in flight. Other chats remain sendable.
-        if (inFlightSendChatIds.value.contains(chatId)) return
-        // Mark in flight synchronously before launching so a near-simultaneous second tap cannot
-        // pass the guard before the coroutine sets the marker (TOCTOU).
-        inFlightSendChatIds.value = inFlightSendChatIds.value + chatId
+        if (inFlightSendChatIds.putIfAbsent(chatId, Unit) != null) return
+        // Marked in flight atomically above via putIfAbsent; a near-simultaneous second tap cannot
+        // pass the guard because the key is already present (TOCTOU-safe).
         viewModelScope.launch {
             try {
                 val tempId = UUID.randomUUID().toString()
@@ -278,7 +279,7 @@ class ChatMessagingDelegate(
             }
             }
             finally {
-                inFlightSendChatIds.value = inFlightSendChatIds.value - chatId
+                inFlightSendChatIds.remove(chatId)
             }
         }
     }
