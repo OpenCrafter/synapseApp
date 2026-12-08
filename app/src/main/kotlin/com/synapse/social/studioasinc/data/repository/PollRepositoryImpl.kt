@@ -72,12 +72,14 @@ class PollRepositoryImpl @Inject constructor(
             .firstOrNull()
 
         if (existingVote != null) {
-            client.from("poll_votes")
-                .update({
-                    set("option_index", optionIndex)
-                }) {
-                    existingVote.id?.let { id -> filter { eq("id", id) } }
-                }
+            existingVote.id?.let { id ->
+                client.from("poll_votes")
+                    .update({
+                        set("option_index", optionIndex)
+                    }) {
+                        filter { eq("id", id) }
+                    }
+            } ?: return Result.failure(Exception("Vote id missing, cannot update"))
         } else {
             client.from("poll_votes")
                 .insert(PollVote(
