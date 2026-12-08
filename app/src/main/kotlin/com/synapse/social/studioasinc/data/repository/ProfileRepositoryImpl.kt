@@ -184,12 +184,13 @@ class ProfileRepositoryImpl(
                     if (currentUser != null && currentUser.id == actualUserId) {
                         android.util.Log.d("ProfileRepository", "Attempting to create missing profile for current user")
 
+                        val now = TimeProvider.nowInstant().toString()
                         val userMap = mapOf(
                             "uid" to actualUserId,
                             "username" to (currentUser.email?.substringBefore("@") ?: "user"),
                             "email" to (currentUser.email ?: ""),
-                            "created_at" to TimeProvider.nowInstant().toString(),
-                            "join_date" to TimeProvider.nowInstant().toString(),
+                            "created_at" to now,
+                            "join_date" to now,
                             "followers_count" to 0,
                             "following_count" to 0,
                             "posts_count" to 0,
