@@ -51,10 +51,16 @@ class EmailVerificationViewModel @Inject constructor(
 
     fun onResendVerificationEmail() {
         val state = _uiState.value as? AuthUiState.EmailVerification ?: return
-        if (!state.canResend) return
+        if (!state.canResend || state.isLoading) return
+
+        // Mark loading synchronously before launching to prevent a TOCTOU race where two
+        // rapid taps both pass the canResend guard before either sets isLoading. Setting
+        // isLoading here (before launch) makes a second tap see isLoading == true and
+        // return early, matching the guard pattern used in ForgotPasswordViewModel,
+        // ResetPasswordViewModel, and AuthViewModel.
+        _uiState.value = state.copy(isLoading = true)
 
         viewModelScope.launch {
-            _uiState.value = state.copy(isLoading = true)
             resendVerificationEmailUseCase(state.email).fold(
                 onSuccess = {
                     _uiState.value = state.copy(isLoading = false, isResent = true)
