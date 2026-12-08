@@ -350,7 +350,7 @@ private fun formatTimeAgo(timestamp: String?): String {
     return try {
         val instant = Instant.parse(timestamp)
         val now = TimeProvider.nowInstant()
-        val duration = Duration.between(instant, now)
+        val duration = now - instant
 
         when {
             duration.toMinutes() < 1 -> "Just now"
