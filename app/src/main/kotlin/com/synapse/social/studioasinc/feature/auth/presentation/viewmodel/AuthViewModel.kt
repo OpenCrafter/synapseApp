@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import android.net.Uri
 import io.github.aakira.napier.Napier
@@ -64,6 +65,8 @@ class AuthViewModel @Inject constructor(
     private val RESEND_COOLDOWN_SECONDS = 60
     private var usernameCheckJob: Job? = null
     private var resetToken: String = ""
+    // Atomic in-flight guard for sign-up requests, preventing rapid-tap duplicate signUpUseCase calls.
+    private val isSigningUp = AtomicBoolean(false)
 
     fun onEmailChanged(email: String) {
         val isValid = validateEmailUseCase(email) is ValidationResult.Valid
@@ -201,13 +204,18 @@ class AuthViewModel @Inject constructor(
 
         if (state.validationErrors[AuthField.USERNAME] != null) return
 
+        // Guard against duplicate concurrent sign-up requests from rapid taps.
+        if (!isSigningUp.compareAndSet(false, true)) return
+
         viewModelScope.launch {
             _uiState.value = state.copy(isLoading = true, generalError = null, isErrorDismissed = false)
             signUpUseCase(state.email, state.password, state.username).fold(
                 onSuccess = {
+                    isSigningUp.set(false)
                     _uiState.value = state.copy(isLoading = false, showSuccessDialog = true)
                 },
                 onFailure = { error ->
+                    isSigningUp.set(false)
                     _uiState.value = state.copy(
                         isLoading = false,
                         generalError = error.message ?: "Registration failed",
