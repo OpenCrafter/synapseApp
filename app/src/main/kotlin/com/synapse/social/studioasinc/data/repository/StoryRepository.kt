@@ -33,7 +33,6 @@ import com.synapse.social.studioasinc.shared.util.TimeProvider
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.coroutines.CancellationException
-import kotlin.time.hours
 
 interface StoryRepository {
 
@@ -289,10 +288,6 @@ class StoryRepositoryImpl @Inject constructor(
         } catch (e: Exception) {
             null
         } ?: throw Exception("Media upload failed")
-
-
-        val now = TimeProvider.nowInstant()
-        val expiresAt = now + 24.hours
 
 
         val storyData = StoryCreateRequest(
