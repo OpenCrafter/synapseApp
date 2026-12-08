@@ -67,6 +67,8 @@ class AuthViewModel @Inject constructor(
     private var resetToken: String = ""
     // Atomic in-flight guard for password-reset requests, preventing rapid-tap duplicate resetPasswordUseCase calls.
     private val isResettingPassword = AtomicBoolean(false)
+    // Atomic in-flight guard for sign-up requests, preventing rapid-tap duplicate signUpUseCase calls.
+    private val isSigningUp = AtomicBoolean(false)
 
     fun onEmailChanged(email: String) {
         val isValid = validateEmailUseCase(email) is ValidationResult.Valid
@@ -204,13 +206,18 @@ class AuthViewModel @Inject constructor(
 
         if (state.validationErrors[AuthField.USERNAME] != null) return
 
+        // Guard against duplicate concurrent sign-up requests from rapid taps.
+        if (!isSigningUp.compareAndSet(false, true)) return
+
         viewModelScope.launch {
             _uiState.value = state.copy(isLoading = true, generalError = null, isErrorDismissed = false)
             signUpUseCase(state.email, state.password, state.username).fold(
                 onSuccess = {
+                    isSigningUp.set(false)
                     _uiState.value = state.copy(isLoading = false, showSuccessDialog = true)
                 },
                 onFailure = { error ->
+                    isSigningUp.set(false)
                     _uiState.value = state.copy(
                         isLoading = false,
                         generalError = error.message ?: "Registration failed",
