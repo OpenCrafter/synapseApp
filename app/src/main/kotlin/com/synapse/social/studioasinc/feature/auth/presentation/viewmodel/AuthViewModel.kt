@@ -65,6 +65,8 @@ class AuthViewModel @Inject constructor(
     private val RESEND_COOLDOWN_SECONDS = 60
     private var usernameCheckJob: Job? = null
     private var resetToken: String = ""
+    // Atomic in-flight guard for password-reset requests, preventing rapid-tap duplicate resetPasswordUseCase calls.
+    private val isResettingPassword = AtomicBoolean(false)
     // Atomic in-flight guard for sign-up requests, preventing rapid-tap duplicate signUpUseCase calls.
     private val isSigningUp = AtomicBoolean(false)
 
@@ -498,15 +500,20 @@ class AuthViewModel @Inject constructor(
             return
         }
 
+        // Guard against duplicate concurrent password-reset requests from rapid taps.
+        if (!isResettingPassword.compareAndSet(false, true)) return
+
         viewModelScope.launch {
             _uiState.value = state.copy(isLoading = true)
             resetPasswordUseCase(state.password, resetToken).fold(
                 onSuccess = {
+                    isResettingPassword.set(false)
                     _uiState.value = state.copy(isLoading = false)
                     resetToken = ""
                     _navigationEvent.emit(AuthNavigationEvent.NavigateToSignIn)
                 },
                 onFailure = { error ->
+                    isResettingPassword.set(false)
                     _uiState.value = state.copy(
                         isLoading = false,
                         validationErrors = mapOf(AuthField.PASSWORD to error.message)
