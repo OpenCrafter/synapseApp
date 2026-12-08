@@ -48,6 +48,8 @@ class ChatSettingsDelegate(
     }
 
     fun setDisappearingMode(mode: DisappearingMode) {
+        // Guard against duplicate concurrent disappearing-mode change requests from rapid taps.
+        if (_disappearingModeSaveStatus.value == DisappearingModeSaveStatus.Saving) return
         val chatId = currentChatIdProvider() ?: return
         val previousMode = _disappearingMode.value
         _disappearingMode.value = mode
