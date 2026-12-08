@@ -250,9 +250,12 @@ class AuthViewModel @Inject constructor(
              return
          }
 
+         if (!isResettingPassword.compareAndSet(false, true)) return
+
          viewModelScope.launch {
              _uiState.value = state.copy(isLoading = true)
-             sendPasswordResetUseCase(state.email).fold(
+             try {
+                 sendPasswordResetUseCase(state.email).fold(
                  onSuccess = {
                      _uiState.value = state.copy(isLoading = false, isEmailSent = true)
                  },
@@ -263,6 +266,9 @@ class AuthViewModel @Inject constructor(
                   )
               }
              )
+            } finally {
+                isResettingPassword.set(false)
+            }
          }
     }
 
