@@ -105,6 +105,13 @@ class ChatMessagingDelegate(
     // scope cancellation.
     private val inFlightSendChatIds = ConcurrentHashMap<String, Unit>()
 
+    // Message IDs with a single-message delete-for-me operation currently in flight. Scoped per
+    // message so that a rapid tap on one message's delete-for-me never blocks deletes on a
+    // different message. Marked via putIfAbsent before the coroutine launches to make the
+    // guard-and-mark atomic (prevents TOCTOU races); removed in finally on both success and
+    // failure. Also cleared in cleanup() to avoid stale entries after scope cancellation.
+    private val inFlightDeleteForMeIds = ConcurrentHashMap<String, Unit>()
+
     private val paginationCursorLock = Any()
     private var _oldestLoadedPageMessage: Message? = null
 
@@ -158,6 +165,7 @@ class ChatMessagingDelegate(
         clearMessages()
         sendMutexes.clear()
         inFlightSendChatIds.clear()
+        inFlightDeleteForMeIds.clear()
     }
 
     fun markAllIncomingAsRead(currentUserId: String) {
@@ -456,15 +464,23 @@ class ChatMessagingDelegate(
         onError: (String?) -> Unit = {},
         onSuccess: () -> Unit = {}
     ) {
+        // Guard against rapid-tap duplicate delete-for-me requests: ignore a second delete on the
+        // same message while its deletion is in flight. Other messages remain deletable. Uses
+        // putIfAbsent for atomic check-and-set to prevent TOCTOU races.
+        if (inFlightDeleteForMeIds.putIfAbsent(messageId, Unit) != null) return
         viewModelScope.launch {
-            deleteMessageForMeUseCase(messageId)
-                .onSuccess {
-                    removeMessages(setOf(messageId))
-                    onSuccess()
-                }
-                .onFailure { e ->
-                    onError(e.message ?: "Failed to delete message")
-                }
+            try {
+                deleteMessageForMeUseCase(messageId)
+                    .onSuccess {
+                        removeMessages(setOf(messageId))
+                        onSuccess()
+                    }
+                    .onFailure { e ->
+                        onError(e.message ?: "Failed to delete message")
+                    }
+            } finally {
+                inFlightDeleteForMeIds.remove(messageId)
+            }
         }
     }
 
