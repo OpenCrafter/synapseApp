@@ -68,7 +68,7 @@ class QuotePostViewModel @Inject constructor(
 
         _uiState.value = _uiState.value.copy(isLoading = true)
 
-        viewModelScope.launch {
+        val job = viewModelScope.launch {
             try {
                 quotePostUseCase(postId, text)
                     .onSuccess {
@@ -87,6 +87,13 @@ class QuotePostViewModel @Inject constructor(
                 // Always clear the guard so the user can retry after success or failure.
                 isQuoting.set(false)
             }
+        }
+        // If the ViewModel scope is cancelled before the coroutine body ever runs (for example the
+        // user navigates away mid-tap), the finally block above never executes and the guard would
+        // stay raised, silently blocking all future quote-post submissions. Reset it on any
+        // non-normal completion so the user can retry.
+        job.invokeOnCompletion { cause ->
+            if (cause != null) isQuoting.set(false)
         }
     }
 }
