@@ -99,9 +99,10 @@ class ChatMessagingDelegate(
     private val inFlightDeleteIds = MutableStateFlow<Set<String>>(emptySet())
 
     // Chat IDs with a send operation currently in flight. Scoped per chat so that a rapid tap on
-    // one chat's send button never blocks sends on a different chat. Marked atomically via
-    // ConcurrentHashMap.putIfAbsent before the coroutine launches to avoid a TOCTOU race; removed
-    // on both success and failure.
+    // one chat's send button never blocks sends on a different chat. Marked via putIfAbsent before
+    // the coroutine launches to make the guard-and-mark atomic (prevents TOCTOU races); removed in
+    // finally on both success and failure. Also cleared in cleanup() to avoid stale entries after
+    // scope cancellation.
     private val inFlightSendChatIds = ConcurrentHashMap<String, Unit>()
 
     private val paginationCursorLock = Any()
@@ -189,10 +190,9 @@ class ChatMessagingDelegate(
         replaceMessageId: String? = null
     ) {
         // Guard against rapid-tap duplicate send requests: ignore a second send on the same chat
-        // while its send is in flight. Other chats remain sendable.
+        // while its send is in flight. Other chats remain sendable. Uses putIfAbsent for atomic
+        // check-and-set to prevent TOCTOU races under concurrent rapid-tap access.
         if (inFlightSendChatIds.putIfAbsent(chatId, Unit) != null) return
-        // Marked in flight atomically above via putIfAbsent; a near-simultaneous second tap cannot
-        // pass the guard because the key is already present (TOCTOU-safe).
         viewModelScope.launch {
             try {
                 val tempId = UUID.randomUUID().toString()
