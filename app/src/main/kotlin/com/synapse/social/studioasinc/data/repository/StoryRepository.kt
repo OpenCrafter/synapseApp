@@ -291,7 +291,7 @@ class StoryRepositoryImpl @Inject constructor(
 
 
         val now = TimeProvider.nowInstant()
-        val expiresAt = now.plusSeconds(24L * 60 * 60)
+        val expiresAt = now.plus(kotlin.time.Duration.seconds(24L * 60 * 60))
 
 
         val storyData = StoryCreateRequest(
