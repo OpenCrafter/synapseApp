@@ -66,7 +66,7 @@ class EmailVerificationViewModel @Inject constructor(
                     // Re-read live state instead of closing over the pre-launch `state` snapshot,
                     // so the committed UI state does not resurrect `canResend = true` ahead of the
                     // cooldown that `startResendCooldown()` is about to start (reopening the TOCTOU race).
-                    val current = _uiState.value as? AuthUiState.EmailVerification ?: return@onSuccess
+                    val current = _uiState.value as? AuthUiState.EmailVerification ?: return
                     _uiState.value = current.copy(isLoading = false, isResent = true, canResend = false)
                     startResendCooldown()
                 },
