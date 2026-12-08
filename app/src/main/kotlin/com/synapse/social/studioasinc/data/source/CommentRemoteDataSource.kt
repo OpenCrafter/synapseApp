@@ -171,6 +171,7 @@ class CommentRemoteDataSource @Inject constructor(
             MENTION_REGEX.findAll(content).forEach { add(it.groupValues[1]) }
         }.toList()
 
+        val now = TimeProvider.nowInstant()
         val insertData = buildJsonObject {
             put("id", id)
             put("author_uid", userId)
@@ -179,8 +180,8 @@ class CommentRemoteDataSource @Inject constructor(
             put("in_reply_to_post_id", parentCommentId ?: postId)
             put("root_post_id", rootPostId)
             put("post_type", "TEXT")
-            put("created_at", TimeProvider.nowInstant().toString())
-            put("updated_at", TimeProvider.nowInstant().toString())
+            put("created_at", now.toString())
+            put("updated_at", now.toString())
             put("reply_to_usernames", buildJsonArray { replyToUsernames.forEach { add(it) } })
         }
 
@@ -193,12 +194,13 @@ class CommentRemoteDataSource @Inject constructor(
     }
 
     suspend fun updateComment(commentId: String, newContent: String): CommentWithUser? = withContext(Dispatchers.IO) {
+        val now = TimeProvider.nowInstant()
         client.from("posts")
             .update({
                 set("post_text", newContent)
                 set("is_edited", true)
-                set("edited_at", TimeProvider.nowInstant().toString())
-                set("updated_at", TimeProvider.nowInstant().toString())
+                set("edited_at", now.toString())
+                set("updated_at", now.toString())
             }) {
                 filter { eq("id", commentId) }
                 select(Columns.raw(POST_COLUMNS))
