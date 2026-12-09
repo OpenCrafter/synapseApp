@@ -52,7 +52,7 @@ class PollRepositoryImpl @Inject constructor(
             .decodeSingle<PostPollData>()
 
         post.pollEndTime?.let { endTime ->
-            if (Instant.parse(endTime).isBefore(TimeProvider.nowInstant())) {
+            if (Instant.parse(endTime).toEpochMilliseconds() < TimeProvider.nowMillis()) {
                 return Result.failure(Exception("Poll has ended"))
             }
         }
