@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import java.util.concurrent.atomic.AtomicBoolean
 
 @HiltViewModel
 class ForgotPasswordViewModel @Inject constructor(
@@ -29,6 +30,12 @@ class ForgotPasswordViewModel @Inject constructor(
 
     private val _navigationEvent = MutableSharedFlow<AuthNavigationEvent>()
     val navigationEvent: SharedFlow<AuthNavigationEvent> = _navigationEvent.asSharedFlow()
+
+    // Atomic in-flight guard for reset-link requests, preventing rapid-tap duplicate
+    // sendPasswordResetUseCase calls. compareAndSet provides an atomic check-and-set so
+    // two rapid-tap callers cannot both pass the guard and launch duplicate use-case
+    // coroutines. Reset with .set(false) in both success and failure paths.
+    private val isSendingReset = AtomicBoolean(false)
 
     fun onEmailChanged(email: String) {
         val isValid = validateEmailUseCase(email) is ValidationResult.Valid
@@ -44,24 +51,28 @@ class ForgotPasswordViewModel @Inject constructor(
              return
          }
 
-         // Guard against rapid-tap duplicate requests: ignore a second submit while a reset-link
-         // request is already in flight. The flag is checked before launching so concurrent calls
-         // cannot slip through the check-then-launch window.
-         if (state.isLoading) return
+         // Atomic guard against rapid-tap duplicate requests: ignore a second submit while a
+         // reset-link request is already in flight. compareAndSet closes the TOCTOU window so
+         // two rapid taps cannot both launch duplicate sendPasswordResetUseCase coroutines.
+         if (!isSendingReset.compareAndSet(false, true)) return
 
          viewModelScope.launch {
              _uiState.value = state.copy(isLoading = true, generalError = null)
-             sendPasswordResetUseCase(state.email).fold(
-                 onSuccess = {
-                     _uiState.value = state.copy(isLoading = false, isEmailSent = true, generalError = null)
-                 },
-                 onFailure = { error ->
-                     _uiState.value = state.copy(
-                         isLoading = false,
-                         generalError = error.message ?: "Failed to send reset link. Please try again."
-                     )
-                 }
-             )
+             try {
+                 sendPasswordResetUseCase(state.email).fold(
+                     onSuccess = {
+                         _uiState.value = state.copy(isLoading = false, isEmailSent = true, generalError = null)
+                     },
+                     onFailure = { error ->
+                         _uiState.value = state.copy(
+                             isLoading = false,
+                             generalError = error.message ?: "Failed to send reset link. Please try again."
+                         )
+                     }
+                 )
+             } finally {
+                 isSendingReset.set(false)
+             }
          }
     }
 
