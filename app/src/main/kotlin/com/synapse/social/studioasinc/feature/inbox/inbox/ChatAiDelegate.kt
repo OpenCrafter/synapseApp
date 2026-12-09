@@ -37,6 +37,15 @@ class ChatAiDelegate(
     private val _messageSummary = MutableStateFlow<String?>(null)
     val messageSummary: StateFlow<String?> = _messageSummary.asStateFlow()
 
+    private val _isSummarizingMessage = MutableStateFlow(false)
+    val isSummarizingMessage: StateFlow<Boolean> = _isSummarizingMessage.asStateFlow()
+
+    private val _isSummarizingChat = MutableStateFlow(false)
+    val isSummarizingChat: StateFlow<Boolean> = _isSummarizingChat.asStateFlow()
+
+    private var smartRepliesJob: Job? = null
+    private var smartRepliesGeneration = 0L
+    private val activeJobs = ConcurrentHashMap<Job, Unit>()
     /** Guard against duplicate concurrent chat-summarization requests from rapid taps. */
     private val isSummarizingChatGuard = AtomicBoolean(false)
     /** Guard against duplicate concurrent message-summarization requests from rapid taps. */
