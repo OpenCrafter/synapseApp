@@ -82,6 +82,11 @@ class ChatMessagingDelegate(
 
     private val sendMutexes = ConcurrentHashMap<String, Mutex>()
 
+    // Chat IDs with a send operation currently in flight. Scoped per chat so that a rapid tap on
+    // one chat's send button never blocks sends on a different chat. Set synchronously before the
+    // coroutine launches to avoid a TOCTOU race; cleared on both success and failure.
+    private val inFlightSendChatIds = MutableStateFlow<Set<String>>(emptySet())
+
     // True while a bulk-delete-for-me operation is in flight; guards against duplicate concurrent
     // requests from rapid taps. Set via compareAndSet before the coroutine launches to avoid a
     // TOCTOU race; cleared on both success and failure.
@@ -192,6 +197,12 @@ class ChatMessagingDelegate(
         // performed synchronously before the coroutine launches so a near-simultaneous second tap
         // cannot pass the guard before the marker is recorded (TOCTOU-safe). Other messages remain
         // retryable. The marker is cleared in the finally block inside the coroutine.
+        // Guard against rapid-tap duplicate sends on the same chat: ignore a second send while a
+        // send for this chatId is already in flight. Other chats remain sendable. Set synchronously
+        // before the coroutine launches to avoid a TOCTOU race; cleared in the finally block.
+        if (inFlightSendChatIds.value.contains(chatId)) return
+        inFlightSendChatIds.value = inFlightSendChatIds.value + chatId
+
         val isRetry = replaceMessageId != null
         if (isRetry) {
             val id = replaceMessageId!!
@@ -283,6 +294,11 @@ class ChatMessagingDelegate(
                 }
             }
         } finally {
+            // Always clear the send in-flight marker so the user can send again on this chat after
+            // the current request settles, even if the coroutine is cancelled or an exception is thrown.
+            if (inFlightSendChatIds.value.contains(chatId)) {
+                inFlightSendChatIds.value = inFlightSendChatIds.value - chatId
+            }
             // Always clear the retry in-flight marker so the user can retry after the first attempt
             // settles, even if the coroutine is cancelled or an exception is thrown.
             if (isRetry) {
