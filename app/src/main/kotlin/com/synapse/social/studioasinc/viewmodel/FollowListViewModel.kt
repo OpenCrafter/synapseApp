@@ -44,7 +44,12 @@ class FollowListViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(followersLoading = true, followersError = null)
 
+    fun loadFollowers(userId: String) {
+        if (!isLoadingFollowers.compareAndSet(false, true)) return
+        viewModelScope.launch {
             try {
+                _uiState.value = _uiState.value.copy(followersLoading = true, followersError = null)
+
                 val result: Result<List<SharedUser>> = getFollowersUseCase(userId)
 
                 result.fold(
@@ -84,9 +89,9 @@ class FollowListViewModel @Inject constructor(
     fun loadFollowing(userId: String) {
         if (!isLoadingFollowing.compareAndSet(false, true)) return
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(followingLoading = true, followingError = null)
-
             try {
+                _uiState.value = _uiState.value.copy(followingLoading = true, followingError = null)
+
                 val result: Result<List<SharedUser>> = getFollowingUseCase(userId)
 
                 result.fold(
