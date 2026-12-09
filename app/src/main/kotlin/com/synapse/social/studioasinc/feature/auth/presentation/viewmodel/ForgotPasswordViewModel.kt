@@ -57,18 +57,29 @@ class ForgotPasswordViewModel @Inject constructor(
          if (!isSendingReset.compareAndSet(false, true)) return
 
          viewModelScope.launch {
-             _uiState.value = state.copy(isLoading = true, generalError = null)
+             // Read current state inside the coroutine to avoid a stale snapshot overwriting
+             // concurrent changes (e.g. from onEmailChanged) made between the guard and launch.
+             val currentState = _uiState.value as? AuthUiState.ForgotPassword ?: return@launch
+             _uiState.value = currentState.copy(isLoading = true, generalError = null)
              try {
-                 sendPasswordResetUseCase(state.email).fold(
+                 sendPasswordResetUseCase(currentState.email).fold(
                      onSuccess = {
-                         _uiState.value = state.copy(isLoading = false, isEmailSent = true, generalError = null)
+                         val s = _uiState.value as? AuthUiState.ForgotPassword ?: return@fold
+                         _uiState.value = s.copy(isLoading = false, isEmailSent = true, generalError = null)
                      },
                      onFailure = { error ->
-                         _uiState.value = state.copy(
+                         val s = _uiState.value as? AuthUiState.ForgotPassword ?: return@fold
+                         _uiState.value = s.copy(
                              isLoading = false,
                              generalError = error.message ?: "Failed to send reset link. Please try again."
                          )
                      }
+                 )
+             } catch (e: Exception) {
+                 val s = _uiState.value as? AuthUiState.ForgotPassword ?: return@launch
+                 _uiState.value = s.copy(
+                     isLoading = false,
+                     generalError = e.message ?: "Failed to send reset link. Please try again."
                  )
              } finally {
                  isSendingReset.set(false)
