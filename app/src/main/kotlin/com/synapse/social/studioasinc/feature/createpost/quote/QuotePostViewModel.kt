@@ -15,7 +15,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
-import java.util.concurrent.atomic.AtomicBoolean
 
 data class QuotePostUiState(
     val post: Post? = null,
