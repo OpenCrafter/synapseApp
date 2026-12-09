@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 @HiltViewModel
@@ -28,6 +29,11 @@ class ResetPasswordViewModel @Inject constructor(
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
 
     private var resetToken: String = ""
+
+    // Atomic in-flight guard preventing rapid-tap duplicate password reset requests.
+    // compareAndSet closes the TOCTOU window where two rapid taps both observe
+    // isLoading == false before either one sets the flag.
+    private val isResetting = AtomicBoolean(false)
 
     fun setResetToken(token: String) {
         resetToken = token
@@ -66,23 +72,33 @@ class ResetPasswordViewModel @Inject constructor(
             _uiState.value = state.copy(validationErrors = errors)
             return
         }
-        if (state.isLoading) return
+        // Atomic in-flight guard: prevent rapid-tap duplicate password reset requests.
+        // compareAndSet closes the TOCTOU window where two rapid taps both see
+        // isLoading == false before either one sets the flag.
+        if (!isResetting.compareAndSet(false, true)) return
+
+        // Set loading state synchronously before launching so the UI reflects the
+        // in-flight state immediately and no second tap can slip through the guard.
+        _uiState.value = state.copy(isLoading = true, generalError = null)
 
         viewModelScope.launch {
-            _uiState.value = state.copy(isLoading = true, generalError = null)
-            resetPasswordUseCase(state.password, resetToken).fold(
-            onSuccess = {
-                _uiState.value = state.copy(isLoading = false)
-                resetToken = ""
-                _navigationEvent.emit(AuthNavigationEvent.NavigateToSignIn)
-            },
-                onFailure = { error ->
-                    _uiState.value = state.copy(
-                        isLoading = false,
-                        generalError = error.message ?: "Failed to reset password. Please try again."
-                    )
-                }
-            )
+            try {
+                resetPasswordUseCase(state.password, resetToken).fold(
+                onSuccess = {
+                    _uiState.value = state.copy(isLoading = false)
+                    resetToken = ""
+                    _navigationEvent.emit(AuthNavigationEvent.NavigateToSignIn)
+                },
+                    onFailure = { error ->
+                        _uiState.value = state.copy(
+                            isLoading = false,
+                            generalError = error.message ?: "Failed to reset password. Please try again."
+                        )
+                    }
+                )
+            } finally {
+                isResetting.set(false)
+            }
         }
     }
 
