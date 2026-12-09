@@ -67,12 +67,6 @@ class ChatMessagingDelegate(
 
     val pendingTempIds = MutableStateFlow<Set<String>>(emptySet())
 
-    /** True while a bulk-delete-for-everyone operation is in flight; guards against rapid-tap duplicate requests. */
-    private val _isBulkDeletingForEveryone = MutableStateFlow(false)
-
-    /** True while a bulk-delete-for-me operation is in flight; guards against rapid-tap duplicate requests. */
-    private val _isBulkDeletingForMe = MutableStateFlow(false)
-
     // Transfer the request to its timeline item before lazy composition can start.
     fun markLiveInsert(clientId: String) {
         if (isScreenVisibleProvider() && _messages.value.none { it.clientId == clientId }) {
@@ -87,11 +81,6 @@ class ChatMessagingDelegate(
     }
 
     private val sendMutexes = ConcurrentHashMap<String, Mutex>()
-
-    // Chat IDs with a send operation currently in flight. Scoped per chat so that a rapid tap on
-    // one chat's send button never blocks sends on a different chat. Set synchronously before the
-    // coroutine launches to avoid a TOCTOU race; cleared on both success and failure.
-    private val inFlightSendChatIds = MutableStateFlow<Set<String>>(emptySet())
 
     // True while a bulk-delete-for-me operation is in flight; guards against duplicate concurrent
     // requests from rapid taps. Set via compareAndSet before the coroutine launches to avoid a
@@ -167,10 +156,6 @@ class ChatMessagingDelegate(
     fun cleanup() {
         clearMessages()
         sendMutexes.clear()
-        // Reset in-flight bulk-delete flags so a delegate reused after cleanup is not
-        // silently blocked by a flag left true when a cancelled coroutine never ran its finally.
-        _isBulkDeletingForEveryone.value = false
-        _isBulkDeletingForMe.value = false
     }
 
     fun markAllIncomingAsRead(currentUserId: String) {
@@ -207,12 +192,6 @@ class ChatMessagingDelegate(
         // performed synchronously before the coroutine launches so a near-simultaneous second tap
         // cannot pass the guard before the marker is recorded (TOCTOU-safe). Other messages remain
         // retryable. The marker is cleared in the finally block inside the coroutine.
-        // Guard against rapid-tap duplicate sends on the same chat: ignore a second send while a
-        // send for this chatId is already in flight. Other chats remain sendable. Set synchronously
-        // before the coroutine launches to avoid a TOCTOU race; cleared in the finally block.
-        if (inFlightSendChatIds.value.contains(chatId)) return
-        inFlightSendChatIds.value = inFlightSendChatIds.value + chatId
-
         val isRetry = replaceMessageId != null
         if (isRetry) {
             val id = replaceMessageId!!
@@ -304,11 +283,6 @@ class ChatMessagingDelegate(
                 }
             }
         } finally {
-            // Always clear the send in-flight marker so the user can send again on this chat after
-            // the current request settles, even if the coroutine is cancelled or an exception is thrown.
-            if (inFlightSendChatIds.value.contains(chatId)) {
-                inFlightSendChatIds.value = inFlightSendChatIds.value - chatId
-            }
             // Always clear the retry in-flight marker so the user can retry after the first attempt
             // settles, even if the coroutine is cancelled or an exception is thrown.
             if (isRetry) {
@@ -515,6 +489,20 @@ class ChatMessagingDelegate(
                     }
             } finally {
                 // Always clear the in-flight marker so the user can retry after success or failure.
+                inFlightDeleteForMeIds.value = inFlightDeleteForMeIds.value - messageId
+            }
+        }
+    }
+
+    fun deleteSelectedMessagesForMe(
+        selectedIds: List<String>,
+        onError: (String?) -> Unit,
+        onSuccess: () -> Unit
+    ) {
+        if (selectedIds.isEmpty()) return
+        // Guard against rapid-tap duplicate bulk-delete-for-me requests.
+        if (!isBulkDeletingForMe.compareAndSet(false, true)) return
+
         viewModelScope.launch {
             try {
                 bulkDeleteMessagesForMeUseCase(selectedIds)
