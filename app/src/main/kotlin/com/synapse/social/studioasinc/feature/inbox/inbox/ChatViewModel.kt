@@ -42,7 +42,6 @@ import com.synapse.social.studioasinc.feature.inbox.inbox.voice.VoiceUploadServi
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicBoolean
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.aakira.napier.Napier
 import kotlinx.serialization.encodeToString
@@ -160,9 +159,6 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
 
     private val _folderAssignmentSaveStatus = MutableStateFlow<FolderAssignmentSaveStatus>(FolderAssignmentSaveStatus.Idle)
     val folderAssignmentSaveStatus: StateFlow<FolderAssignmentSaveStatus> = _folderAssignmentSaveStatus.asStateFlow()
-
-    /** Guard against duplicate concurrent folder-assignment write requests from rapid taps. */
-    private val isAssigningFolder = AtomicBoolean(false)
 
     fun resetFolderAssignmentSaveStatus() {
         _folderAssignmentSaveStatus.value = FolderAssignmentSaveStatus.Idle
@@ -1405,17 +1401,58 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
 
     /** Assigns the open chat to a chat folder, mirroring the inbox's folder assignment. */
     fun assignCurrentChatToFolder(folderId: String) {
-        // Guard against rapid-tap duplicate requests: ignore a second call while an assignment is in flight.
-        if (_folderAssignmentSaveStatus.value == FolderAssignmentSaveStatus.Saving) return
         val chatId = currentChatId ?: return
         // Guard against duplicate concurrent folder-assignment requests from rapid taps.
         if (_folderAssignmentSaveStatus.value == FolderAssignmentSaveStatus.Saving) return
+        _folderAssignmentSaveStatus.value = FolderAssignmentSaveStatus.Saving
+        viewModelScope.launch {
+            val updated = chatFolders.value.map { folder ->
+                if (folder.id == folderId) {
+                    folder.copy(
+                        includedChatIds = (folder.includedChatIds + chatId).distinct(),
+                        excludedChatIds = folder.excludedChatIds - chatId
+                    )
+                } else {
+                    // Only a folder the chat actually belonged to records the exclusion: writing
+                    // it into folders the chat was never in leaves noise in every other folder.
+                    val wasIncluded = chatId in folder.includedChatIds
+                    folder.copy(
+                        includedChatIds = folder.includedChatIds - chatId,
+                        excludedChatIds = if (wasIncluded) {
+                            (folder.excludedChatIds + chatId).distinct()
+                        } else {
+                            folder.excludedChatIds
+                        }
+                    )
+                }
+            }
+            val success = persistChatFolders(updated)
+            _folderAssignmentSaveStatus.value = if (success) {
+                FolderAssignmentSaveStatus.Success
+            } else {
+                FolderAssignmentSaveStatus.Failure
+            }
+        }
+    }
+
+    fun createFolderAndAssignCurrentChat(name: String, onResult: (Boolean) -> Unit) {
+        val cleanName = name.trim()
+        val chatId = currentChatId ?: run {
+            _createFolderSaveStatus.value = CreateFolderSaveStatus.Failure
+            return onResult(false)
+        }
+        if (cleanName.isBlank()) run {
+            _createFolderSaveStatus.value = CreateFolderSaveStatus.Failure
+            return onResult(false)
+        }
+        // Guard against duplicate concurrent folder-creation requests from rapid taps.
+        if (_createFolderSaveStatus.value == CreateFolderSaveStatus.Saving) return onResult(false)
         _createFolderSaveStatus.value = CreateFolderSaveStatus.Saving
         viewModelScope.launch {
             try {
                 val newFolder = ChatFolder(
                     id = UUID.randomUUID().toString(),
-                    name = currentChatId,
+                    name = cleanName,
                     includedChatIds = listOf(chatId)
                 )
                 // Putting the chat in the new folder means taking it out of the others, exactly as
