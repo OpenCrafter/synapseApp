@@ -42,6 +42,7 @@ import com.synapse.social.studioasinc.feature.inbox.inbox.voice.VoiceUploadServi
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.aakira.napier.Napier
 import kotlinx.serialization.encodeToString
@@ -159,6 +160,9 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
 
     private val _folderAssignmentSaveStatus = MutableStateFlow<FolderAssignmentSaveStatus>(FolderAssignmentSaveStatus.Idle)
     val folderAssignmentSaveStatus: StateFlow<FolderAssignmentSaveStatus> = _folderAssignmentSaveStatus.asStateFlow()
+
+    /** Guard against duplicate concurrent folder-assignment write requests from rapid taps. */
+    private val isAssigningFolder = AtomicBoolean(false)
 
     fun resetFolderAssignmentSaveStatus() {
         _folderAssignmentSaveStatus.value = FolderAssignmentSaveStatus.Idle
@@ -1456,12 +1460,14 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
                         }
                     )
                 }
-            }
-            val success = persistChatFolders(updated)
-            _folderAssignmentSaveStatus.value = if (success) {
-                FolderAssignmentSaveStatus.Success
-            } else {
-                FolderAssignmentSaveStatus.Failure
+                val success = persistChatFolders(updated)
+                _folderAssignmentSaveStatus.value = if (success) {
+                    FolderAssignmentSaveStatus.Success
+                } else {
+                    FolderAssignmentSaveStatus.Failure
+                }
+            } finally {
+                isAssigningFolder.set(false)
             }
         }
     }
