@@ -109,7 +109,12 @@ class ReelsViewModel @Inject constructor(
             return
         }
 
+        // Mark load-more loading synchronously before launching to prevent a TOCTOU race where
+        // two rapid taps both pass the guard before either sets the flag inside the coroutine.
+        _uiState.update { it.copy(isLoadMoreLoading = true) }
+
         viewModelScope.launch {
+<<<<<<< HEAD
             _uiState.update { it.copy(isLoadMoreLoading = true) }
             try {
                 val nextPage = currentPage + 1
@@ -128,6 +133,23 @@ class ReelsViewModel @Inject constructor(
                                 isEndReached = newReels.size < pageSize
                             )
                         }
+=======
+            val nextPage = currentPage + 1
+            val result = reelRepository.getReels(nextPage, pageSize)
+            result.onSuccess { newReels ->
+                if (newReels.isEmpty()) {
+                    _uiState.update { it.copy(isEndReached = true, isLoadMoreLoading = false) }
+                } else {
+                    currentPage = nextPage
+                    _uiState.update { state ->
+                        val existingIds = state.reels.map { it.id }.toSet()
+                        val uniqueNewReels = newReels.filter { it.id !in existingIds }
+                        state.copy(
+                            reels = state.reels + uniqueNewReels,
+                            isLoadMoreLoading = false,
+                            isEndReached = newReels.size < pageSize
+                        )
+>>>>>>> origin/06-12-2026
                     }
                 }.onFailure { e ->
                     _uiState.update { it.copy(error = e.message, isLoadMoreLoading = false) }

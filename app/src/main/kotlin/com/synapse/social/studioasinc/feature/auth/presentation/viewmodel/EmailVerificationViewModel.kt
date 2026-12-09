@@ -54,6 +54,7 @@ class EmailVerificationViewModel @Inject constructor(
 
     fun onResendVerificationEmail() {
         val state = _uiState.value as? AuthUiState.EmailVerification ?: return
+<<<<<<< HEAD
         if (!state.canResend) return
         // Atomic in-flight guard: close the TOCTOU window where two rapid taps both see
         // canResend == true before the cooldown is started, firing duplicate resend requests.
@@ -75,6 +76,25 @@ class EmailVerificationViewModel @Inject constructor(
             } finally {
                 isResending.set(false)
             }
+=======
+        if (!state.canResend || state.isLoading) return
+
+        // Mark in flight synchronously before launching so a near-simultaneous second tap
+        // cannot pass the canResend check before the coroutine sets isLoading (TOCTOU).
+        _uiState.value = state.copy(isLoading = true)
+
+        viewModelScope.launch {
+            resendVerificationEmailUseCase(state.email).fold(
+                onSuccess = {
+                    _uiState.value = state.copy(isLoading = false, isResent = true)
+                    startResendCooldown()
+                },
+                onFailure = { error ->
+                    _uiState.value = state.copy(isLoading = false)
+                    viewModelScope.launch { UiEventManager.emit(UiEvent.Error(error.message ?: "Error")) }
+                }
+            )
+>>>>>>> origin/06-12-2026
         }
     }
 

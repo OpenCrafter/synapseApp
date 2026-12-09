@@ -297,9 +297,14 @@ class ProfileMediaViewModel @Inject constructor(
     }
 
     private fun removeAvatar() {
+<<<<<<< HEAD
         val state = _uiState.value
         if (state.removingAvatar) return
 
+=======
+        // Guard against duplicate concurrent remove-avatar requests from rapid taps.
+        if (_uiState.value.removingAvatar) return
+>>>>>>> origin/06-12-2026
         _uiState.update { it.copy(removingAvatar = true, error = null) }
         viewModelScope.launch {
             val userId = repository.getCurrentUserId() ?: run {
@@ -334,6 +339,8 @@ class ProfileMediaViewModel @Inject constructor(
     }
 
     private fun removeCover() {
+        // Guard against duplicate concurrent remove-cover requests from rapid taps.
+        if (_uiState.value.removingCover) return
         _uiState.update { it.copy(removingCover = true, error = null) }
         viewModelScope.launch {
             val userId = repository.getCurrentUserId() ?: run {

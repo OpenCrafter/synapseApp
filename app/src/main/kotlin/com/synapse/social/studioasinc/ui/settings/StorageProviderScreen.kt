@@ -502,16 +502,16 @@ private fun ProviderRow(
                 when (provider) {
                     StorageProvider.IMGBB -> ImgBBConfigContent(
                         apiKey = storageConfig.imgBBKey,
-                        onApiKeyChange = {
-                            viewModel.updateImgBBConfig(it)
-                        }
+                        isLoading = isSavingConfig,
+                        onSave = { viewModel.updateImgBBConfig(it) }
                     )
                     StorageProvider.CLOUDINARY -> CloudinaryConfigContent(
                         cloudName = storageConfig.cloudinaryCloudName,
                         apiKey = storageConfig.cloudinaryApiKey,
                         apiSecret = storageConfig.cloudinaryApiSecret,
                         uploadPreset = storageConfig.cloudinaryUploadPreset,
-                        onConfigChange = { n, k, s, p ->
+                        isLoading = isSavingConfig,
+                        onSave = { n, k, s, p ->
                             viewModel.updateCloudinaryConfig(n, k, s, p)
                         }
                     )
@@ -519,7 +519,8 @@ private fun ProviderRow(
                         url = storageConfig.primaryUrl,
                         apiKey = storageConfig.primaryKey,
                         bucketName = storageConfig.primaryBucket,
-                        onConfigChange = { u, k, b ->
+                        isLoading = isSavingConfig,
+                        onSave = { u, k, b ->
                             viewModel.updatePrimaryConfig(u, k, b)
                         }
                     )
@@ -528,7 +529,8 @@ private fun ProviderRow(
                         accessKeyId = storageConfig.r2AccessKeyId,
                         secretAccessKey = storageConfig.r2SecretAccessKey,
                         bucketName = storageConfig.r2BucketName,
-                        onConfigChange = { a, i, s, b ->
+                        isLoading = isSavingConfig,
+                        onSave = { a, i, s, b ->
                             viewModel.updateR2Config(a, i, s, b)
                         }
                     )

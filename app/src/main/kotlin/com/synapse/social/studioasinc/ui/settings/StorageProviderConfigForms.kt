@@ -1,9 +1,5 @@
 package com.synapse.social.studioasinc.ui.settings
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,7 +14,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Help
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -31,7 +26,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,7 +41,6 @@ import androidx.compose.ui.unit.dp
 import com.synapse.social.studioasinc.R
 import com.synapse.social.studioasinc.feature.shared.theme.Spacing
 import com.synapse.social.studioasinc.feature.shared.theme.Sizes
-import kotlinx.coroutines.delay
 
 import com.synapse.social.studioasinc.shared.core.config.SynapseConfig
 import com.synapse.social.studioasinc.feature.shared.theme.AppShapes
@@ -56,12 +49,12 @@ import com.synapse.social.studioasinc.feature.shared.theme.AppTypography
 @Composable
 internal fun ImgBBConfigContent(
     apiKey: String,
-    onApiKeyChange: (String) -> Unit
+    isLoading: Boolean,
+    onSave: (String) -> Unit
 ) {
     val fallbackKey = SynapseConfig.IMGBB_API_KEY
     val isUsingFallback = apiKey.isNotBlank() && apiKey == fallbackKey
     var localApiKey by remember(apiKey) { mutableStateOf(if (isUsingFallback) "" else apiKey) }
-    var isSaving by remember { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.space16)) {
         StorageSecureTextField(
@@ -73,14 +66,8 @@ internal fun ImgBBConfigContent(
         HelpText(text = stringResource(R.string.settings_help_imgbb))
 
         SaveConnectButton(
-            isLoading = isSaving,
-            onClick = {
-                isSaving = true
-            },
-            onComplete = {
-                onApiKeyChange(localApiKey)
-                isSaving = false
-            }
+            isLoading = isLoading,
+            onClick = { onSave(localApiKey) }
         )
     }
 }
@@ -91,13 +78,13 @@ internal fun CloudinaryConfigContent(
     apiKey: String,
     apiSecret: String,
     uploadPreset: String = "",
-    onConfigChange: (String, String, String, String) -> Unit
+    isLoading: Boolean,
+    onSave: (String, String, String, String) -> Unit
 ) {
     var localCloudName by remember(cloudName) { mutableStateOf(cloudName) }
     var localApiKey by remember(apiKey) { mutableStateOf(apiKey) }
     var localApiSecret by remember(apiSecret) { mutableStateOf(apiSecret) }
     var localUploadPreset by remember(uploadPreset) { mutableStateOf(uploadPreset) }
-    var isSaving by remember { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.space16)) {
         OutlinedTextField(
@@ -133,14 +120,8 @@ internal fun CloudinaryConfigContent(
         HelpText(text = stringResource(R.string.settings_help_cloudinary))
 
         SaveConnectButton(
-            isLoading = isSaving,
-            onClick = {
-                isSaving = true
-            },
-            onComplete = {
-                onConfigChange(localCloudName, localApiKey, localApiSecret, localUploadPreset)
-                isSaving = false
-            }
+            isLoading = isLoading,
+            onClick = { onSave(localCloudName, localApiKey, localApiSecret, localUploadPreset) }
         )
     }
 }
@@ -150,12 +131,12 @@ internal fun SupabaseConfigContent(
     url: String,
     apiKey: String,
     bucketName: String,
-    onConfigChange: (String, String, String) -> Unit
+    isLoading: Boolean,
+    onSave: (String, String, String) -> Unit
 ) {
     var localUrl by remember(url) { mutableStateOf(url) }
     var localApiKey by remember(apiKey) { mutableStateOf(apiKey) }
     var localBucketName by remember(bucketName) { mutableStateOf(bucketName) }
-    var isSaving by remember { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.space16)) {
         OutlinedTextField(
@@ -203,14 +184,8 @@ internal fun SupabaseConfigContent(
         HelpText(text = stringResource(R.string.settings_help_supabase))
 
         SaveConnectButton(
-            isLoading = isSaving,
-            onClick = {
-                isSaving = true
-            },
-            onComplete = {
-                onConfigChange(localUrl, localApiKey, localBucketName)
-                isSaving = false
-            }
+            isLoading = isLoading,
+            onClick = { onSave(localUrl, localApiKey, localBucketName) }
         )
     }
 }
@@ -221,13 +196,13 @@ internal fun R2ConfigContent(
     accessKeyId: String,
     secretAccessKey: String,
     bucketName: String,
-    onConfigChange: (String, String, String, String) -> Unit
+    isLoading: Boolean,
+    onSave: (String, String, String, String) -> Unit
 ) {
     var localAccountId by remember(accountId) { mutableStateOf(accountId) }
     var localAccessKeyId by remember(accessKeyId) { mutableStateOf(accessKeyId) }
     var localSecretAccessKey by remember(secretAccessKey) { mutableStateOf(secretAccessKey) }
     var localBucketName by remember(bucketName) { mutableStateOf(bucketName) }
-    var isSaving by remember { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.space16)) {
         OutlinedTextField(
@@ -279,14 +254,8 @@ internal fun R2ConfigContent(
         HelpText(text = stringResource(R.string.settings_help_cloudflare))
 
         SaveConnectButton(
-            isLoading = isSaving,
-            onClick = {
-                isSaving = true
-            },
-            onComplete = {
-                onConfigChange(localAccountId, localAccessKeyId, localSecretAccessKey, localBucketName)
-                isSaving = false
-            }
+            isLoading = isLoading,
+            onClick = { onSave(localAccountId, localAccessKeyId, localSecretAccessKey, localBucketName) }
         )
     }
 }
@@ -294,21 +263,8 @@ internal fun R2ConfigContent(
 @Composable
 internal fun SaveConnectButton(
     isLoading: Boolean,
-    onClick: () -> Unit,
-    onComplete: () -> Unit
+    onClick: () -> Unit
 ) {
-    var showSuccess by remember { mutableStateOf(false) }
-
-    LaunchedEffect(isLoading) {
-        if (isLoading) {
-            delay(800) // Mock validation/connection time
-            showSuccess = true
-            delay(1000)
-            showSuccess = false
-            onComplete()
-        }
-    }
-
     Button(
         onClick = onClick,
         modifier = Modifier
@@ -317,43 +273,21 @@ internal fun SaveConnectButton(
         enabled = !isLoading,
         shape = AppShapes.itemShape
     ) {
-        AnimatedContent(
-            targetState = if (isLoading) (if (showSuccess) "success" else "loading") else "idle",
-            transitionSpec = {
-                fadeIn() togetherWith fadeOut()
-            },
-            label = "buttonContent"
-        ) { state ->
-            when (state) {
-                "loading" -> {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(Sizes.IconDefault),
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            strokeWidth = Sizes.BorderDefault
-                        )
-                        Spacer(modifier = Modifier.width(Spacing.space16))
-                        Text(stringResource(R.string.storage_connecting))
-                    }
-                }
-                "success" -> {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = null,
-                            modifier = Modifier.size(Sizes.IconDefault)
-                        )
-                        Spacer(modifier = Modifier.width(Spacing.space16))
-                        Text(stringResource(R.string.upload_complete))
-                    }
-                }
-                else -> {
-                    Text(
-                        text = stringResource(R.string.storage_action_save_connect),
-                        style = AppTypography.buttonText
-                    )
-                }
+        if (isLoading) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(Sizes.IconDefault),
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    strokeWidth = Sizes.BorderDefault
+                )
+                Spacer(modifier = Modifier.width(Spacing.space16))
+                Text(stringResource(R.string.storage_connecting))
             }
+        } else {
+            Text(
+                text = stringResource(R.string.storage_action_save_connect),
+                style = AppTypography.buttonText
+            )
         }
     }
 }

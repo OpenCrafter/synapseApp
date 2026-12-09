@@ -218,6 +218,11 @@ class StoryCreatorViewModel @Inject constructor(
         // guard before either sets the flag inside the launch block. This matches the pattern
         // used by other fixed ViewModels (e.g. EchoLobbyViewModel.submitCreate).
         if (_state.value.isPosting) return
+<<<<<<< HEAD
+=======
+        // Mark in flight synchronously before launching to prevent a TOCTOU race where two
+        // rapid taps both pass the guard before either sets the flag inside the coroutine.
+>>>>>>> origin/06-12-2026
         _state.update { it.copy(isPosting = true, error = null) }
 
         viewModelScope.launch {

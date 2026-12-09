@@ -401,11 +401,16 @@ class StoryViewerViewModel @Inject constructor(
     }
 
     fun confirmDeleteStory(storyId: String) {
+<<<<<<< HEAD
         // Guard against duplicate concurrent delete requests from rapid taps.
         if (_uiState.value.isDeletingStory) return
         // Mark in flight synchronously before launching to prevent a TOCTOU race where two
         // rapid taps both pass the guard before either sets the flag.
         _uiState.update { it.copy(isDeletingStory = true, deleteStoryError = null) }
+=======
+        // Guard against duplicate concurrent delete requests from rapid taps on the confirm button.
+        if (_uiState.value.isDeletingStory) return
+>>>>>>> origin/06-12-2026
         viewModelScope.launch {
             val result = storyRepository.deleteStory(storyId)
             if (result.isSuccess) {

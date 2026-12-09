@@ -220,7 +220,6 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-
     fun updateCompression(enabled: Boolean) {
         // Guard against duplicate concurrent save requests from rapid taps.
         if (_isSavingConfig.value) return
@@ -253,6 +252,16 @@ class SettingsViewModel @Inject constructor(
             } finally {
                 _clearingProviders.value = _clearingProviders.value - provider
             }
+        }
+    }
+
+    private fun String?.toStorageProvider(): StorageProvider {
+        return when (this) {
+            "ImgBB" -> StorageProvider.IMGBB
+            "Cloudinary" -> StorageProvider.CLOUDINARY
+            "Supabase" -> StorageProvider.PRIMARY
+            "Cloudflare R2" -> StorageProvider.CLOUDFLARE_R2
+            else -> StorageProvider.DEFAULT
         }
     }
 }

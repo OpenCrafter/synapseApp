@@ -206,7 +206,6 @@ class NotificationSettingsViewModel @Inject constructor(
         // and other settings ViewModels (guard checked before launch, flag set inside).
         if (_isLoading.value) return
         viewModelScope.launch {
-            _isLoading.value = true
             try {
                 val userId = authRepository.getCurrentUserId()
                     ?: throw IllegalStateException("User is not authenticated")

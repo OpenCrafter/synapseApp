@@ -219,9 +219,9 @@ class CreateGroupViewModel @Inject constructor(
         if (name.isBlank()) { _error.value = GroupCreationError.NAME_REQUIRED; return }
         if (_selectedUsers.value.isEmpty()) { _error.value = GroupCreationError.MEMBER_REQUIRED; return }
         if (_isCreating.value) return
+        _isCreating.value = true
 
         viewModelScope.launch {
-            _isCreating.value = true
             _error.value = null
             try {
                 val options = _options.value.copy(description = _groupDescription.value.trim().takeIf { it.isNotBlank() })
@@ -326,8 +326,8 @@ class CreateGroupViewModel @Inject constructor(
     fun removeGroupMember(userId: String) {
         val chatId = _createdChatId.value ?: return
         if (_isRemovingMember.value) return
+        _isRemovingMember.value = true
         viewModelScope.launch {
-            _isRemovingMember.value = true
             _saveStatus.value = GroupHubSaveStatus.Saving
             try {
                 val result = chatRepository.removeGroupMember(chatId, userId)

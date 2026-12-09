@@ -254,12 +254,31 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
     // is known, so a backdrop/back tap cannot dismiss it mid-operation and hide a failure.
     private val _isDeletingChat = MutableStateFlow(false)
     val isDeletingChat: StateFlow<Boolean> = _isDeletingChat.asStateFlow()
+<<<<<<< HEAD
     // True while clearCurrentChat is in flight; guards against duplicate concurrent
     // clear-history requests from rapid taps. Set synchronously before the coroutine
     // launches to avoid a TOCTOU race; cleared in a finally block on both success
     // and failure so the UI can always re-enable the clear button.
     private val _isClearingChat = MutableStateFlow(false)
     val isClearingChat: StateFlow<Boolean> = _isClearingChat.asStateFlow()
+=======
+
+    // True while `clearCurrentChat` is in flight. Guards against rapid-tap duplicate clear-history
+    // requests, matching the guard pattern used by sibling method `deleteCurrentChat`.
+    private val _isClearingChat = MutableStateFlow(false)
+    val isClearingChat: StateFlow<Boolean> = _isClearingChat.asStateFlow()
+
+    // True while `exportChat` is in flight. Guards against rapid-tap duplicate chat-export
+    // requests, matching the guard pattern used by sibling methods `clearCurrentChat` and
+    // `deleteCurrentChat`.
+    private val _isExportingChat = MutableStateFlow(false)
+    val isExportingChat: StateFlow<Boolean> = _isExportingChat.asStateFlow()
+
+    // True while any media upload/send job is in flight. Used by ChatScreen to keep the
+    // MediaPreviewDialog open and guard its dismissal/send until uploads complete.
+    val isMediaUploading: Boolean
+        get() = mediaDelegate.isMediaUploading
+>>>>>>> origin/06-12-2026
 
     private val _searchResults = MutableStateFlow<List<com.synapse.social.studioasinc.shared.domain.model.chat.Message>>(emptyList())
     val searchResults: StateFlow<List<com.synapse.social.studioasinc.shared.domain.model.chat.Message>> = _searchResults.asStateFlow()
@@ -1289,7 +1308,11 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
 
     fun exportChat(onSuccess: (String) -> Unit, onError: (String) -> Unit) {
         val chatId = currentChatId ?: return
+<<<<<<< HEAD
         // Guard against duplicate concurrent export requests from rapid taps.
+=======
+        // Guard against rapid-tap duplicate chat-export requests.
+>>>>>>> origin/06-12-2026
         if (_isExportingChat.value) return
         _isExportingChat.value = true
         viewModelScope.launch {
@@ -1401,9 +1424,14 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
 
     /** Assigns the open chat to a chat folder, mirroring the inbox's folder assignment. */
     fun assignCurrentChatToFolder(folderId: String) {
+        // Guard against rapid-tap duplicate requests: ignore a second call while an assignment is in flight.
+        if (_folderAssignmentSaveStatus.value == FolderAssignmentSaveStatus.Saving) return
         val chatId = currentChatId ?: return
+<<<<<<< HEAD
         // Guard against duplicate concurrent folder-assignment requests from rapid taps.
         if (_folderAssignmentSaveStatus.value == FolderAssignmentSaveStatus.Saving) return
+=======
+>>>>>>> origin/06-12-2026
         _folderAssignmentSaveStatus.value = FolderAssignmentSaveStatus.Saving
         viewModelScope.launch {
             val updated = chatFolders.value.map { folder ->
@@ -1436,6 +1464,8 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
     }
 
     fun createFolderAndAssignCurrentChat(name: String, onResult: (Boolean) -> Unit) {
+        // Guard against duplicate concurrent folder-creation requests from rapid taps.
+        if (_createFolderSaveStatus.value == CreateFolderSaveStatus.Saving) return onResult(false)
         val cleanName = name.trim()
         val chatId = currentChatId ?: run {
             _createFolderSaveStatus.value = CreateFolderSaveStatus.Failure
@@ -1445,8 +1475,13 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
             _createFolderSaveStatus.value = CreateFolderSaveStatus.Failure
             return onResult(false)
         }
+<<<<<<< HEAD
         // Guard against duplicate concurrent folder-creation requests from rapid taps.
         if (_createFolderSaveStatus.value == CreateFolderSaveStatus.Saving) return onResult(false)
+=======
+        // Mark saving synchronously before launching to prevent TOCTOU race where two rapid
+        // taps both pass the guard before either sets the flag.
+>>>>>>> origin/06-12-2026
         _createFolderSaveStatus.value = CreateFolderSaveStatus.Saving
         viewModelScope.launch {
             try {
@@ -1476,10 +1511,16 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
                 }
                 onResult(success)
             } finally {
+<<<<<<< HEAD
                 // Reset the guard flag if still Saving (coroutine cancelled or threw before
                 // setting Success/Failure), so the user can retry.
                 if (_createFolderSaveStatus.value == CreateFolderSaveStatus.Saving) {
                     _createFolderSaveStatus.value = CreateFolderSaveStatus.Idle
+=======
+                // Always reset the guard flag so a subsequent folder creation can proceed.
+                if (_createFolderSaveStatus.value == CreateFolderSaveStatus.Saving) {
+                    _createFolderSaveStatus.value = CreateFolderSaveStatus.Failure
+>>>>>>> origin/06-12-2026
                 }
             }
         }
@@ -1518,8 +1559,13 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
     fun clearCurrentChat(onResult: (Result<Unit>) -> Unit) {
         val chatId = currentChatId
             ?: return onResult(Result.failure(IllegalStateException("No active chat")))
+<<<<<<< HEAD
         // Guard against duplicate concurrent clear-history requests from rapid taps.
         if (_isClearingChat.value) return onResult(Result.failure(IllegalStateException("Clear chat already in progress")))
+=======
+        // Guard against rapid-tap duplicate clear-history requests.
+        if (_isClearingChat.value) return
+>>>>>>> origin/06-12-2026
         _isClearingChat.value = true
         viewModelScope.launch {
             try {
@@ -1621,6 +1667,11 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
         _isBlocking.value = false
         _isUnblocking.value = false
         _isExportingChat.value = false
+<<<<<<< HEAD
+=======
+        _createFolderSaveStatus.value = CreateFolderSaveStatus.Idle
+        _folderAssignmentSaveStatus.value = FolderAssignmentSaveStatus.Idle
+>>>>>>> origin/06-12-2026
         _error.value = null
         chatRepository.setActiveChatId(null)
         viewModelScope.launch {
