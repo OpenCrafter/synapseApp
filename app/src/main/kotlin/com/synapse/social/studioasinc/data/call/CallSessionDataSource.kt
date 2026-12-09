@@ -13,7 +13,7 @@ import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.rpc
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
-import java.time.Instant
+import com.synapse.social.studioasinc.shared.util.TimeProvider
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -159,7 +159,7 @@ class CallSessionDataSource(private val client: SupabaseClientLib) {
                 filter {
                     eq("callee_id", userId)
                     eq("status", "ringing")
-                    gt("ringing_expires_at", Instant.now().toString())
+                    gt("ringing_expires_at", TimeProvider.nowInstant().toString())
                 }
                 order("created_at", Order.DESCENDING)
                 limit(5)
