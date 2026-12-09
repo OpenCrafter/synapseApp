@@ -88,45 +88,47 @@ class PostDetailViewModel @Inject constructor(
         currentPostId = postId
         this.rootCommentId = rootCommentId
 
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
-            runCatching {
-                postDetailRepository.getPostWithDetails(postId)
-            }.onSuccess { result ->
-                result.fold(
-                    onSuccess = { post ->
-                        _uiState.update { it.copy(post = post) }
+        viewModelScope.launch { loadPostSuspend(postId, rootCommentId) }
+    }
 
-                        if (rootCommentId != null) {
-                            runCatching { commentRepository.getComment(rootCommentId) }
-                                .getOrNull()
-                                ?.onSuccess { comment ->
-                                    _uiState.update { it.copy(rootComment = comment) }
-                                    runCatching { commentRepository.getCommentAncestors(rootCommentId) }
-                                        .getOrNull()
-                                        ?.onSuccess { ancestors ->
-                                            _uiState.update { it.copy(ancestorComments = ancestors) }
-                                        }
-                                }
-                                ?.onFailure { e ->
-                                    _uiState.update { it.copy(error = e.message ?: "Failed to load comment") }
-                                }
-                        } else {
-                            _uiState.update { it.copy(rootComment = null, ancestorComments = emptyList()) }
-                        }
-                        _uiState.update { it.copy(isLoading = false) }
-                    },
-                    onFailure = { error ->
-                        _uiState.update { it.copy(isLoading = false, error = error.message ?: "Failed to load post") }
+    private suspend fun loadPostSuspend(postId: String, rootCommentId: String? = null) {
+        _uiState.update { it.copy(isLoading = true, error = null) }
+        runCatching {
+            postDetailRepository.getPostWithDetails(postId)
+        }.onSuccess { result ->
+            result.fold(
+                onSuccess = { post ->
+                    _uiState.update { it.copy(post = post) }
+
+                    if (rootCommentId != null) {
+                        runCatching { commentRepository.getComment(rootCommentId) }
+                            .getOrNull()
+                            ?.onSuccess { comment ->
+                                _uiState.update { it.copy(rootComment = comment) }
+                                runCatching { commentRepository.getCommentAncestors(rootCommentId) }
+                                    .getOrNull()
+                                    ?.onSuccess { ancestors ->
+                                        _uiState.update { it.copy(ancestorComments = ancestors) }
+                                    }
+                            }
+                            ?.onFailure { e ->
+                                _uiState.update { it.copy(error = e.message ?: "Failed to load comment") }
+                            }
+                    } else {
+                        _uiState.update { it.copy(rootComment = null, ancestorComments = emptyList()) }
                     }
-                )
-            }.onFailure { e ->
-                _uiState.update { it.copy(isLoading = false, error = e.message ?: "Failed to load post") }
-            }
-            runCatching { postDetailRepository.incrementViewCount(postId) }
-            if (rootCommentId != null) {
-                runCatching { postDetailRepository.incrementCommentViewCount(rootCommentId) }
-            }
+                    _uiState.update { it.copy(isLoading = false) }
+                },
+                onFailure = { error ->
+                    _uiState.update { it.copy(isLoading = false, error = error.message ?: "Failed to load post") }
+                }
+            )
+        }.onFailure { e ->
+            _uiState.update { it.copy(isLoading = false, error = e.message ?: "Failed to load post") }
+        }
+        runCatching { postDetailRepository.incrementViewCount(postId) }
+        if (rootCommentId != null) {
+            runCatching { postDetailRepository.incrementCommentViewCount(rootCommentId) }
         }
     }
 
@@ -147,7 +149,7 @@ class PostDetailViewModel @Inject constructor(
 
         viewModelScope.launch {
             try {
-                loadPost(postId, root)
+                loadPostSuspend(postId, root)
             } finally {
                 isReloading.set(false)
             }
