@@ -220,14 +220,16 @@ class AuthViewModel @Inject constructor(
             try {
                 signUpUseCase(state.email, state.password, state.username).fold(
                     onSuccess = {
-                        _uiState.value = state.copy(isLoading = false, showSuccessDialog = true)
+                        // Apply to current state (not the stale `state` snapshot captured above)
+                        // so concurrent username-check results are not silently overwritten.
+                        updateSignUpState { copy(isLoading = false, showSuccessDialog = true) }
                     },
                     onFailure = { error ->
-                        _uiState.value = state.copy(
+                        updateSignUpState { copy(
                             isLoading = false,
                             generalError = error.message ?: "Registration failed",
                             isErrorDismissed = false
-                        )
+                        ) }
                     }
                 )
             } finally {
