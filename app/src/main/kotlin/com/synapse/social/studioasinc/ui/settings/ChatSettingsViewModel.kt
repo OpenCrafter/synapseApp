@@ -301,6 +301,9 @@ class ChatSettingsViewModel @Inject constructor(
             _error.value = null
             try {
                 observeChatSettingsUseCase.updateThemeMode(mode)
+            } catch (e: Exception) {
+                _error.value = "Failed to update theme mode"
+                Log.e("ChatSettingsViewModel", "updateThemeMode failed", e)
             } finally {
                 _isUpdatingThemeMode.value = false
             }

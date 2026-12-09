@@ -118,7 +118,6 @@ class BusinessPlatformViewModel @Inject constructor(
         _isLoading.value = true
         viewModelScope.launch {
             var reloading = false
-            try {
                 val userId = authRepository.getCurrentUserId() ?: return@launch
 
                 businessRepository.updateMonetization(userId, enabled)
@@ -148,7 +147,6 @@ class BusinessPlatformViewModel @Inject constructor(
         _isLoading.value = true
         viewModelScope.launch {
              try {
-                val userId = authRepository.getCurrentUserId() ?: return@launch
 
                 businessRepository.applyForVerification(userId)
                     .onSuccess {
@@ -160,7 +158,9 @@ class BusinessPlatformViewModel @Inject constructor(
             } catch (e: Exception) {
                 _error.value = "Failed to apply for verification: ${e.message}"
             } finally {
-                _isLoading.value = false
+                if (_isLoading.value) {
+                    _isLoading.value = false
+                }
             }
         }
     }

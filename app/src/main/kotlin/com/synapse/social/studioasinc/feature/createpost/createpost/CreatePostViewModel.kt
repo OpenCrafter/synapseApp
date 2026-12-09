@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 enum class CompositionType {
@@ -128,6 +129,8 @@ class CreatePostViewModel @Inject constructor(
 
     private var editPostId: String? = null
     private var originalPost: Post? = null
+    /** Guard against rapid-tap duplicate post submissions from concurrent rapid taps. */
+    private val isSubmitting = AtomicBoolean(false)
 
     init {
         loadCurrentUser()
@@ -533,11 +536,15 @@ class CreatePostViewModel @Inject constructor(
     }
 
     fun submitPost() {
-        if (_uiState.value.isLoading) return
+        // Guard against rapid-tap duplicate post submissions: ignore a second submit while a
+        // submission is already in flight. Atomic compare-and-set prevents TOCTOU races where two
+        // taps both pass a non-atomic check before either flag is raised.
+        if (!isSubmitting.compareAndSet(false, true)) return
         _uiState.update { it.copy(isLoading = true, uploadProgress = 0f) }
 
         viewModelScope.launch {
-            val currentUser = authService.getCurrentUser()
+            try {
+                val currentUser = authService.getCurrentUser()
             if (currentUser == null) {
                 _uiState.update { it.copy(isLoading = false) }
                 UiEventManager.emit(UiEvent.Error("Not logged in"))
@@ -743,6 +750,10 @@ class CreatePostViewModel @Inject constructor(
                     UiEventManager.emit(UiEvent.Error("Failed: ${e.message}"))
                     return@launch
                 }
+            }
+            } finally {
+                // Always clear the submission guard so the user can retry after success or failure.
+                isSubmitting.set(false)
             }
         }
     }

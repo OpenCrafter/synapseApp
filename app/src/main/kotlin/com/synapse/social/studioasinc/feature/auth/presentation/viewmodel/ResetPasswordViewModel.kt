@@ -28,9 +28,14 @@ class ResetPasswordViewModel @Inject constructor(
     private val _uiState = MutableStateFlow<AuthUiState>(AuthUiState.ResetPassword())
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
 
-    /** Atomic in-flight guard for reset-password requests, preventing rapid-tap duplicates (TOCTOU). */
-    private val isResettingGuard = AtomicBoolean(false)
     private var resetToken: String = ""
+    /** Guards onSubmitNewPassword() against rapid-tap duplicate password-reset requests (TOCTOU). */
+    private val isResettingPassword = AtomicBoolean(false)
+
+    // Atomic in-flight guard preventing rapid-tap duplicate password reset requests.
+    // compareAndSet closes the TOCTOU window where two rapid taps both observe
+    // isLoading == false before either one sets the flag.
+    private val isResetting = AtomicBoolean(false)
 
     fun setResetToken(token: String) {
         resetToken = token
@@ -69,11 +74,14 @@ class ResetPasswordViewModel @Inject constructor(
             _uiState.value = state.copy(validationErrors = errors)
             return
         }
-        if (!isResettingGuard.compareAndSet(false, true)) return
+        if (!isResettingPassword.compareAndSet(false, true)) return
+
+        // Mark loading synchronously before launching to prevent a TOCTOU race where two
+        // rapid taps both pass the guard before either sets the flag inside the coroutine.
+        _uiState.value = state.copy(isLoading = true, generalError = null)
 
         viewModelScope.launch {
             val currentState = _uiState.value as? AuthUiState.ResetPassword ?: return@launch
-            _uiState.value = currentState.copy(isLoading = true, generalError = null)
             try {
                 resetPasswordUseCase(currentState.password, resetToken).fold(
                 onSuccess = {
@@ -89,7 +97,7 @@ class ResetPasswordViewModel @Inject constructor(
                     }
                 )
             } finally {
-                isResettingGuard.set(false)
+                isResettingPassword.set(false)
             }
         }
     }
