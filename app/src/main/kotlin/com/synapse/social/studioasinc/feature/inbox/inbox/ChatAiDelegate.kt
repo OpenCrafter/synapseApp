@@ -127,7 +127,6 @@ class ChatAiDelegate(
                 onLoading(false)
                 isSummarizingChatGuard.set(false)
             }
-            }
         }
         activeJobs[job] = Unit
         job.invokeOnCompletion { activeJobs.remove(job) }
@@ -149,7 +148,6 @@ class ChatAiDelegate(
             } finally {
                 _isSummarizingMessage.value = false
                 isSummarizingMessageGuard.set(false)
-            }
             }
         }
         activeJobs[job] = Unit
