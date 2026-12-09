@@ -66,6 +66,10 @@ class ChatMediaDelegate(
      *  upload requests from rapid taps. Scoped per file so different files can upload in parallel. */
     private val inFlightUploads = MutableStateFlow<Set<String>>(emptySet())
 
+    /** File paths currently being uploaded, used to guard against duplicate concurrent
+     *  upload requests from rapid taps. Scoped per file so different files can upload in parallel. */
+    private val inFlightUploads = MutableStateFlow<Set<String>>(emptySet())
+
     suspend fun uploadAndSendVoiceMessageSuspend(
         audioFile: java.io.File,
         durationMs: Long = 0L,
