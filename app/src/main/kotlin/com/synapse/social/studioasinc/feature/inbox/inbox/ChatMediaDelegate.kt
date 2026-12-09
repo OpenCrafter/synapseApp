@@ -408,45 +408,15 @@ class ChatMediaDelegate(
                 val batchMediaGroupId = UUID.randomUUID().toString()
                 val tempId = UUID.randomUUID().toString()
 
-            var currentAttachments = files.map { (_, pickedFile) ->
-                val type = if (pickedFile.mimeType.startsWith("video/")) com.synapse.social.studioasinc.shared.domain.model.chat.AttachmentType.VIDEO else com.synapse.social.studioasinc.shared.domain.model.chat.AttachmentType.IMAGE
-                com.synapse.social.studioasinc.shared.domain.model.chat.MessageAttachment(
-                    url = pickedFile.uri.toString(),
-                    type = type,
-                    size = pickedFile.size,
-                    mediaGroupId = batchMediaGroupId,
-                    uploadProgress = 0.0f
-                )
-            }
-
-            var optimisticMessage = Message(
-                id = tempId,
-                chatId = chatId,
-                senderId = currentUserIdProvider() ?: "",
-                content = if (!caption.isNullOrBlank()) caption else "",
-                messageType = MessageType.MEDIA_GROUP,
-                deliveryStatus = DeliveryStatus.SENDING,
-                createdAt = TimeProvider.nowInstant().toString(),
-                attachments = currentAttachments,
-                mediaGroupId = batchMediaGroupId,
-                replyToId = replyToId
-            )
-            onOptimisticMessageAdded(optimisticMessage, tempId)
-
-            val uploadedAttachments = mutableListOf<com.synapse.social.studioasinc.shared.domain.model.chat.MessageAttachment>()
-            var hasError = false
-            var errorMessageStr: String? = null
-
-            for (index in files.indices) {
-                val (filePath, pickedFile) = files[index]
-                val isImage = pickedFile.mimeType.startsWith("image/")
-                val isVideo = pickedFile.mimeType.startsWith("video/")
-
-                var uploadPath = filePath
-                if (isImage && mediaCompressor != null) {
-                    mediaCompressor.compress(filePath, quality).onSuccess { compressedPath ->
-                        uploadPath = compressedPath
-                    }
+                var currentAttachments = files.map { (_, pickedFile) ->
+                    val type = if (pickedFile.mimeType.startsWith("video/")) com.synapse.social.studioasinc.shared.domain.model.chat.AttachmentType.VIDEO else com.synapse.social.studioasinc.shared.domain.model.chat.AttachmentType.IMAGE
+                    com.synapse.social.studioasinc.shared.domain.model.chat.MessageAttachment(
+                        url = pickedFile.uri.toString(),
+                        type = type,
+                        size = pickedFile.size,
+                        mediaGroupId = batchMediaGroupId,
+                        uploadProgress = 0.0f
+                    )
                 }
 
                 var optimisticMessage = Message(
