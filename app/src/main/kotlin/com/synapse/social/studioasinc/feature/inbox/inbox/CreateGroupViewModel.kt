@@ -226,9 +226,9 @@ class CreateGroupViewModel @Inject constructor(
         if (_selectedUsers.value.isEmpty()) { _error.value = GroupCreationError.MEMBER_REQUIRED; return }
         if (!isCreatingGuard.compareAndSet(false, true)) return
 
-        viewModelScope.launch {
-            _isCreating.value = true
-            _error.value = null
+        _isCreating.value = true
+        _error.value = null
+        val job = viewModelScope.launch {
             try {
                 val options = _options.value.copy(description = _groupDescription.value.trim().takeIf { it.isNotBlank() })
                 groupCreationRepository.createGroupChat(
@@ -250,6 +250,10 @@ class CreateGroupViewModel @Inject constructor(
                 _isCreating.value = false
                 isCreatingGuard.set(false)
             }
+        }
+        if (job.isCancelled) {
+            _isCreating.value = false
+            isCreatingGuard.set(false)
         }
     }
 
