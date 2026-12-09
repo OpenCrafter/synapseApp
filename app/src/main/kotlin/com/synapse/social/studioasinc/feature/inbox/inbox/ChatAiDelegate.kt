@@ -47,7 +47,7 @@ class ChatAiDelegate(
     private var smartRepliesGeneration = 0L
     private val activeJobs = ConcurrentHashMap<Job, Unit>()
     /** Guard against duplicate concurrent chat-summarization requests from rapid taps. */
-    private val isSummarizingChat = AtomicBoolean(false)
+    private val isSummarizingChatGuard = AtomicBoolean(false)
     /** Guard against duplicate concurrent message-summarization requests from rapid taps. */
     private val isSummarizingMessageGuard = AtomicBoolean(false)
 
@@ -97,28 +97,14 @@ class ChatAiDelegate(
     }
 
     fun summarizeChat(currentMessages: List<Message>) {
-<<<<<<< HEAD
-        // Guard against duplicate concurrent chat-summarization requests from rapid taps.
-        if (!isSummarizingChat.compareAndSet(false, true)) return
-        val job = viewModelScope.launch {
-            try {
-                if (currentMessages.isEmpty()) {
-                    _chatSummary.value = "No messages to summarize."
-                    return@launch
-                }
-
-=======
         if (currentMessages.isEmpty()) {
             _chatSummary.value = "No messages to summarize."
             return
         }
-        // Guard against rapid-tap duplicate requests: ignore a second tap while a chat summary
-        // is in flight. Mark in flight synchronously before launching to close TOCTOU races.
-        if (_isSummarizingChat.value) return
-        _isSummarizingChat.value = true
+        // Guard against duplicate concurrent chat-summarization requests from rapid taps.
+        if (!isSummarizingChatGuard.compareAndSet(false, true)) return
         val job = viewModelScope.launch {
             try {
->>>>>>> origin/06-12-2026
                 onLoading(true)
 
                 // Consider recent messages to avoid prompt limits
@@ -130,7 +116,6 @@ class ChatAiDelegate(
                 summarizeChatUseCase(messagesToSummarize, chatIdProvider())
                     .onSuccess { summary ->
                         _chatSummary.value = summary
-<<<<<<< HEAD
                         onLoading(false)
                     }
                     .onFailure { e ->
@@ -139,18 +124,7 @@ class ChatAiDelegate(
                     }
             } finally {
                 onLoading(false)
-                isSummarizingChat.set(false)
-=======
-                    }
-                    .onFailure { e ->
-                        onError("Failed to summarize chat: ${e.message}")
-                    }
-            } finally {
-                // Always clear the in-flight marker and loading state so the user can retry
-                // after success, failure, or coroutine cancellation.
-                _isSummarizingChat.value = false
-                onLoading(false)
->>>>>>> origin/06-12-2026
+                isSummarizingChatGuard.set(false)
             }
         }
         activeJobs[job] = Unit
@@ -162,34 +136,19 @@ class ChatAiDelegate(
     }
 
     fun summarizeMessage(content: String) {
-<<<<<<< HEAD
         // Guard against duplicate concurrent message-summarization requests from rapid taps.
         if (!isSummarizingMessageGuard.compareAndSet(false, true)) return
         val job = viewModelScope.launch {
             try {
                 _isSummarizingMessage.value = true
-=======
-        // Guard against rapid-tap duplicate requests: ignore a second summarize while one is in flight.
-        if (_isSummarizingMessage.value) return
-        // Mark in flight synchronously before launching to prevent a TOCTOU race where two
-        // near-simultaneous taps both pass the guard before either sets the flag.
-        _isSummarizingMessage.value = true
-
-        val job = viewModelScope.launch {
-            try {
->>>>>>> origin/06-12-2026
                 summarizeMessageUseCase(content, chatIdProvider())
                     .onSuccess { _messageSummary.value = it }
                     .onFailure { _messageSummary.value = "Failed to summarize: ${it.message}" }
             } finally {
-<<<<<<< HEAD
-                _isSummarizingMessage.value = false
-                isSummarizingMessageGuard.set(false)
-=======
                 // Always reset the in-flight flag so coroutine cancellation cannot
                 // permanently lock out future summarizeMessage calls.
                 _isSummarizingMessage.value = false
->>>>>>> origin/06-12-2026
+                isSummarizingMessageGuard.set(false)
             }
         }
         activeJobs[job] = Unit
