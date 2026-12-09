@@ -54,13 +54,8 @@ class ChatSettingsDelegate(
     }
 
     fun setDisappearingMode(mode: DisappearingMode) {
-<<<<<<< HEAD
         // Guard against rapid-tap duplicate requests: ignore a second tap while the first is in flight.
         if (_isUpdatingDisappearingMode.value) return
-=======
-        // Guard against rapid-tap duplicate requests: ignore a second call while a save is in flight.
-        if (_disappearingModeSaveStatus.value == DisappearingModeSaveStatus.Saving) return
->>>>>>> origin/06-12-2026
         val chatId = currentChatIdProvider() ?: return
         // Mark updating synchronously before launching to prevent a TOCTOU race: a rapid second tap
         // could otherwise pass the guard before the flag is raised. The null-check above ensures we

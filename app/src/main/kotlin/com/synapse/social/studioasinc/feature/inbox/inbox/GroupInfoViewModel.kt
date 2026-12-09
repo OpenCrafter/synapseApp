@@ -229,11 +229,7 @@ class GroupInfoViewModel @Inject constructor(
 
     fun updateGroupDescription(description: String, onResult: () -> Unit) {
         val chatId = currentChatId ?: return
-<<<<<<< HEAD
         // Guard against duplicate concurrent description-update requests from rapid taps.
-=======
-        // Guard against duplicate concurrent group-description update requests from rapid taps.
->>>>>>> origin/06-12-2026
         if (_uiState.value.isUpdatingDescription) return
         _uiState.value = _uiState.value.copy(isUpdatingDescription = true)
         viewModelScope.launch {

@@ -387,7 +387,6 @@ class PostDetailViewModel @Inject constructor(
 
     fun deleteComment(commentId: String) {
         // Guard against duplicate concurrent delete requests from rapid taps on the same comment.
-<<<<<<< HEAD
         // Atomically check-and-set the in-flight flag before launching the coroutine to avoid
         // a TOCTOU race where two rapid taps both pass the check before either sets the flag.
         var alreadyDeleting = false
@@ -402,12 +401,6 @@ class PostDetailViewModel @Inject constructor(
         }
         if (alreadyDeleting) return
 
-=======
-        if (_uiState.value.commentActionsLoading.contains(commentId)) return
-        // Mark in flight synchronously before launching to prevent a TOCTOU race where two
-        // rapid taps both pass the guard before either sets the flag inside the coroutine.
-        _uiState.update { it.copy(commentActionsLoading = it.commentActionsLoading + commentId) }
->>>>>>> origin/06-12-2026
         viewModelScope.launch {
             commentRepository.deleteComment(commentId).onSuccess {
                 refreshComments()
@@ -424,12 +417,9 @@ class PostDetailViewModel @Inject constructor(
     fun editComment(commentId: String, content: String) {
         // Guard against duplicate concurrent edit requests from rapid taps on the same comment.
         if (_uiState.value.commentActionsLoading.contains(commentId)) return
-<<<<<<< HEAD
         // Mark in flight synchronously before launching to prevent a TOCTOU race where two
         // rapid taps both pass the guard before either sets the flag.
         _uiState.update { it.copy(commentActionsLoading = it.commentActionsLoading + commentId) }
-=======
->>>>>>> origin/06-12-2026
         viewModelScope.launch {
             _uiState.update { it.copy(commentError = null) }
             try {

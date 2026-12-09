@@ -367,19 +367,9 @@ class ChatMessagingDelegate(
     // tap on one message's edit never blocks edit saves on a different message.
     private val inFlightEditIds = MutableStateFlow<Set<String>>(emptySet())
 
-<<<<<<< HEAD
     // Message IDs with a message retry send currently in flight. Scoped per message so that a rapid
     // tap on one message's retry never blocks retries on a different message.
     private val inFlightRetryIds = MutableStateFlow<Set<String>>(emptySet())
-=======
-    // Message IDs with a delete-for-me request currently in flight. Scoped per message so that a
-    // rapid tap on one message's delete never blocks deletes on a different message.
-    private val inFlightDeleteForMeIds = MutableStateFlow<Set<String>>(emptySet())
-
-    // Message IDs with a delete-for-everyone request currently in flight. Scoped per message so that
-    // a rapid tap on one message's delete never blocks deletes on a different message.
-    private val inFlightDeleteIds = MutableStateFlow<Set<String>>(emptySet())
->>>>>>> origin/06-12-2026
 
     fun saveEdit(
         message: Message,
@@ -446,19 +436,11 @@ class ChatMessagingDelegate(
         onError: (String?) -> Unit = {},
         onSuccess: () -> Unit = {}
     ) {
-<<<<<<< HEAD
         // Guard against rapid-tap duplicate delete requests: ignore a second delete on the same
         // message while its deletion is in flight. Other messages remain deletable.
         if (inFlightDeleteIds.value.contains(messageId)) return
         // Mark in flight synchronously before launching so a near-simultaneous second tap cannot
         // pass the guard before the coroutine sets the marker (TOCTOU).
-=======
-        // Guard against rapid-tap duplicate delete requests on the same message.
-        // Other messages remain deletable while one message's deletion is in flight.
-        if (inFlightDeleteIds.value.contains(messageId)) return
-        // Mark in flight synchronously before launching to prevent a TOCTOU race where two
-        // rapid taps both pass the guard before either sets the marker.
->>>>>>> origin/06-12-2026
         inFlightDeleteIds.value = inFlightDeleteIds.value + messageId
         viewModelScope.launch {
             try {
@@ -515,19 +497,11 @@ class ChatMessagingDelegate(
         onError: (String?) -> Unit = {},
         onSuccess: () -> Unit = {}
     ) {
-<<<<<<< HEAD
         // Guard against rapid-tap duplicate delete-for-me requests: ignore a second delete on the
         // same message while its deletion is in flight. Other messages remain deletable.
         if (inFlightDeleteForMeIds.value.contains(messageId)) return
         // Mark in flight synchronously before launching so a near-simultaneous second tap cannot
         // pass the guard before the coroutine sets the marker (TOCTOU).
-=======
-        // Guard against rapid-tap duplicate delete-for-me requests on the same message.
-        // Other messages remain deletable while one message's delete is in flight.
-        if (inFlightDeleteForMeIds.value.contains(messageId)) return
-        // Mark in flight synchronously before launching to prevent a TOCTOU race where two
-        // rapid taps both pass the guard before either sets the marker.
->>>>>>> origin/06-12-2026
         inFlightDeleteForMeIds.value = inFlightDeleteForMeIds.value + messageId
         viewModelScope.launch {
             try {
@@ -540,30 +514,7 @@ class ChatMessagingDelegate(
                         onError(e.message ?: "Failed to delete message")
                     }
             } finally {
-<<<<<<< HEAD
                 // Always clear the in-flight marker so the user can retry after success or failure.
-=======
->>>>>>> origin/06-12-2026
-                inFlightDeleteForMeIds.value = inFlightDeleteForMeIds.value - messageId
-            }
-        }
-    }
-
-    fun deleteSelectedMessagesForMe(
-        selectedIds: List<String>,
-        onError: (String?) -> Unit,
-        onSuccess: () -> Unit
-    ) {
-        if (selectedIds.isEmpty()) return
-<<<<<<< HEAD
-        // Guard against rapid-tap duplicate bulk-delete-for-me requests.
-        if (!isBulkDeletingForMe.compareAndSet(false, true)) return
-
-=======
-        // Guard against rapid-tap duplicate requests: ignore a second bulk-delete-for-me while one is in flight.
-        if (_isBulkDeletingForMe.value) return
-        _isBulkDeletingForMe.value = true
->>>>>>> origin/06-12-2026
         viewModelScope.launch {
             try {
                 bulkDeleteMessagesForMeUseCase(selectedIds)
@@ -575,12 +526,7 @@ class ChatMessagingDelegate(
                         onError(e.message ?: "Failed to delete messages")
                     }
             } finally {
-<<<<<<< HEAD
                 isBulkDeletingForMe.set(false)
-=======
-                // Always clear the in-flight flag so the user can retry after success or failure.
-                _isBulkDeletingForMe.value = false
->>>>>>> origin/06-12-2026
             }
         }
     }
@@ -600,15 +546,9 @@ class ChatMessagingDelegate(
             onError("You can only delete your own messages for everyone")
             return
         }
-<<<<<<< HEAD
         // Guard against rapid-tap duplicate bulk-delete-for-everyone requests.
         if (!isBulkDeletingForEveryone.compareAndSet(false, true)) return
 
-=======
-        // Guard against rapid-tap duplicate requests: ignore a second bulk-delete-for-everyone while one is in flight.
-        if (_isBulkDeletingForEveryone.value) return
-        _isBulkDeletingForEveryone.value = true
->>>>>>> origin/06-12-2026
         viewModelScope.launch {
             try {
                 bulkDeleteMessagesUseCase(ownIds)
@@ -634,12 +574,7 @@ class ChatMessagingDelegate(
                         onError(e.message ?: "Failed to delete messages")
                     }
             } finally {
-<<<<<<< HEAD
                 isBulkDeletingForEveryone.set(false)
-=======
-                // Always clear the in-flight flag so the user can retry after success or failure.
-                _isBulkDeletingForEveryone.value = false
->>>>>>> origin/06-12-2026
             }
         }
     }
