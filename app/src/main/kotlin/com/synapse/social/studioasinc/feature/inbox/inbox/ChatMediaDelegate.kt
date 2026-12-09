@@ -66,7 +66,6 @@ class ChatMediaDelegate(
 
     /** File paths currently being uploaded, used to guard against duplicate concurrent
      *  upload requests from rapid taps. Scoped per file so different files can upload in parallel. */
-    private val inFlightUploads = MutableStateFlow<Set<String>>(emptySet())
 
     suspend fun uploadAndSendVoiceMessageSuspend(
         audioFile: java.io.File,
@@ -223,7 +222,6 @@ class ChatMediaDelegate(
             if (inFlightUploads.compareAndSet(current, current + mediaUrl)) break
         }
         val job = viewModelScope.launch {
-<<<<<<< HEAD
             val tempId = UUID.randomUUID().toString()
             val type = when (messageType) {
                 "image" -> MessageType.IMAGE
@@ -253,41 +251,6 @@ class ChatMediaDelegate(
                 onReplyConsumed(replyToId)
             }.onFailure { e ->
                 onOptimisticMessageFailed(tempId, "Failed to send: ${e.message}")
-=======
-            try {
-                val tempId = UUID.randomUUID().toString()
-                val type = when (messageType) {
-                    "image" -> MessageType.IMAGE
-                    "video" -> MessageType.VIDEO
-                    "audio" -> MessageType.AUDIO
-                    else -> MessageType.FILE
-                }
-                val newMessage = Message(
-                    id = tempId,
-                    chatId = chatId,
-                    senderId = currentUserIdProvider() ?: "",
-                    content = "Sending...",
-                    messageType = type,
-                    deliveryStatus = DeliveryStatus.SENDING,
-                    createdAt = Instant.now().toString(),
-                    replyToId = replyToId
-                )
-                onOptimisticMessageAdded(newMessage, tempId)
-                sendMessageUseCase(
-                    chatId = chatId,
-                    content = if (!caption.isNullOrBlank()) caption else fileName,
-                    mediaUrl = mediaUrl,
-                    messageType = messageType,
-                    replyToId = replyToId
-                ).onSuccess { actualMessage ->
-                    onOptimisticMessageSuccess(tempId, actualMessage)
-                    onReplyConsumed(replyToId)
-                }.onFailure { e ->
-                    onOptimisticMessageFailed(tempId, "Failed to send: ${e.message}")
-                }
-            } finally {
-                isMediaSending.set(false)
->>>>>>> origin/06-12-2026
             }
         }
         jobStarted(job)
@@ -330,7 +293,6 @@ class ChatMediaDelegate(
                 val maxVideoSize = 50 * 1024 * 1024L // 50MB
                 val maxImageSize = 10 * 1024 * 1024L // 10MB
 
-<<<<<<< HEAD
             if (messageType == "video" && fileSize > maxVideoSize) {
                 onError("Video file size exceeds 50MB limit")
                 return@launch
@@ -369,11 +331,6 @@ class ChatMediaDelegate(
                 onProgress = { progress ->
                     uploadProgressManager.updateProgress(chatId, fileName, progress)
                     onOptimisticMessageUpdated(tempId, "Uploading... $progress%")
-=======
-                if (messageType == "video" && fileSize > maxVideoSize) {
-                    onError("Video file size exceeds 50MB limit")
-                    return@launch
->>>>>>> origin/06-12-2026
                 }
                 if (messageType == "image" && fileSize > maxImageSize) {
                     onError("Image file size exceeds 10MB limit")
@@ -486,7 +443,6 @@ class ChatMediaDelegate(
                 val batchMediaGroupId = UUID.randomUUID().toString()
                 val tempId = UUID.randomUUID().toString()
 
-<<<<<<< HEAD
             var currentAttachments = files.map { (_, pickedFile) ->
                 val type = if (pickedFile.mimeType.startsWith("video/")) com.synapse.social.studioasinc.shared.domain.model.chat.AttachmentType.VIDEO else com.synapse.social.studioasinc.shared.domain.model.chat.AttachmentType.IMAGE
                 com.synapse.social.studioasinc.shared.domain.model.chat.MessageAttachment(
@@ -526,17 +482,6 @@ class ChatMediaDelegate(
                     mediaCompressor.compress(filePath, quality).onSuccess { compressedPath ->
                         uploadPath = compressedPath
                     }
-=======
-                var currentAttachments = files.map { (_, pickedFile) ->
-                    val type = if (pickedFile.mimeType.startsWith("video/")) com.synapse.social.studioasinc.shared.domain.model.chat.AttachmentType.VIDEO else com.synapse.social.studioasinc.shared.domain.model.chat.AttachmentType.IMAGE
-                    com.synapse.social.studioasinc.shared.domain.model.chat.MessageAttachment(
-                        url = pickedFile.uri.toString(),
-                        type = type,
-                        size = pickedFile.size,
-                        mediaGroupId = batchMediaGroupId,
-                        uploadProgress = 0.0f
-                    )
->>>>>>> origin/06-12-2026
                 }
 
                 var optimisticMessage = Message(
