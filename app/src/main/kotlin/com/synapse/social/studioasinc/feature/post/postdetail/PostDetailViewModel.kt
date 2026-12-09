@@ -20,6 +20,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import com.synapse.social.studioasinc.domain.usecase.ai.SummarizePostUseCase
 import com.synapse.social.studioasinc.domain.usecase.ai.SummarizeThreadUseCase
@@ -63,6 +64,11 @@ class PostDetailViewModel @Inject constructor(
 
     private var currentPostId: String? = null
     private var rootCommentId: String? = null
+
+    // Atomic in-flight guard for post reload, preventing rapid-tap duplicate loadPost requests.
+    // compareAndSet closes the TOCTOU window where two rapid taps both observe isLoading == false
+    // before either one sets the flag. Reset in loadPost() completion paths.
+    private val isReloading = AtomicBoolean(false)
 
     init {
         viewModelScope.launch {
@@ -112,13 +118,16 @@ class PostDetailViewModel @Inject constructor(
                             _uiState.update { it.copy(rootComment = null, ancestorComments = emptyList()) }
                         }
                         _uiState.update { it.copy(isLoading = false) }
+                        isReloading.set(false)
                     },
                     onFailure = { error ->
                         _uiState.update { it.copy(isLoading = false, error = error.message ?: "Failed to load post") }
+                        isReloading.set(false)
                     }
                 )
             }.onFailure { e ->
                 _uiState.update { it.copy(isLoading = false, error = e.message ?: "Failed to load post") }
+                isReloading.set(false)
             }
             runCatching { postDetailRepository.incrementViewCount(postId) }
             if (rootCommentId != null) {
@@ -128,11 +137,15 @@ class PostDetailViewModel @Inject constructor(
     }
 
     fun retryLoadPost() {
-        if (_uiState.value.isLoading) return
-        _uiState.update { it.copy(error = null) }
+        if (!isReloading.compareAndSet(false, true)) return
+        _uiState.update { it.copy(error = null, isLoading = true) }
         val postId = currentPostId
         val root = rootCommentId
-        if (postId == null) return
+        if (postId == null) {
+            isReloading.set(false)
+            _uiState.update { it.copy(isLoading = false) }
+            return
+        }
         currentPostId = null
         rootCommentId = null
         loadPost(postId, root)
