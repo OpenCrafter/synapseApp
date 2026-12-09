@@ -85,12 +85,16 @@ class ResetPasswordViewModel @Inject constructor(
             try {
                 resetPasswordUseCase(state.password, resetToken).fold(
                 onSuccess = {
-                    _uiState.value = state.copy(isLoading = false)
+                    // Read current UI state at completion to avoid overwriting
+                    // intermediate mutations (e.g., user typing while request is in flight).
+                    val current = _uiState.value as? AuthUiState.ResetPassword ?: return@fold
+                    _uiState.value = current.copy(isLoading = false)
                     resetToken = ""
                     _navigationEvent.emit(AuthNavigationEvent.NavigateToSignIn)
                 },
                     onFailure = { error ->
-                        _uiState.value = state.copy(
+                        val current = _uiState.value as? AuthUiState.ResetPassword ?: return@fold
+                        _uiState.value = current.copy(
                             isLoading = false,
                             generalError = error.message ?: "Failed to reset password. Please try again."
                         )
