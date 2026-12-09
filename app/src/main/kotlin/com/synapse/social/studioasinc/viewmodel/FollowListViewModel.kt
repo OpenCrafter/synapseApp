@@ -42,11 +42,6 @@ class FollowListViewModel @Inject constructor(
     fun loadFollowers(userId: String) {
         if (!isLoadingFollowers.compareAndSet(false, true)) return
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(followersLoading = true, followersError = null)
-
-    fun loadFollowers(userId: String) {
-        if (!isLoadingFollowers.compareAndSet(false, true)) return
-        viewModelScope.launch {
             try {
                 _uiState.value = _uiState.value.copy(followersLoading = true, followersError = null)
 
