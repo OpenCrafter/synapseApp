@@ -67,6 +67,8 @@ class AuthViewModel @Inject constructor(
     private var resetToken: String = ""
     // Atomic in-flight guard for sign-up requests, preventing rapid-tap duplicate sign-up submissions.
     private val isSigningUp = AtomicBoolean(false)
+    // Atomic in-flight guard for password-reset requests, preventing rapid-tap duplicate reset submissions (TOCTOU).
+    private val isResettingPassword = AtomicBoolean(false)
 
     fun onEmailChanged(email: String) {
         val isValid = validateEmailUseCase(email) is ValidationResult.Valid
