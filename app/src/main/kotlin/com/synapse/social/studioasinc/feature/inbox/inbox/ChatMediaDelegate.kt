@@ -290,44 +290,9 @@ class ChatMediaDelegate(
                 val maxVideoSize = 50 * 1024 * 1024L // 50MB
                 val maxImageSize = 10 * 1024 * 1024L // 10MB
 
-            if (messageType == "video" && fileSize > maxVideoSize) {
-                onError("Video file size exceeds 50MB limit")
-                return@launch
-            }
-            if (messageType == "image" && fileSize > maxImageSize) {
-                onError("Image file size exceeds 10MB limit")
-                return@launch
-            }
-
-            val tempId = UUID.randomUUID().toString()
-
-            val type = when(messageType) {
-                "image" -> MessageType.IMAGE
-                "video" -> MessageType.VIDEO
-                "audio" -> MessageType.AUDIO
-                else -> MessageType.FILE
-            }
-            val newMessage = Message(
-                id = tempId,
-                chatId = chatId,
-                senderId = currentUserIdProvider() ?: "",
-                content = "Uploading...",
-                mediaUrl = filePath,
-                messageType = type,
-                deliveryStatus = DeliveryStatus.SENDING,
-                createdAt = TimeProvider.nowInstant().toString(),
-                replyToId = replyToId
-            )
-            onOptimisticMessageAdded(newMessage, tempId)
-
-            uploadMediaUseCase(
-                chatId = chatId,
-                filePath = uploadPath,
-                fileName = fileName,
-                contentType = contentType,
-                onProgress = { progress ->
-                    uploadProgressManager.updateProgress(chatId, fileName, progress)
-                    onOptimisticMessageUpdated(tempId, "Uploading... $progress%")
+                if (messageType == "video" && fileSize > maxVideoSize) {
+                    onError("Video file size exceeds 50MB limit")
+                    return@launch
                 }
                 if (messageType == "image" && fileSize > maxImageSize) {
                     onError("Image file size exceeds 10MB limit")
@@ -350,13 +315,44 @@ class ChatMediaDelegate(
                     mediaUrl = filePath,
                     messageType = type,
                     deliveryStatus = DeliveryStatus.SENDING,
-                    createdAt = Instant.now().toString(),
+                    createdAt = TimeProvider.nowInstant().toString(),
                     replyToId = replyToId
                 )
                 onOptimisticMessageAdded(newMessage, tempId)
 
                 uploadMediaUseCase(
                     chatId = chatId,
+                    filePath = uploadPath,
+                    fileName = fileName,
+                    contentType = contentType,
+                    onProgress = { progress ->
+                        uploadProgressManager.updateProgress(chatId, fileName, progress)
+                        onOptimisticMessageUpdated(tempId, "Uploading... $progress%")
+                    }
+                ).onSuccess { mediaUrl ->
+                    val finalContent = if (!caption.isNullOrBlank()) caption else fileName
+                    sendMessageUseCase(
+                        chatId = chatId,
+                        content = finalContent,
+                        mediaUrl = mediaUrl,
+                        messageType = messageType,
+                        replyToId = replyToId
+                    ).onSuccess { actualMessage ->
+                        onOptimisticMessageSuccess(tempId, actualMessage)
+                        onReplyConsumed(replyToId)
+                        uploadProgressManager.dismissProgress(chatId, fileName)
+                    }.onFailure { e ->
+                        uploadProgressManager.finishProgress(chatId, fileName, false, "Upload Failed")
+                        onOptimisticMessageFailed(tempId, "Failed to send: ${e.message}")
+                    }
+                }.onFailure { e ->
+                    uploadProgressManager.finishProgress(chatId, fileName, false, "Upload Failed")
+                    onOptimisticMessageFailed(tempId, "Upload failed: ${e.message}")
+                }
+            } finally {
+                isMediaSending.set(false)
+            }
+        }
                     filePath = uploadPath,
                     fileName = fileName,
                     contentType = contentType,
@@ -440,45 +436,15 @@ class ChatMediaDelegate(
                 val batchMediaGroupId = UUID.randomUUID().toString()
                 val tempId = UUID.randomUUID().toString()
 
-            var currentAttachments = files.map { (_, pickedFile) ->
-                val type = if (pickedFile.mimeType.startsWith("video/")) com.synapse.social.studioasinc.shared.domain.model.chat.AttachmentType.VIDEO else com.synapse.social.studioasinc.shared.domain.model.chat.AttachmentType.IMAGE
-                com.synapse.social.studioasinc.shared.domain.model.chat.MessageAttachment(
-                    url = pickedFile.uri.toString(),
-                    type = type,
-                    size = pickedFile.size,
-                    mediaGroupId = batchMediaGroupId,
-                    uploadProgress = 0.0f
-                )
-            }
-
-            var optimisticMessage = Message(
-                id = tempId,
-                chatId = chatId,
-                senderId = currentUserIdProvider() ?: "",
-                content = if (!caption.isNullOrBlank()) caption else "",
-                messageType = MessageType.MEDIA_GROUP,
-                deliveryStatus = DeliveryStatus.SENDING,
-                createdAt = TimeProvider.nowInstant().toString(),
-                attachments = currentAttachments,
-                mediaGroupId = batchMediaGroupId,
-                replyToId = replyToId
-            )
-            onOptimisticMessageAdded(optimisticMessage, tempId)
-
-            val uploadedAttachments = mutableListOf<com.synapse.social.studioasinc.shared.domain.model.chat.MessageAttachment>()
-            var hasError = false
-            var errorMessageStr: String? = null
-
-            for (index in files.indices) {
-                val (filePath, pickedFile) = files[index]
-                val isImage = pickedFile.mimeType.startsWith("image/")
-                val isVideo = pickedFile.mimeType.startsWith("video/")
-
-                var uploadPath = filePath
-                if (isImage && mediaCompressor != null) {
-                    mediaCompressor.compress(filePath, quality).onSuccess { compressedPath ->
-                        uploadPath = compressedPath
-                    }
+                var currentAttachments = files.map { (_, pickedFile) ->
+                    val type = if (pickedFile.mimeType.startsWith("video/")) com.synapse.social.studioasinc.shared.domain.model.chat.AttachmentType.VIDEO else com.synapse.social.studioasinc.shared.domain.model.chat.AttachmentType.IMAGE
+                    com.synapse.social.studioasinc.shared.domain.model.chat.MessageAttachment(
+                        url = pickedFile.uri.toString(),
+                        type = type,
+                        size = pickedFile.size,
+                        mediaGroupId = batchMediaGroupId,
+                        uploadProgress = 0.0f
+                    )
                 }
 
                 var optimisticMessage = Message(
@@ -488,7 +454,7 @@ class ChatMediaDelegate(
                     content = if (!caption.isNullOrBlank()) caption else "",
                     messageType = MessageType.MEDIA_GROUP,
                     deliveryStatus = DeliveryStatus.SENDING,
-                    createdAt = Instant.now().toString(),
+                    createdAt = TimeProvider.nowInstant().toString(),
                     attachments = currentAttachments,
                     mediaGroupId = batchMediaGroupId,
                     replyToId = replyToId
