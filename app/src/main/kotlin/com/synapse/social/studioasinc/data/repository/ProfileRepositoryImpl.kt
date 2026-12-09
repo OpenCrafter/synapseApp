@@ -21,6 +21,7 @@ import io.github.jan.supabase.SupabaseClient as SupabaseClientType
 import kotlinx.serialization.json.*
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import com.synapse.social.studioasinc.shared.util.TimeProvider
 
 @Serializable
 private data class FollowingIdResponse(
@@ -183,12 +184,13 @@ class ProfileRepositoryImpl(
                     if (currentUser != null && currentUser.id == actualUserId) {
                         android.util.Log.d("ProfileRepository", "Attempting to create missing profile for current user")
 
+                        val now = TimeProvider.nowInstant().toString()
                         val userMap = mapOf(
                             "uid" to actualUserId,
                             "username" to (currentUser.email?.substringBefore("@") ?: "user"),
                             "email" to (currentUser.email ?: ""),
-                            "created_at" to java.time.Instant.now().toString(),
-                            "join_date" to java.time.Instant.now().toString(),
+                            "created_at" to now,
+                            "join_date" to now,
                             "followers_count" to 0,
                             "following_count" to 0,
                             "posts_count" to 0,
