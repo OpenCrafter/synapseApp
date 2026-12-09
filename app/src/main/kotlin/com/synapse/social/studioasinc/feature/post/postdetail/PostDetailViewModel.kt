@@ -20,6 +20,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import com.synapse.social.studioasinc.domain.usecase.ai.SummarizePostUseCase
 import com.synapse.social.studioasinc.domain.usecase.ai.SummarizeThreadUseCase
@@ -63,6 +64,8 @@ class PostDetailViewModel @Inject constructor(
 
     private var currentPostId: String? = null
     private var rootCommentId: String? = null
+    // Atomic in-flight guard for post reload, preventing rapid-tap duplicate reload requests.
+    private val isReloading = AtomicBoolean(false)
 
     init {
         viewModelScope.launch {
@@ -85,57 +88,72 @@ class PostDetailViewModel @Inject constructor(
         currentPostId = postId
         this.rootCommentId = rootCommentId
 
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
-            runCatching {
-                postDetailRepository.getPostWithDetails(postId)
-            }.onSuccess { result ->
-                result.fold(
-                    onSuccess = { post ->
-                        _uiState.update { it.copy(post = post) }
+        viewModelScope.launch { loadPostSuspend(postId, rootCommentId) }
+    }
 
-                        if (rootCommentId != null) {
-                            runCatching { commentRepository.getComment(rootCommentId) }
-                                .getOrNull()
-                                ?.onSuccess { comment ->
-                                    _uiState.update { it.copy(rootComment = comment) }
-                                    runCatching { commentRepository.getCommentAncestors(rootCommentId) }
-                                        .getOrNull()
-                                        ?.onSuccess { ancestors ->
-                                            _uiState.update { it.copy(ancestorComments = ancestors) }
-                                        }
-                                }
-                                ?.onFailure { e ->
-                                    _uiState.update { it.copy(error = e.message ?: "Failed to load comment") }
-                                }
-                        } else {
-                            _uiState.update { it.copy(rootComment = null, ancestorComments = emptyList()) }
-                        }
-                        _uiState.update { it.copy(isLoading = false) }
-                    },
-                    onFailure = { error ->
-                        _uiState.update { it.copy(isLoading = false, error = error.message ?: "Failed to load post") }
+    private suspend fun loadPostSuspend(postId: String, rootCommentId: String? = null) {
+        _uiState.update { it.copy(isLoading = true, error = null) }
+        runCatching {
+            postDetailRepository.getPostWithDetails(postId)
+        }.onSuccess { result ->
+            result.fold(
+                onSuccess = { post ->
+                    _uiState.update { it.copy(post = post) }
+
+                    if (rootCommentId != null) {
+                        runCatching { commentRepository.getComment(rootCommentId) }
+                            .getOrNull()
+                            ?.onSuccess { comment ->
+                                _uiState.update { it.copy(rootComment = comment) }
+                                runCatching { commentRepository.getCommentAncestors(rootCommentId) }
+                                    .getOrNull()
+                                    ?.onSuccess { ancestors ->
+                                        _uiState.update { it.copy(ancestorComments = ancestors) }
+                                    }
+                            }
+                            ?.onFailure { e ->
+                                _uiState.update { it.copy(error = e.message ?: "Failed to load comment") }
+                            }
+                    } else {
+                        _uiState.update { it.copy(rootComment = null, ancestorComments = emptyList()) }
                     }
-                )
-            }.onFailure { e ->
-                _uiState.update { it.copy(isLoading = false, error = e.message ?: "Failed to load post") }
-            }
-            runCatching { postDetailRepository.incrementViewCount(postId) }
-            if (rootCommentId != null) {
-                runCatching { postDetailRepository.incrementCommentViewCount(rootCommentId) }
-            }
+                    _uiState.update { it.copy(isLoading = false) }
+                },
+                onFailure = { error ->
+                    _uiState.update { it.copy(isLoading = false, error = error.message ?: "Failed to load post") }
+                }
+            )
+        }.onFailure { e ->
+            _uiState.update { it.copy(isLoading = false, error = e.message ?: "Failed to load post") }
+        }
+        runCatching { postDetailRepository.incrementViewCount(postId) }
+        if (rootCommentId != null) {
+            runCatching { postDetailRepository.incrementCommentViewCount(rootCommentId) }
         }
     }
 
     fun retryLoadPost() {
-        if (_uiState.value.isLoading) return
+        // Guard against duplicate concurrent reload requests from rapid taps.
+        // Atomically check-and-set the in-flight flag before launching to avoid a TOCTOU race
+        // where two rapid taps both observe isLoading == false before either sets it to true.
+        if (!isReloading.compareAndSet(false, true)) return
         _uiState.update { it.copy(error = null) }
         val postId = currentPostId
         val root = rootCommentId
-        if (postId == null) return
+        if (postId == null) {
+            isReloading.set(false)
+            return
+        }
         currentPostId = null
         rootCommentId = null
-        loadPost(postId, root)
+
+        viewModelScope.launch {
+            try {
+                loadPostSuspend(postId, root)
+            } finally {
+                isReloading.set(false)
+            }
+        }
     }
 
     private val pendingViewedCommentIds = mutableSetOf<String>()
