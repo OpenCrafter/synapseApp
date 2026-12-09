@@ -32,6 +32,11 @@ class ResetPasswordViewModel @Inject constructor(
     /** Guards onSubmitNewPassword() against rapid-tap duplicate password-reset requests (TOCTOU). */
     private val isResettingPassword = AtomicBoolean(false)
 
+    // Atomic in-flight guard preventing rapid-tap duplicate password reset requests.
+    // compareAndSet closes the TOCTOU window where two rapid taps both observe
+    // isLoading == false before either one sets the flag.
+    private val isResetting = AtomicBoolean(false)
+
     fun setResetToken(token: String) {
         resetToken = token
     }
