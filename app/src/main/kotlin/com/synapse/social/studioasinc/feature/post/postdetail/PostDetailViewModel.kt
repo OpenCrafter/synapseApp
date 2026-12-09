@@ -20,6 +20,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import com.synapse.social.studioasinc.domain.usecase.ai.SummarizePostUseCase
 import com.synapse.social.studioasinc.domain.usecase.ai.SummarizeThreadUseCase
@@ -63,6 +64,8 @@ class PostDetailViewModel @Inject constructor(
 
     private var currentPostId: String? = null
     private var rootCommentId: String? = null
+    // Atomic in-flight guard for post reload, preventing rapid-tap duplicate reload requests.
+    private val isReloading = AtomicBoolean(false)
 
     init {
         viewModelScope.launch {
@@ -128,14 +131,27 @@ class PostDetailViewModel @Inject constructor(
     }
 
     fun retryLoadPost() {
-        if (_uiState.value.isLoading) return
+        // Guard against duplicate concurrent reload requests from rapid taps.
+        // Atomically check-and-set the in-flight flag before launching to avoid a TOCTOU race
+        // where two rapid taps both observe isLoading == false before either sets it to true.
+        if (!isReloading.compareAndSet(false, true)) return
         _uiState.update { it.copy(error = null) }
         val postId = currentPostId
         val root = rootCommentId
-        if (postId == null) return
+        if (postId == null) {
+            isReloading.set(false)
+            return
+        }
         currentPostId = null
         rootCommentId = null
-        loadPost(postId, root)
+
+        viewModelScope.launch {
+            try {
+                loadPost(postId, root)
+            } finally {
+                isReloading.set(false)
+            }
+        }
     }
 
     private val pendingViewedCommentIds = mutableSetOf<String>()
