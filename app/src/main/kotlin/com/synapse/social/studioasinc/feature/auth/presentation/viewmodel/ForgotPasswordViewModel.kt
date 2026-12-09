@@ -73,11 +73,13 @@ class ForgotPasswordViewModel @Inject constructor(
                     }
                 )
             } catch (e: Exception) {
-                val s = _uiState.value as? AuthUiState.ForgotPassword ?: return@catch
-                _uiState.value = s.copy(
-                    isLoading = false,
-                    generalError = e.message ?: "Failed to send reset link. Please try again."
-                )
+                val s = _uiState.value as? AuthUiState.ForgotPassword
+                if (s != null) {
+                    _uiState.value = s.copy(
+                        isLoading = false,
+                        generalError = e.message ?: "Failed to send reset link. Please try again."
+                    )
+                }
             } finally {
                 isSubmitting.set(false)
             }
