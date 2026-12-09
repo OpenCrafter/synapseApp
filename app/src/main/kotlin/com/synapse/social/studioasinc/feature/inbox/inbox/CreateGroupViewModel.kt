@@ -224,10 +224,10 @@ class CreateGroupViewModel @Inject constructor(
         val name = _groupName.value.trim()
         if (name.isBlank()) { _error.value = GroupCreationError.NAME_REQUIRED; return }
         if (_selectedUsers.value.isEmpty()) { _error.value = GroupCreationError.MEMBER_REQUIRED; return }
-        if (_isCreating.value) return
-        _isCreating.value = true
+        if (!isCreatingGuard.compareAndSet(false, true)) return
 
         viewModelScope.launch {
+            _isCreating.value = true
             _error.value = null
             try {
                 val options = _options.value.copy(description = _groupDescription.value.trim().takeIf { it.isNotBlank() })
