@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import android.net.Uri
 import io.github.aakira.napier.Napier
@@ -64,6 +65,8 @@ class AuthViewModel @Inject constructor(
     private val RESEND_COOLDOWN_SECONDS = 60
     private var usernameCheckJob: Job? = null
     private var resetToken: String = ""
+    // Atomic in-flight guard for sign-up requests, preventing rapid-tap duplicate sign-up submissions.
+    private val isSigningUp = AtomicBoolean(false)
 
     fun onEmailChanged(email: String) {
         val isValid = validateEmailUseCase(email) is ValidationResult.Valid
@@ -205,23 +208,29 @@ class AuthViewModel @Inject constructor(
 
         if (state.validationErrors[AuthField.USERNAME] != null) return
 
-        // Guard against duplicate concurrent sign-up requests from rapid taps.
-        if (state.isLoading) return
-        _uiState.value = state.copy(isLoading = true, generalError = null, isErrorDismissed = false)
+        // Guard against duplicate concurrent sign-up requests from rapid taps: only one tap may
+        // pass the check-and-set while a sign-up is in flight. The flag is reset in the coroutine's
+        // finally block so a failed or successful sign-up both release the guard.
+        if (!isSigningUp.compareAndSet(false, true)) return
 
         viewModelScope.launch {
-            signUpUseCase(state.email, state.password, state.username).fold(
-                onSuccess = {
-                    _uiState.value = state.copy(isLoading = false, showSuccessDialog = true)
-                },
-                onFailure = { error ->
-                    _uiState.value = state.copy(
-                        isLoading = false,
-                        generalError = error.message ?: "Registration failed",
-                        isErrorDismissed = false
-                    )
-                }
-            )
+            try {
+                _uiState.value = state.copy(isLoading = true, generalError = null, isErrorDismissed = false)
+                signUpUseCase(state.email, state.password, state.username).fold(
+                    onSuccess = {
+                        _uiState.value = state.copy(isLoading = false, showSuccessDialog = true)
+                    },
+                    onFailure = { error ->
+                        _uiState.value = state.copy(
+                            isLoading = false,
+                            generalError = error.message ?: "Registration failed",
+                            isErrorDismissed = false
+                        )
+                    }
+                )
+            } finally {
+                isSigningUp.set(false)
+            }
         }
     }
 
@@ -497,11 +506,8 @@ class AuthViewModel @Inject constructor(
             return
         }
 
-        // Guard against duplicate concurrent password-reset requests from rapid taps.
-        if (state.isLoading) return
-        _uiState.value = state.copy(isLoading = true)
-
         viewModelScope.launch {
+            _uiState.value = state.copy(isLoading = true)
             resetPasswordUseCase(state.password, resetToken).fold(
                 onSuccess = {
                     _uiState.value = state.copy(isLoading = false)
