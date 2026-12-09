@@ -236,6 +236,8 @@ class ChatInputDelegate(
 
     // Atomic in-flight guard for edit saves, preventing rapid-tap duplicate saveEdit requests.
     private val isSavingEdit = AtomicBoolean(false)
+    // Atomic in-flight guard for fresh message sends, preventing rapid-tap duplicate send requests.
+    private val isSendingMessage = AtomicBoolean(false)
 
     fun sendMessage() {
         stopTyping()
@@ -263,6 +265,12 @@ class ChatInputDelegate(
             return
         }
 
+        // Guard against rapid-tap duplicate fresh message sends: only one tap may pass the
+        // check-and-set while a send is dispatched. The input text is cleared below so a second
+        // tap finds nothing to send; this guard closes the TOCTOU window where two taps both read
+        // the same non-empty text before either clears it.
+        if (!isSendingMessage.compareAndSet(false, true)) return
+
         val chunks = messagingDelegate.splitIntoChunks(text, chatMaxMessageChunkSizeProvider())
         val currentMode = disappearingModeProvider()
         val expiresAt = currentMode.seconds?.let { seconds ->
@@ -284,6 +292,7 @@ class ChatInputDelegate(
         onSendDispatched()
 
         sendChunks(chatId, chunks, expiresAt, replyToId)
+        isSendingMessage.set(false)
     }
 
     // Runs inside the per-chat send lock, so message order is preserved while the
