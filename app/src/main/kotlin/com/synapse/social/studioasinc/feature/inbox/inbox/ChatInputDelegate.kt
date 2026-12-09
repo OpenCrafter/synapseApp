@@ -419,6 +419,7 @@ class ChatInputDelegate(
         _editingMessage.value = null
         _replyingToMessage.value = null
         isSavingEdit.set(false)
+        isSendingMessage.set(false)
         // Keep the single scope-owned writer for the next chat; scope cancellation
         // performs the bounded final stop if this is the ViewModel's teardown.
     }
