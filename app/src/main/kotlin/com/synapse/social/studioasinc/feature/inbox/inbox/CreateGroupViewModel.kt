@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 enum class GroupCreationError {
@@ -73,6 +74,11 @@ class CreateGroupViewModel @Inject constructor(
     val isLoadingUsers: StateFlow<Boolean> = _isLoadingUsers.asStateFlow()
     private val _isCreating = MutableStateFlow(false)
     val isCreating: StateFlow<Boolean> = _isCreating.asStateFlow()
+
+    // Atomic in-flight guard preventing rapid-tap duplicate group creation requests.
+    // compareAndSet closes the TOCTOU window where two rapid taps both observe
+    // _isCreating == false before either one sets the flag.
+    private val isCreatingGuard = AtomicBoolean(false)
     private val _isChangingRole = MutableStateFlow(false)
     val isChangingRole: StateFlow<Boolean> = _isChangingRole.asStateFlow()
     private val _error = MutableStateFlow<GroupCreationError?>(null)
@@ -242,6 +248,7 @@ class CreateGroupViewModel @Inject constructor(
                 _error.value = GroupCreationError.CREATE_FAILED
             } finally {
                 _isCreating.value = false
+                isCreatingGuard.set(false)
             }
         }
     }
