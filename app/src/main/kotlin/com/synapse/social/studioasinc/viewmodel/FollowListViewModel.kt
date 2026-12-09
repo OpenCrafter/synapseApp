@@ -12,6 +12,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.launch
 import com.synapse.social.studioasinc.shared.domain.model.User as SharedUser
+import java.util.concurrent.atomic.AtomicBoolean
 
 data class FollowListUiState(
     val followers: List<User> = emptyList(),
@@ -31,7 +32,15 @@ class FollowListViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(FollowListUiState())
     val uiState: StateFlow<FollowListUiState> = _uiState.asStateFlow()
 
+    // Atomic in-flight guards for follower/following loads, preventing rapid-tap duplicate
+    // network requests. compareAndSet provides an atomic check-and-set so two rapid-tap
+    // callers cannot both pass the guard and launch duplicate use-case coroutines.
+    // Reset with .set(false) in both success and failure paths.
+    private val isLoadingFollowers = AtomicBoolean(false)
+    private val isLoadingFollowing = AtomicBoolean(false)
+
     fun loadFollowers(userId: String) {
+        if (!isLoadingFollowers.compareAndSet(false, true)) return
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(followersLoading = true, followersError = null)
 
@@ -66,11 +75,14 @@ class FollowListViewModel @Inject constructor(
                     followersLoading = false,
                     followersError = "Error: ${e.message}"
                 )
+            } finally {
+                isLoadingFollowers.set(false)
             }
         }
     }
 
     fun loadFollowing(userId: String) {
+        if (!isLoadingFollowing.compareAndSet(false, true)) return
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(followingLoading = true, followingError = null)
 
@@ -105,6 +117,8 @@ class FollowListViewModel @Inject constructor(
                     followingLoading = false,
                     followingError = "Error: ${e.message}"
                 )
+            } finally {
+                isLoadingFollowing.set(false)
             }
         }
     }
