@@ -15,7 +15,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.*
 import javax.inject.Inject
-import com.synapse.social.studioasinc.shared.util.TimeProvider
 
 /**
  * X-style threaded posts: "comments" are posts with in_reply_to_post_id set.
