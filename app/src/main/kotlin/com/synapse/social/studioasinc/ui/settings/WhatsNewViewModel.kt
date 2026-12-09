@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Immutable presentation state for the What's New screen. */
 data class WhatsNewUiState(
@@ -48,10 +49,11 @@ class WhatsNewViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(WhatsNewUiState())
     val uiState: StateFlow<WhatsNewUiState> = _uiState.asStateFlow()
 
-    // Tracks whether a release-feed load coroutine is actively in flight. Checked synchronously
-    // before launching so concurrent rapid-tap calls cannot slip through a check-then-launch race.
-    // Reset in `finally` so the user can retry after success or failure.
-    private var isLoadInFlight = false
+    // Atomic in-flight guard for release-feed loads, preventing rapid-tap duplicate load requests.
+    // compareAndSet provides an atomic check-and-set so two rapid-tap callers cannot both pass
+    // the guard and launch duplicate network coroutines. Reset in `finally` so the user can retry
+    // after success or failure.
+    private val isLoadInFlight = AtomicBoolean(false)
 
     init {
         load(forceRefresh = false)
@@ -77,8 +79,7 @@ class WhatsNewViewModel @Inject constructor(
     }
 
     private fun load(forceRefresh: Boolean) {
-        if (isLoadInFlight) return
-        isLoadInFlight = true
+        if (!isLoadInFlight.compareAndSet(false, true)) return
         viewModelScope.launch {
             try {
                 _uiState.update {
@@ -102,7 +103,7 @@ class WhatsNewViewModel @Inject constructor(
                     }
                 )
             } finally {
-                isLoadInFlight = false
+                isLoadInFlight.set(false)
             }
         }
     }

@@ -29,6 +29,9 @@ class StorageDataViewModel(
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
+    private val _isSavingAutoDownloadRule = MutableStateFlow(false)
+    val isSavingAutoDownloadRule: StateFlow<Boolean> = _isSavingAutoDownloadRule.asStateFlow()
+
     private val _isClearingCache = MutableStateFlow(false)
 
     private val _error = MutableStateFlow<String?>(null)
@@ -108,6 +111,13 @@ class StorageDataViewModel(
                 _autoDownloadRuleStatus.value = AutoDownloadRuleStatus.Success(networkType)
             } catch (e: Exception) {
                 _autoDownloadRuleStatus.value = AutoDownloadRuleStatus.Failure(e.message ?: "Failed to save auto-download rule")
+            } finally {
+                _isSavingAutoDownloadRule.value = false
+                // Defensive: if status is still Saving (e.g. coroutine cancelled before catch ran),
+                // reset it to Idle so the UI isn't stuck in a permanent Saving state.
+                if (_autoDownloadRuleStatus.value is AutoDownloadRuleStatus.Saving) {
+                    _autoDownloadRuleStatus.value = AutoDownloadRuleStatus.Idle
+                }
             }
         }
     }
