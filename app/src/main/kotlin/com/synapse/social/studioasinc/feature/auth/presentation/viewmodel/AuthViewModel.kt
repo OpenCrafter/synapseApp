@@ -147,7 +147,10 @@ class AuthViewModel @Inject constructor(
 
         // Guard against duplicate concurrent sign-in requests from rapid taps.
         if (state.isLoading) return
+<<<<<<< HEAD
         _uiState.value = state.copy(isLoading = true, generalError = null, isErrorDismissed = false)
+=======
+>>>>>>> origin/06-12-2026
 
         viewModelScope.launch {
             signInUseCase(state.email, state.password).fold(
@@ -171,7 +174,10 @@ class AuthViewModel @Inject constructor(
 
         // Guard against duplicate concurrent passkey sign-in requests from rapid taps.
         if (state.isLoading) return
+<<<<<<< HEAD
         _uiState.value = state.copy(isLoading = true, generalError = null, isErrorDismissed = false)
+=======
+>>>>>>> origin/06-12-2026
 
         viewModelScope.launch {
             signInWithPasskeyUseCase().fold(
@@ -208,10 +214,15 @@ class AuthViewModel @Inject constructor(
 
         if (state.validationErrors[AuthField.USERNAME] != null) return
 
+<<<<<<< HEAD
         // Guard against duplicate concurrent sign-up requests from rapid taps: only one tap may
         // pass the check-and-set while a sign-up is in flight. The flag is reset in the coroutine's
         // finally block so a failed or successful sign-up both release the guard.
         if (!isSigningUp.compareAndSet(false, true)) return
+=======
+        // Guard against duplicate concurrent sign-up requests from rapid taps.
+        if (state.isLoading) return
+>>>>>>> origin/06-12-2026
 
         viewModelScope.launch {
             try {
