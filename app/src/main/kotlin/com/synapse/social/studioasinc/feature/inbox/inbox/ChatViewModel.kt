@@ -1415,7 +1415,7 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
             try {
                 val newFolder = ChatFolder(
                     id = UUID.randomUUID().toString(),
-                    name = cleanName,
+                    name = currentChatId,
                     includedChatIds = listOf(chatId)
                 )
                 // Putting the chat in the new folder means taking it out of the others, exactly as

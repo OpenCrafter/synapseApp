@@ -68,6 +68,15 @@ class AuthViewModel @Inject constructor(
     // Atomic in-flight guard for sign-up requests, preventing rapid-tap duplicate sign-up submissions.
     private val isSigningUp = AtomicBoolean(false)
 
+    // Atomic in-flight guard for sign-in / passkey sign-in requests, preventing rapid-tap duplicate
+    // authentication requests. compareAndSet closes the TOCTOU window where two rapid taps both
+    // observe isLoading == false before either one sets the flag.
+    private val isSigningIn = AtomicBoolean(false)
+
+    // Atomic in-flight guard for password-reset requests, preventing rapid-tap duplicate reset
+    // attempts. compareAndSet closes the TOCTOU window.
+    private val isResettingPassword = AtomicBoolean(false)
+
     fun onEmailChanged(email: String) {
         val isValid = validateEmailUseCase(email) is ValidationResult.Valid
         _uiState.value = AuthInputHelper.handleEmailChanged(_uiState.value, email, isValid)
