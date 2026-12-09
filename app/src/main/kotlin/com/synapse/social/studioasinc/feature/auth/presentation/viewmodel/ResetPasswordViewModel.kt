@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 @HiltViewModel
@@ -27,6 +28,8 @@ class ResetPasswordViewModel @Inject constructor(
     private val _uiState = MutableStateFlow<AuthUiState>(AuthUiState.ResetPassword())
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
 
+    /** Atomic in-flight guard for reset-password requests, preventing rapid-tap duplicates (TOCTOU). */
+    private val isResettingGuard = AtomicBoolean(false)
     private var resetToken: String = ""
 
     fun setResetToken(token: String) {
@@ -66,23 +69,28 @@ class ResetPasswordViewModel @Inject constructor(
             _uiState.value = state.copy(validationErrors = errors)
             return
         }
-        if (state.isLoading) return
+        if (!isResettingGuard.compareAndSet(false, true)) return
 
         viewModelScope.launch {
             _uiState.value = state.copy(isLoading = true, generalError = null)
-            resetPasswordUseCase(state.password, resetToken).fold(
-            onSuccess = {
+            try {
+                resetPasswordUseCase(state.password, resetToken).fold(
+                onSuccess = {
+                    _uiState.value = state.copy(isLoading = false)
+                    resetToken = ""
+                    _navigationEvent.emit(AuthNavigationEvent.NavigateToSignIn)
+                },
+                    onFailure = { error ->
+                        _uiState.value = state.copy(
+                            isLoading = false,
+                            generalError = error.message ?: "Failed to reset password. Please try again."
+                        )
+                    }
+                )
+            } finally {
                 _uiState.value = state.copy(isLoading = false)
-                resetToken = ""
-                _navigationEvent.emit(AuthNavigationEvent.NavigateToSignIn)
-            },
-                onFailure = { error ->
-                    _uiState.value = state.copy(
-                        isLoading = false,
-                        generalError = error.message ?: "Failed to reset password. Please try again."
-                    )
-                }
-            )
+                isResettingGuard.set(false)
+            }
         }
     }
 
