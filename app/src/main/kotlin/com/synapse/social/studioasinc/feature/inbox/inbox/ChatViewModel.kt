@@ -274,6 +274,9 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
     private val _isExportingChat = MutableStateFlow(false)
     val isExportingChat: StateFlow<Boolean> = _isExportingChat.asStateFlow()
 
+    private val _isClearingChat = MutableStateFlow(false)
+    val isClearingChat: StateFlow<Boolean> = _isClearingChat.asStateFlow()
+
     // True while any media upload/send job is in flight. Used by ChatScreen to keep the
     // MediaPreviewDialog open and guard its dismissal/send until uploads complete.
     val isMediaUploading: Boolean

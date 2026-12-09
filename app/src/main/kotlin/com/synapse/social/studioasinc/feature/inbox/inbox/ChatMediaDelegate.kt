@@ -13,6 +13,8 @@ import com.synapse.social.studioasinc.shared.domain.usecase.chat.UploadMediaUseC
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -59,6 +61,10 @@ class ChatMediaDelegate(
 
     /** Guard against duplicate concurrent media-send requests from rapid taps. */
     private val isMediaSending = AtomicBoolean(false)
+
+    /** File paths currently being uploaded, used to guard against duplicate concurrent
+     *  upload requests from rapid taps. Scoped per file so different files can upload in parallel. */
+    private val inFlightUploads = MutableStateFlow<Set<String>>(emptySet())
 
     suspend fun uploadAndSendVoiceMessageSuspend(
         audioFile: java.io.File,
@@ -204,6 +210,16 @@ class ChatMediaDelegate(
         if (!isMediaSending.compareAndSet(false, true)) return
         val chatId = chatIdProvider() ?: run { isMediaSending.set(false); return }
         val replyToId = replyToMessageIdProvider()
+
+        // Guard against rapid-tap duplicate media-send requests: ignore a second call for the same
+        // media URL while its send is in flight. Other media remain sendable.
+        // Atomic check-and-add (compareAndSet) to prevent duplicate concurrent
+        // media sends without a TOCTOU race between the contains check and the write.
+        while (true) {
+            val current = inFlightUploads.value
+            if (current.contains(mediaUrl)) return
+            if (inFlightUploads.compareAndSet(current, current + mediaUrl)) break
+        }
         val job = viewModelScope.launch {
 <<<<<<< HEAD
             val tempId = UUID.randomUUID().toString()
@@ -288,6 +304,16 @@ class ChatMediaDelegate(
         if (!isMediaSending.compareAndSet(false, true)) return
         val chatId = chatIdProvider() ?: run { isMediaSending.set(false); return }
         val replyToId = replyToMessageIdProvider()
+
+        // Guard against rapid-tap duplicate upload requests: ignore a second call for the same
+        // file while its upload is in flight. Other files remain uploadable.
+        // Atomic check-and-add (compareAndSet) to prevent duplicate concurrent
+        // uploads without a TOCTOU race between the contains check and the write.
+        while (true) {
+            val current = inFlightUploads.value
+            if (current.contains(filePath)) return
+            if (inFlightUploads.compareAndSet(current, current + filePath)) break
+        }
 
         val job = viewModelScope.launch {
             try {
@@ -442,6 +468,17 @@ class ChatMediaDelegate(
 
         val chatId = chatIdProvider() ?: run { isMediaSending.set(false); return }
         val replyToId = replyToMessageIdProvider()
+
+        // Guard against rapid-tap duplicate multi-media upload requests: ignore a second call
+        // while any of the same files are already being uploaded.
+        val fileUris = files.map { (_, pickedFile) -> pickedFile.uri.toString() }.toSet()
+        // Atomic check-and-add (compareAndSet) to prevent duplicate concurrent
+        // multi-media uploads without a TOCTOU race between the contains check and the write.
+        while (true) {
+            val current = inFlightUploads.value
+            if (current.intersect(fileUris).isNotEmpty()) return
+            if (inFlightUploads.compareAndSet(current, current + fileUris)) break
+        }
         val job = viewModelScope.launch {
             try {
                 val batchMediaGroupId = UUID.randomUUID().toString()

@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 @HiltViewModel
@@ -28,6 +29,8 @@ class ResetPasswordViewModel @Inject constructor(
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
 
     private var resetToken: String = ""
+    /** Guards onSubmitNewPassword() against rapid-tap duplicate password-reset requests (TOCTOU). */
+    private val isResettingPassword = AtomicBoolean(false)
 
     fun setResetToken(token: String) {
         resetToken = token
@@ -66,7 +69,7 @@ class ResetPasswordViewModel @Inject constructor(
             _uiState.value = state.copy(validationErrors = errors)
             return
         }
-        if (state.isLoading) return
+        if (!isResettingPassword.compareAndSet(false, true)) return
 
         // Mark loading synchronously before launching to prevent a TOCTOU race where two
         // rapid taps both pass the guard before either sets the flag inside the coroutine.

@@ -212,6 +212,11 @@ class HashtagFeedViewModel @Inject constructor(
     fun resharePost(post: Post) {
         // Guard against rapid-tap duplicate reposts: ignore a second tap while the first is in flight.
         if (_uiState.value.isResharing) return
+
+        // Mark resharing synchronously before launching AND before the optimistic update to prevent
+        // a TOCTOU race where a rapid second tap passes the guard before the flag is raised.
+        _uiState.update { it.copy(isResharing = true) }
+
         val isCurrentlyReshared = post.isReshared
         val optimisticPost = post.copy(
             isReshared = !isCurrentlyReshared,
@@ -220,10 +225,6 @@ class HashtagFeedViewModel @Inject constructor(
         _uiState.update { state ->
             state.copy(posts = state.posts.map { if (it.id == post.id) optimisticPost else it })
         }
-
-        // Mark resharing synchronously before launching to prevent TOCTOU race: a rapid
-        // second tap could otherwise pass the guard before the flag is raised.
-        _uiState.update { it.copy(isResharing = true) }
 
         viewModelScope.launch {
             try {

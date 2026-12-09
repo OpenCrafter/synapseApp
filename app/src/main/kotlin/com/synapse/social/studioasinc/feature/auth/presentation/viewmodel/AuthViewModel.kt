@@ -267,9 +267,12 @@ class AuthViewModel @Inject constructor(
              return
          }
 
+         if (!isResettingPassword.compareAndSet(false, true)) return
+
          viewModelScope.launch {
              _uiState.value = state.copy(isLoading = true)
-             sendPasswordResetUseCase(state.email).fold(
+             try {
+                 sendPasswordResetUseCase(state.email).fold(
                  onSuccess = {
                      _uiState.value = state.copy(isLoading = false, isEmailSent = true)
                  },
@@ -280,6 +283,9 @@ class AuthViewModel @Inject constructor(
                   )
               }
              )
+            } finally {
+                isResettingPassword.set(false)
+            }
          }
     }
 
@@ -525,15 +531,20 @@ class AuthViewModel @Inject constructor(
             return
         }
 
+        // Guard against duplicate concurrent password-reset requests from rapid taps.
+        if (!isResettingPassword.compareAndSet(false, true)) return
+
         viewModelScope.launch {
             _uiState.value = state.copy(isLoading = true)
             resetPasswordUseCase(state.password, resetToken).fold(
                 onSuccess = {
+                    isResettingPassword.set(false)
                     _uiState.value = state.copy(isLoading = false)
                     resetToken = ""
                     _navigationEvent.emit(AuthNavigationEvent.NavigateToSignIn)
                 },
                 onFailure = { error ->
+                    isResettingPassword.set(false)
                     _uiState.value = state.copy(
                         isLoading = false,
                         validationErrors = mapOf(AuthField.PASSWORD to error.message)

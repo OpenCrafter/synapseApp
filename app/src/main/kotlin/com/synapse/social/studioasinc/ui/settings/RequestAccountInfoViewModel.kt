@@ -18,6 +18,7 @@ import javax.inject.Inject
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 
 
 sealed class RequestStatus {
@@ -52,6 +53,11 @@ class RequestAccountInfoViewModel @Inject constructor(application: Application) 
 
     private val _uiState = MutableStateFlow(RequestAccountInfoUiState())
     val uiState: StateFlow<RequestAccountInfoUiState> = _uiState.asStateFlow()
+
+    /** Guards against duplicate concurrent report requests from rapid taps. */
+    private val isRequestingReport = AtomicBoolean(false)
+    /** Guards against duplicate concurrent auto-report toggle requests from rapid taps. */
+    private val isTogglingAutoReport = AtomicBoolean(false)
 
     init {
         loadSettings()
@@ -99,6 +105,7 @@ class RequestAccountInfoViewModel @Inject constructor(application: Application) 
                 settingsDataStore.setChannelsReportsAutoCreate(enabled)
             } finally {
                 _uiState.value = _uiState.value.copy(isAutoReportToggling = false)
+                isTogglingAutoReport.set(false)
             }
         }
     }
@@ -125,6 +132,8 @@ class RequestAccountInfoViewModel @Inject constructor(application: Application) 
                     status = RequestStatus.Idle,
                     error = "Failed to request report. Please try again."
                 )
+            } finally {
+                isRequestingReport.set(false)
             }
         }
     }

@@ -86,11 +86,23 @@ class EmailVerificationViewModel @Inject constructor(
         viewModelScope.launch {
             resendVerificationEmailUseCase(state.email).fold(
                 onSuccess = {
-                    _uiState.value = state.copy(isLoading = false, isResent = true)
-                    startResendCooldown()
+                    // Re-read live state instead of closing over the pre-launch `state` snapshot,
+                    // so the committed UI state does not resurrect `canResend = true` ahead of the
+                    // cooldown that `startResendCooldown()` is about to start (reopening the TOCTOU race).
+                    val current = _uiState.value as? AuthUiState.EmailVerification
+                    if (current != null) {
+                        _uiState.value = current.copy(isLoading = false, isResent = true, canResend = false)
+                        startResendCooldown()
+                    }
                 },
                 onFailure = { error ->
-                    _uiState.value = state.copy(isLoading = false)
+                    // Re-read live state instead of closing over the pre-launch `state` snapshot,
+                    // so the committed UI state reflects the current `isLoading`/`canResend` values
+                    // and does not resurrect a stale `canResend = true` ahead of the cooldown.
+                    val current = _uiState.value as? AuthUiState.EmailVerification
+                    if (current != null) {
+                        _uiState.value = current.copy(isLoading = false)
+                    }
                     viewModelScope.launch { UiEventManager.emit(UiEvent.Error(error.message ?: "Error")) }
                 }
             )
