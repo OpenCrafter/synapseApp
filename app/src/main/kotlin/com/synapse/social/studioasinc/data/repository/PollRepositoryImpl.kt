@@ -9,10 +9,10 @@ import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.rpc
 import io.github.jan.supabase.postgrest.query.Columns
+import com.synapse.social.studioasinc.shared.util.TimeProvider
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import java.time.Instant
-import com.synapse.social.studioasinc.shared.util.TimeProvider
+import kotlin.time.Instant
 import javax.inject.Inject
 
 class PollRepositoryImpl @Inject constructor(
@@ -52,7 +52,7 @@ class PollRepositoryImpl @Inject constructor(
             .decodeSingle<PostPollData>()
 
         post.pollEndTime?.let { endTime ->
-            if (Instant.parse(endTime).toEpochMilli() < TimeProvider.nowMillis()) {
+            if (Instant.parse(endTime).toEpochMilliseconds() < TimeProvider.nowMillis()) {
                 return Result.failure(Exception("Poll has ended"))
             }
         }
