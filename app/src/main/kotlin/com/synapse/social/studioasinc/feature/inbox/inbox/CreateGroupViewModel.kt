@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 enum class GroupCreationError {
@@ -71,6 +72,8 @@ class CreateGroupViewModel @Inject constructor(
 
     private val _isLoadingUsers = MutableStateFlow(false)
     val isLoadingUsers: StateFlow<Boolean> = _isLoadingUsers.asStateFlow()
+    /** Atomic in-flight guard for group creation, preventing rapid-tap duplicate creation requests. */
+    private val _isCreatingGuard = AtomicBoolean(false)
     private val _isCreating = MutableStateFlow(false)
     val isCreating: StateFlow<Boolean> = _isCreating.asStateFlow()
     private val _isChangingRole = MutableStateFlow(false)
@@ -218,7 +221,7 @@ class CreateGroupViewModel @Inject constructor(
         val name = _groupName.value.trim()
         if (name.isBlank()) { _error.value = GroupCreationError.NAME_REQUIRED; return }
         if (_selectedUsers.value.isEmpty()) { _error.value = GroupCreationError.MEMBER_REQUIRED; return }
-        if (_isCreating.value) return
+        if (!_isCreatingGuard.compareAndSet(false, true)) return
 
         viewModelScope.launch {
             _isCreating.value = true
@@ -242,6 +245,7 @@ class CreateGroupViewModel @Inject constructor(
                 _error.value = GroupCreationError.CREATE_FAILED
             } finally {
                 _isCreating.value = false
+                _isCreatingGuard.set(false)
             }
         }
     }
