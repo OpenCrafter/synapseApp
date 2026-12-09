@@ -159,19 +159,21 @@ class AuthViewModel @Inject constructor(
         _uiState.value = state.copy(isLoading = true, generalError = null, isErrorDismissed = false)
 
         viewModelScope.launch {
-            signInUseCase(state.email, state.password).fold(
-                onSuccess = {
-                    _uiState.value = state.copy(isLoading = false)
-                    _navigationEvent.emit(AuthNavigationEvent.NavigateToMain)
-                },
-                onFailure = { error ->
-                    _uiState.value = state.copy(
-                        isLoading = false,
-                        generalError = error.message ?: "Login failed",
-                        isErrorDismissed = false
-                    )
-                }
-            ) finally {
+            try {
+                signInUseCase(state.email, state.password).fold(
+                    onSuccess = {
+                        _uiState.value = state.copy(isLoading = false)
+                        _navigationEvent.emit(AuthNavigationEvent.NavigateToMain)
+                    },
+                    onFailure = { error ->
+                        _uiState.value = state.copy(
+                            isLoading = false,
+                            generalError = error.message ?: "Login failed",
+                            isErrorDismissed = false
+                        )
+                    }
+                )
+            } finally {
                 isSigningIn.set(false)
             }
         }
@@ -185,19 +187,21 @@ class AuthViewModel @Inject constructor(
         _uiState.value = state.copy(isLoading = true, generalError = null, isErrorDismissed = false)
 
         viewModelScope.launch {
-            signInWithPasskeyUseCase().fold(
-                onSuccess = {
-                    _uiState.value = state.copy(isLoading = false)
-                    _navigationEvent.emit(AuthNavigationEvent.NavigateToMain)
-                },
-                onFailure = { error ->
-                    _uiState.value = state.copy(
-                        isLoading = false,
-                        generalError = error.message ?: "Passkey sign-in failed",
-                        isErrorDismissed = false
-                    )
-                }
-            ) finally {
+            try {
+                signInWithPasskeyUseCase().fold(
+                    onSuccess = {
+                        _uiState.value = state.copy(isLoading = false)
+                        _navigationEvent.emit(AuthNavigationEvent.NavigateToMain)
+                    },
+                    onFailure = { error ->
+                        _uiState.value = state.copy(
+                            isLoading = false,
+                            generalError = error.message ?: "Passkey sign-in failed",
+                            isErrorDismissed = false
+                        )
+                    }
+                )
+            } finally {
                 isSigningIn.set(false)
             }
         }
