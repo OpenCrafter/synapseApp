@@ -293,44 +293,9 @@ class ChatMediaDelegate(
                 val maxVideoSize = 50 * 1024 * 1024L // 50MB
                 val maxImageSize = 10 * 1024 * 1024L // 10MB
 
-            if (messageType == "video" && fileSize > maxVideoSize) {
-                onError("Video file size exceeds 50MB limit")
-                return@launch
-            }
-            if (messageType == "image" && fileSize > maxImageSize) {
-                onError("Image file size exceeds 10MB limit")
-                return@launch
-            }
-
-            val tempId = UUID.randomUUID().toString()
-
-            val type = when(messageType) {
-                "image" -> MessageType.IMAGE
-                "video" -> MessageType.VIDEO
-                "audio" -> MessageType.AUDIO
-                else -> MessageType.FILE
-            }
-            val newMessage = Message(
-                id = tempId,
-                chatId = chatId,
-                senderId = currentUserIdProvider() ?: "",
-                content = "Uploading...",
-                mediaUrl = filePath,
-                messageType = type,
-                deliveryStatus = DeliveryStatus.SENDING,
-                createdAt = TimeProvider.nowInstant().toString(),
-                replyToId = replyToId
-            )
-            onOptimisticMessageAdded(newMessage, tempId)
-
-            uploadMediaUseCase(
-                chatId = chatId,
-                filePath = uploadPath,
-                fileName = fileName,
-                contentType = contentType,
-                onProgress = { progress ->
-                    uploadProgressManager.updateProgress(chatId, fileName, progress)
-                    onOptimisticMessageUpdated(tempId, "Uploading... $progress%")
+                if (messageType == "video" && fileSize > maxVideoSize) {
+                    onError("Video file size exceeds 50MB limit")
+                    return@launch
                 }
                 if (messageType == "image" && fileSize > maxImageSize) {
                     onError("Image file size exceeds 10MB limit")
@@ -353,7 +318,7 @@ class ChatMediaDelegate(
                     mediaUrl = filePath,
                     messageType = type,
                     deliveryStatus = DeliveryStatus.SENDING,
-                    createdAt = Instant.now().toString(),
+                    createdAt = TimeProvider.nowInstant().toString(),
                     replyToId = replyToId
                 )
                 onOptimisticMessageAdded(newMessage, tempId)
@@ -491,7 +456,7 @@ class ChatMediaDelegate(
                     content = if (!caption.isNullOrBlank()) caption else "",
                     messageType = MessageType.MEDIA_GROUP,
                     deliveryStatus = DeliveryStatus.SENDING,
-                    createdAt = Instant.now().toString(),
+                    createdAt = TimeProvider.nowInstant().toString(),
                     attachments = currentAttachments,
                     mediaGroupId = batchMediaGroupId,
                     replyToId = replyToId
