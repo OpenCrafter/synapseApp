@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 @HiltViewModel
@@ -38,6 +39,9 @@ class ProfileAppearanceViewModel @Inject constructor(
     val navigationEvents: SharedFlow<ProfileAppearanceNavigation> = _navigationEvents.asSharedFlow()
 
     private var lastCoverUri: Uri? = null
+
+    // Atomic in-flight guard preventing rapid-tap duplicate cover save/remove requests (TOCTOU).
+    private val _isSavingGuard = AtomicBoolean(false)
 
     init {
         loadProfileAppearance()
@@ -131,7 +135,8 @@ class ProfileAppearanceViewModel @Inject constructor(
 
     private fun applyChanges() {
         val pendingUri = _uiState.value.pendingCoverUri ?: return
-        if (_uiState.value.isSaving) return
+        // Guard against duplicate concurrent cover save requests from rapid taps (atomic TOCTOU).
+        if (!_isSavingGuard.compareAndSet(false, true)) return
 
         _uiState.update { it.copy(isSaving = true, uploadState = UploadState.Uploading()) }
 
@@ -184,6 +189,7 @@ class ProfileAppearanceViewModel @Inject constructor(
                                         uploadState = UploadState.Success
                                     )
                                 }
+                                _isSavingGuard.set(false)
                             },
                             onFailure = { saveError ->
                                 _uiState.update {
@@ -194,6 +200,7 @@ class ProfileAppearanceViewModel @Inject constructor(
                                         )
                                     )
                                 }
+                                _isSavingGuard.set(false)
                             }
                         )
                     },
@@ -204,9 +211,11 @@ class ProfileAppearanceViewModel @Inject constructor(
                                 uploadState = UploadState.Error(error.message ?: "Cover upload failed")
                             )
                         }
+                        _isSavingGuard.set(false)
                     }
                 )
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                _isSavingGuard.set(false)
                 throw cancelled
             } catch (e: Exception) {
                 _uiState.update {
@@ -215,17 +224,20 @@ class ProfileAppearanceViewModel @Inject constructor(
                         uploadState = UploadState.Error("Failed to process cover: ${e.message}")
                     )
                 }
+                _isSavingGuard.set(false)
             }
         }
     }
 
     private fun removeCover() {
-        if (_uiState.value.isSaving) return
+        // Guard against duplicate concurrent cover removal requests from rapid taps (atomic TOCTOU).
+        if (!_isSavingGuard.compareAndSet(false, true)) return
         _uiState.update { it.copy(isSaving = true) }
         viewModelScope.launch {
             val userId = repository.getCurrentUserId()
             if (userId == null) {
                 _uiState.update { it.copy(isSaving = false, error = "User not logged in") }
+                _isSavingGuard.set(false)
                 return@launch
             }
 
@@ -243,11 +255,13 @@ class ProfileAppearanceViewModel @Inject constructor(
                             uploadState = UploadState.Idle
                         )
                     }
+                    _isSavingGuard.set(false)
                 },
                 onFailure = { error ->
                     _uiState.update {
                         it.copy(isSaving = false, error = "Failed to remove background: ${error.message}")
                     }
+                    _isSavingGuard.set(false)
                 }
             )
         }
