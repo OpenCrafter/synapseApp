@@ -30,8 +30,12 @@ class AppearanceViewModel @Inject constructor(
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
-    // Atomic in-flight guard preventing rapid-tap duplicate settings writes (TOCTOU).
-    private val _isLoadingGuard = AtomicBoolean(false)
+    // Separate atomic in-flight guards per operation so a rapid tap on one setting never
+    // blocks writes to an unrelated setting (TOCTOU).
+    private val _themeModeGuard = AtomicBoolean(false)
+    private val _dynamicColorGuard = AtomicBoolean(false)
+    private val _fontScaleGuard = AtomicBoolean(false)
+    private val _postViewStyleGuard = AtomicBoolean(false)
 
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
@@ -72,7 +76,7 @@ class AppearanceViewModel @Inject constructor(
 
     fun setThemeMode(mode: ThemeMode) {
         // Guard against duplicate concurrent theme-mode writes from rapid taps (atomic TOCTOU).
-        if (!_isLoadingGuard.compareAndSet(false, true)) return
+        if (!_themeModeGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         _error.value = null
         viewModelScope.launch {
@@ -85,7 +89,7 @@ class AppearanceViewModel @Inject constructor(
                 android.util.Log.e("AppearanceViewModel", "Failed to set theme mode", e)
                 _error.value = "Failed to update theme mode"
             } finally {
-                _isLoadingGuard.set(false)
+                _themeModeGuard.set(false)
                 _isLoading.value = false
             }
         }
@@ -117,7 +121,7 @@ class AppearanceViewModel @Inject constructor(
         }
 
         // Guard against duplicate concurrent dynamic-color writes from rapid taps (atomic TOCTOU).
-        if (!_isLoadingGuard.compareAndSet(false, true)) return
+        if (!_dynamicColorGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         _error.value = null
         viewModelScope.launch {
@@ -128,7 +132,7 @@ class AppearanceViewModel @Inject constructor(
                 android.util.Log.e("AppearanceViewModel", "Failed to toggle dynamic color", e)
                 _error.value = "Failed to update dynamic color"
             } finally {
-                _isLoadingGuard.set(false)
+                _dynamicColorGuard.set(false)
                 _isLoading.value = false
             }
         }
@@ -136,7 +140,7 @@ class AppearanceViewModel @Inject constructor(
 
     fun setFontScale(scale: FontScale) {
         // Guard against duplicate concurrent font-scale writes from rapid taps (atomic TOCTOU).
-        if (!_isLoadingGuard.compareAndSet(false, true)) return
+        if (!_fontScaleGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         _error.value = null
         viewModelScope.launch {
@@ -147,7 +151,7 @@ class AppearanceViewModel @Inject constructor(
                 android.util.Log.e("AppearanceViewModel", "Failed to set font scale", e)
                 _error.value = "Failed to update font scale"
             } finally {
-                _isLoadingGuard.set(false)
+                _fontScaleGuard.set(false)
                 _isLoading.value = false
             }
         }
@@ -172,7 +176,7 @@ class AppearanceViewModel @Inject constructor(
 
     fun setPostViewStyle(style: PostViewStyle) {
         // Guard against duplicate concurrent post-view-style writes from rapid taps (atomic TOCTOU).
-        if (!_isLoadingGuard.compareAndSet(false, true)) return
+        if (!_postViewStyleGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         _error.value = null
         viewModelScope.launch {
@@ -183,7 +187,7 @@ class AppearanceViewModel @Inject constructor(
                 android.util.Log.e("AppearanceViewModel", "Failed to set post view style", e)
                 _error.value = "Failed to update post view style"
             } finally {
-                _isLoadingGuard.set(false)
+                _postViewStyleGuard.set(false)
                 _isLoading.value = false
             }
         }

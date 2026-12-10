@@ -234,36 +234,43 @@ class ProfileAppearanceViewModel @Inject constructor(
         if (!_isSavingGuard.compareAndSet(false, true)) return
         _uiState.update { it.copy(isSaving = true) }
         viewModelScope.launch {
-            val userId = repository.getCurrentUserId()
-            if (userId == null) {
-                _uiState.update { it.copy(isSaving = false, error = "User not logged in") }
-                _isSavingGuard.set(false)
-                return@launch
-            }
-
-            val updateData = mapOf<String, Any?>("profile_cover_image" to null)
-            val result = repository.updateProfile(userId, updateData)
-            result.fold(
-                onSuccess = {
-                    _uiState.update {
-                        it.copy(
-                            isSaving = false,
-                            showRemoveCoverDialog = false,
-                            coverUrl = null,
-                            pendingCoverUri = null,
-                            hasPendingChanges = false,
-                            uploadState = UploadState.Idle
-                        )
-                    }
-                    _isSavingGuard.set(false)
-                },
-                onFailure = { error ->
-                    _uiState.update {
-                        it.copy(isSaving = false, error = "Failed to remove background: ${error.message}")
-                    }
-                    _isSavingGuard.set(false)
+            try {
+                val userId = repository.getCurrentUserId()
+                if (userId == null) {
+                    _uiState.update { it.copy(isSaving = false, error = "User not logged in") }
+                    return@launch
                 }
-            )
+
+                val updateData = mapOf<String, Any?>("profile_cover_image" to null)
+                val result = repository.updateProfile(userId, updateData)
+                result.fold(
+                    onSuccess = {
+                        _uiState.update {
+                            it.copy(
+                                isSaving = false,
+                                showRemoveCoverDialog = false,
+                                coverUrl = null,
+                                pendingCoverUri = null,
+                                hasPendingChanges = false,
+                                uploadState = UploadState.Idle
+                            )
+                        }
+                    },
+                    onFailure = { error ->
+                        _uiState.update {
+                            it.copy(isSaving = false, error = "Failed to remove background: ${error.message}")
+                        }
+                    }
+                )
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(isSaving = false, error = "Failed to remove cover: ${e.message}")
+                }
+            } finally {
+                _isSavingGuard.set(false)
+            }
         }
     }
 }
