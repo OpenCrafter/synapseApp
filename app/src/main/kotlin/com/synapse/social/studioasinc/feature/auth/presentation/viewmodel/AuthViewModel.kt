@@ -69,12 +69,22 @@ class AuthViewModel @Inject constructor(
     /** Guards onResetPasswordClick() against rapid-tap duplicate requests (TOCTOU on isLoading). */
     private val isResettingPassword = AtomicBoolean(false)
 
-    // Atomic in-flight guard for sign-up and sign-in/passkey requests, preventing rapid-tap
-    // duplicate authentication requests. compareAndSet provides an atomic check-and-set so
-    // two rapid-tap callers cannot both pass the guard and launch duplicate sign-in coroutines.
-    // Reset with .set(false) in both success and failure paths.
+    // Atomic in-flight guard for sign-up requests, preventing rapid-tap duplicate
+    // sign-up requests. compareAndSet provides an atomic check-and-set so
+    // two rapid-tap callers cannot both pass the guard and launch duplicate
+    // signUpUseCase coroutines. Reset with .set(false) in both success and
+    // failure paths.
     private val isSigningUp = AtomicBoolean(false)
+
+    // Atomic in-flight guard for password sign-in requests, preventing rapid-tap duplicate
+    // sign-in requests. Independent of passkey sign-in guard so the two flows are not
+    // mutually blocked. Reset with .set(false) in both success and failure paths.
     private val isSigningIn = AtomicBoolean(false)
+
+    // Atomic in-flight guard for passkey sign-in requests, preventing rapid-tap duplicate
+    // passkey sign-in requests. Independent of password sign-in guard so the two flows
+    // are not mutually blocked. Reset with .set(false) in both success and failure paths.
+    private val isSigningInWithPasskey = AtomicBoolean(false)
 
     /** Guards onResendVerificationEmail() against rapid-tap duplicate requests (TOCTOU on canResend). */
     private val isResending = AtomicBoolean(false)
@@ -170,15 +180,15 @@ class AuthViewModel @Inject constructor(
             try {
                 signInUseCase(state.email, state.password).fold(
                     onSuccess = {
-                        _uiState.value = state.copy(isLoading = false)
+                        _uiState.update { it.copy(isLoading = false) }
                         _navigationEvent.emit(AuthNavigationEvent.NavigateToMain)
                     },
                     onFailure = { error ->
-                        _uiState.value = state.copy(
+                        _uiState.update { it.copy(
                             isLoading = false,
                             generalError = error.message ?: "Login failed",
                             isErrorDismissed = false
-                        )
+                        )}
                     }
                 )
             } finally {
@@ -191,26 +201,26 @@ class AuthViewModel @Inject constructor(
         val state = _uiState.value as? AuthUiState.SignIn ?: return
 
         // Guard against duplicate concurrent passkey sign-in requests from rapid taps.
-        if (!isSigningIn.compareAndSet(false, true)) return
+        if (!isSigningInWithPasskey.compareAndSet(false, true)) return
         _uiState.value = state.copy(isLoading = true, generalError = null, isErrorDismissed = false)
 
         viewModelScope.launch {
             try {
                 signInWithPasskeyUseCase().fold(
                     onSuccess = {
-                        _uiState.value = state.copy(isLoading = false)
+                        _uiState.update { it.copy(isLoading = false) }
                         _navigationEvent.emit(AuthNavigationEvent.NavigateToMain)
                     },
                     onFailure = { error ->
-                        _uiState.value = state.copy(
+                        _uiState.update { it.copy(
                             isLoading = false,
                             generalError = error.message ?: "Passkey sign-in failed",
                             isErrorDismissed = false
-                        )
+                        )}
                     }
                 )
             } finally {
-                isSigningIn.set(false)
+                isSigningInWithPasskey.set(false)
             }
         }
     }
