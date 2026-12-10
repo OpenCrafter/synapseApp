@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * ViewModel for the Favourites settings screen.
@@ -38,6 +39,9 @@ class FavouritesViewModel @Inject constructor(
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
+    /** Atomic in-flight guard for favourites toggle writes, preventing rapid-tap duplicate requests (TOCTOU). */
+    private val favouritesWriteGuard = AtomicBoolean(false)
 
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
@@ -70,8 +74,8 @@ class FavouritesViewModel @Inject constructor(
     }
 
     fun toggleShowFavouritesInChatList() {
-        // Guard against duplicate concurrent favourites-toggle requests from rapid taps.
-        if (_isLoading.value) return
+        // Atomic guard against duplicate concurrent favourites-toggle requests from rapid taps.
+        if (!favouritesWriteGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         viewModelScope.launch {
             _error.value = null
@@ -83,18 +87,20 @@ class FavouritesViewModel @Inject constructor(
                 // source of truth and avoids a write/read race. The collector also resets
                 // _isLoading to false on each emission, so we do not reset it in finally.
             } catch (e: kotlinx.coroutines.CancellationException) {
+                favouritesWriteGuard.set(false)
                 throw e
             } catch (e: Exception) {
                 _error.value = "Failed to update show favourites in chat list"
                 Log.e("FavouritesViewModel", "Failed to update show favourites in chat list", e)
                 _isLoading.value = false
+                favouritesWriteGuard.set(false)
             }
         }
     }
 
     fun toggleShowFavouriteBadge() {
-        // Guard against duplicate concurrent favourites-badge toggle requests from rapid taps.
-        if (_isLoading.value) return
+        // Atomic guard against duplicate concurrent favourites-badge toggle requests from rapid taps.
+        if (!favouritesWriteGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         viewModelScope.launch {
             _error.value = null
@@ -102,11 +108,13 @@ class FavouritesViewModel @Inject constructor(
                 val current = _showFavouriteBadge.value
                 settingsRepository.setShowFavouriteBadge(!current)
             } catch (e: kotlinx.coroutines.CancellationException) {
+                favouritesWriteGuard.set(false)
                 throw e
             } catch (e: Exception) {
                 _error.value = "Failed to update show favourite badge"
                 Log.e("FavouritesViewModel", "Failed to update show favourite badge", e)
                 _isLoading.value = false
+                favouritesWriteGuard.set(false)
             }
         }
     }
