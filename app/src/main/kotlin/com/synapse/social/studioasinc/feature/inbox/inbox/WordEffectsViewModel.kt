@@ -116,6 +116,9 @@ class WordEffectsViewModel @Inject constructor(
             } finally {
                 // Always release the guard so the user can retry after success or failure.
                 isSavingGuard.set(false)
+                // Always reset the UI saving flag so the editor is not left stuck saving
+                // if the coroutine is cancelled or an exception bypasses the callbacks.
+                _uiState.update { it.copy(isSaving = false) }
             }
         }
     }
@@ -155,6 +158,9 @@ class WordEffectsViewModel @Inject constructor(
             } finally {
                 // Always release the guard so the user can retry after success or failure.
                 isSavingGuard.set(false)
+                // Always reset the UI saving flag so the editor is not left stuck saving
+                // if the coroutine is cancelled or an exception bypasses the callbacks.
+                _uiState.update { it.copy(isSaving = false) }
             }
         }
     }
