@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 @HiltViewModel
@@ -34,6 +35,9 @@ class SettingsViewModel @Inject constructor(
 
     private val _isResettingE2EE = MutableStateFlow(false)
     val isResettingE2EE: StateFlow<Boolean> = _isResettingE2EE.asStateFlow()
+
+    /** Atomic in-flight guard for E2EE reset, preventing rapid-tap duplicate reset requests (TOCTOU). */
+    private val isResettingE2EGuard = AtomicBoolean(false)
 
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
@@ -52,8 +56,8 @@ class SettingsViewModel @Inject constructor(
     val clearingProviders: StateFlow<Set<StorageProvider>> = _clearingProviders.asStateFlow()
 
     fun resetE2EE() {
-        // Guard against duplicate concurrent reset requests from rapid taps.
-        if (_isResettingE2EE.value) return
+        // Atomic guard against duplicate concurrent reset requests from rapid taps.
+        if (!isResettingE2EGuard.compareAndSet(false, true)) return
         _isResettingE2EE.value = true
         viewModelScope.launch {
             try {
@@ -66,6 +70,7 @@ class SettingsViewModel @Inject constructor(
                 }
             } finally {
                 _isResettingE2EE.value = false
+                isResettingE2EGuard.set(false)
             }
         }
     }
@@ -220,7 +225,6 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-
     fun updateCompression(enabled: Boolean) {
         // Guard against duplicate concurrent save requests from rapid taps.
         if (_isSavingConfig.value) return
@@ -253,6 +257,16 @@ class SettingsViewModel @Inject constructor(
             } finally {
                 _clearingProviders.value = _clearingProviders.value - provider
             }
+        }
+    }
+
+    private fun String?.toStorageProvider(): StorageProvider {
+        return when (this) {
+            "ImgBB" -> StorageProvider.IMGBB
+            "Cloudinary" -> StorageProvider.CLOUDINARY
+            "Supabase" -> StorageProvider.PRIMARY
+            "Cloudflare R2" -> StorageProvider.CLOUDFLARE_R2
+            else -> StorageProvider.DEFAULT
         }
     }
 }

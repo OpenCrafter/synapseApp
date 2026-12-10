@@ -93,7 +93,7 @@ class ProfileMediaViewModel @Inject constructor(
                 removeAvatar()
             }
             ProfileMediaEvent.DismissRemoveAvatarDialog -> {
-                _uiState.update { it.copy(showRemoveAvatarDialog = false, isRemovingAvatar = false) }
+                _uiState.update { it.copy(showRemoveAvatarDialog = false, removingAvatar = false) }
             }
             ProfileMediaEvent.RequestRemoveCover -> {
                 _uiState.update { it.copy(showRemoveCoverDialog = true) }
@@ -102,7 +102,7 @@ class ProfileMediaViewModel @Inject constructor(
                 removeCover()
             }
             ProfileMediaEvent.DismissRemoveCoverDialog -> {
-                _uiState.update { it.copy(showRemoveCoverDialog = false, isRemovingCover = false) }
+                _uiState.update { it.copy(showRemoveCoverDialog = false, removingCover = false) }
             }
             ProfileMediaEvent.RetryAvatarUpload -> {
                 lastAvatarUri?.let { handleAvatarCropped(it) }
@@ -334,6 +334,8 @@ class ProfileMediaViewModel @Inject constructor(
     }
 
     private fun removeCover() {
+        // Guard against duplicate concurrent remove-cover requests from rapid taps.
+        if (_uiState.value.removingCover) return
         _uiState.update { it.copy(removingCover = true, error = null) }
         viewModelScope.launch {
             val userId = repository.getCurrentUserId() ?: run {

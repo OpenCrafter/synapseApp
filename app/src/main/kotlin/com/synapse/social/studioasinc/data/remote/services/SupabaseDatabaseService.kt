@@ -2,6 +2,7 @@ package com.synapse.social.studioasinc.data.remote.services
 
 import com.synapse.social.studioasinc.shared.core.network.SupabaseClient
 import com.synapse.social.studioasinc.data.remote.services.interfaces.IDatabaseService
+import com.synapse.social.studioasinc.shared.util.TimeProvider
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Columns
 import kotlinx.coroutines.Dispatchers
@@ -303,7 +304,7 @@ class SupabaseDatabaseService : IDatabaseService {
     suspend fun updatePresence(userId: String, isOnline: Boolean): Result<Unit> {
         return withContext(Dispatchers.IO) {
             try {
-                val timestamp = java.time.Instant.now().toString()
+                val timestamp = TimeProvider.nowInstant().toString()
                 val statusStr = if (isOnline) "online" else "offline"
                 val presenceData = kotlinx.serialization.json.buildJsonObject {
                     put("user_id", kotlinx.serialization.json.JsonPrimitive(userId))

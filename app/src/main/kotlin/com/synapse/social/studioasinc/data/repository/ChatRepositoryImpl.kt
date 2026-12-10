@@ -8,6 +8,7 @@ import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.from
+import com.synapse.social.studioasinc.shared.util.TimeProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -46,7 +47,7 @@ class ChatRepositoryImpl(
                 type = encryptedMessage.type,
                 registrationId = encryptedMessage.registrationId,
                 deviceId = deviceId,
-                createdAt = java.time.Instant.now().toString()
+                createdAt = TimeProvider.nowInstant().toString()
             )
 
             // Insert into Supabase

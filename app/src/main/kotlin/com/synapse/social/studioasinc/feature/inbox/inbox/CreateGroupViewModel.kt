@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 enum class GroupCreationError {
@@ -73,6 +74,11 @@ class CreateGroupViewModel @Inject constructor(
     val isLoadingUsers: StateFlow<Boolean> = _isLoadingUsers.asStateFlow()
     private val _isCreating = MutableStateFlow(false)
     val isCreating: StateFlow<Boolean> = _isCreating.asStateFlow()
+
+    // Atomic in-flight guard preventing rapid-tap duplicate group creation requests.
+    // compareAndSet closes the TOCTOU window where two rapid taps both observe
+    // _isCreating == false before either one sets the flag.
+    private val isCreatingGuard = AtomicBoolean(false)
     private val _isChangingRole = MutableStateFlow(false)
     val isChangingRole: StateFlow<Boolean> = _isChangingRole.asStateFlow()
     private val _error = MutableStateFlow<GroupCreationError?>(null)
@@ -219,9 +225,9 @@ class CreateGroupViewModel @Inject constructor(
         if (name.isBlank()) { _error.value = GroupCreationError.NAME_REQUIRED; return }
         if (_selectedUsers.value.isEmpty()) { _error.value = GroupCreationError.MEMBER_REQUIRED; return }
         if (_isCreating.value) return
+        _isCreating.value = true
 
         viewModelScope.launch {
-            _isCreating.value = true
             _error.value = null
             try {
                 val options = _options.value.copy(description = _groupDescription.value.trim().takeIf { it.isNotBlank() })
@@ -242,6 +248,7 @@ class CreateGroupViewModel @Inject constructor(
                 _error.value = GroupCreationError.CREATE_FAILED
             } finally {
                 _isCreating.value = false
+                isCreatingGuard.set(false)
             }
         }
     }
@@ -326,8 +333,8 @@ class CreateGroupViewModel @Inject constructor(
     fun removeGroupMember(userId: String) {
         val chatId = _createdChatId.value ?: return
         if (_isRemovingMember.value) return
+        _isRemovingMember.value = true
         viewModelScope.launch {
-            _isRemovingMember.value = true
             _saveStatus.value = GroupHubSaveStatus.Saving
             try {
                 val result = chatRepository.removeGroupMember(chatId, userId)

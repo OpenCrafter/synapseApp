@@ -34,6 +34,9 @@ class FontViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(FontUiState())
     val uiState: StateFlow<FontUiState> = _uiState.asStateFlow()
 
+    private val _isSelectingFont = MutableStateFlow(false)
+    val isSelectingFont: StateFlow<Boolean> = _isSelectingFont.asStateFlow()
+
     init {
         loadFonts()
         viewModelScope.launch {
@@ -78,16 +81,23 @@ class FontViewModel @Inject constructor(
     }
 
     fun selectFont(id: String) {
+        // Guard against duplicate concurrent font-selection requests from rapid taps.
+        if (_isSelectingFont.value) return
+        _isSelectingFont.value = true
         viewModelScope.launch {
             try {
                 settingsRepository.setSelectedFontId(id)
             } catch (e: Exception) {
                 _uiState.update { it.copy(error = "Failed to select font") }
+            } finally {
+                _isSelectingFont.value = false
             }
         }
     }
 
     fun importFont(uri: Uri) {
+        // Guard against duplicate concurrent font-import requests from rapid taps.
+        if (_uiState.value.isImporting) return
         viewModelScope.launch {
             _uiState.update { it.copy(isImporting = true, error = null) }
             try {
