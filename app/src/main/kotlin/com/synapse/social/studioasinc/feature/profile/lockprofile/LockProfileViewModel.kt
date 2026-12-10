@@ -133,6 +133,6 @@ class LockProfileViewModel @Inject constructor(
                 _uiState.update { it.copy(isLoading = false) }
                 isSaving.set(false)
             }
-        }
+        }.invokeOnCompletion { isSaving.set(false) }
     }
 }
