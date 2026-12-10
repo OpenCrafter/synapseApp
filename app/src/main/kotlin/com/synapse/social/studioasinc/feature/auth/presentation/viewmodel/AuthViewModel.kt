@@ -400,6 +400,10 @@ class AuthViewModel @Inject constructor(
                     }
                 )
             } finally {
+                val current = _uiState.value
+                if (current is AuthUiState.SignIn || current is AuthUiState.SignUp) {
+                    _uiState.value = current.copy(isLoading = false, generalError = null)
+                }
                 isSigningInWithGoogle.set(false)
             }
         }
