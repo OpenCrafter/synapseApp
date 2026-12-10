@@ -90,36 +90,29 @@ class WordEffectsViewModel @Inject constructor(
     fun retryLoad(chatId: String) = loadEffects(chatId, force = true)
 
     fun addEffect(chatId: String, trigger: String, emoji: String, animation: ChatEffectAnimation) {
-        // Atomic in-flight guard: close the TOCTOU window where two rapid taps both observe
-        // isSaving == false before either sets the flag.
+        // Atomic check-and-set: only one tap may pass while a save is in flight, closing the
+        // TOCTOU window where two rapid taps both observe isSaving == false before either sets it.
         if (!isSavingGuard.compareAndSet(false, true)) return
-
         _uiState.update { it.copy(isSaving = true, editorErrorRes = null) }
 
         viewModelScope.launch {
-            try {
-                createWordEffectUseCase(chatId, trigger, emoji, animation)
-                    .onSuccess { created ->
-                        _uiState.update {
-                            it.copy(
-                                isSaving = false,
-                                effects = (it.effects + created).sortedBy { effect -> effect.trigger },
-                                editorErrorRes = null,
-                                savedCount = it.savedCount + 1
-                            )
-                        }
-                        resolvePreview()
+            createWordEffectUseCase(chatId, trigger, emoji, animation)
+                .onSuccess { created ->
+                    _uiState.update {
+                        it.copy(
+                            isSaving = false,
+                            effects = (it.effects + created).sortedBy { effect -> effect.trigger },
+                            editorErrorRes = null,
+                            savedCount = it.savedCount + 1
+                        )
                     }
-                    .onFailure { error ->
-                        _uiState.update { it.copy(isSaving = false, editorErrorRes = editorMessage(error)) }
-                    }
-            } finally {
-                // Always release the guard so the user can retry after success or failure.
-                isSavingGuard.set(false)
-                // Always reset the UI saving flag so the editor is not left stuck saving
-                // if the coroutine is cancelled or an exception bypasses the callbacks.
-                _uiState.update { it.copy(isSaving = false) }
-            }
+                    isSavingGuard.set(false)
+                    resolvePreview()
+                }
+                .onFailure { error ->
+                    _uiState.update { it.copy(isSaving = false, editorErrorRes = editorMessage(error)) }
+                    isSavingGuard.set(false)
+                }
         }
     }
 
@@ -130,38 +123,31 @@ class WordEffectsViewModel @Inject constructor(
         emoji: String,
         animation: ChatEffectAnimation
     ) {
-        // Atomic in-flight guard: close the TOCTOU window where two rapid taps both observe
-        // isSaving == false before either sets the flag.
+        // Atomic check-and-set: only one tap may pass while a save is in flight, closing the
+        // TOCTOU window where two rapid taps both observe isSaving == false before either sets it.
         if (!isSavingGuard.compareAndSet(false, true)) return
-
         _uiState.update { it.copy(isSaving = true, editorErrorRes = null) }
 
         viewModelScope.launch {
-            try {
-                updateWordEffectUseCase(effect.copy(trigger = trigger, emoji = emoji, animation = animation))
-                    .onSuccess { saved ->
-                        _uiState.update { state ->
-                            state.copy(
-                                isSaving = false,
-                                effects = state.effects
-                                    .map { if (it.id == saved.id) saved else it }
-                                    .sortedBy { stored -> stored.trigger },
-                                editorErrorRes = null,
-                                savedCount = state.savedCount + 1
-                            )
-                        }
-                        resolvePreview()
+            updateWordEffectUseCase(effect.copy(trigger = trigger, emoji = emoji, animation = animation))
+                .onSuccess { saved ->
+                    _uiState.update { state ->
+                        state.copy(
+                            isSaving = false,
+                            effects = state.effects
+                                .map { if (it.id == saved.id) saved else it }
+                                .sortedBy { stored -> stored.trigger },
+                            editorErrorRes = null,
+                            savedCount = state.savedCount + 1
+                        )
                     }
-                    .onFailure { error ->
-                        _uiState.update { it.copy(isSaving = false, editorErrorRes = editorMessage(error)) }
-                    }
-            } finally {
-                // Always release the guard so the user can retry after success or failure.
-                isSavingGuard.set(false)
-                // Always reset the UI saving flag so the editor is not left stuck saving
-                // if the coroutine is cancelled or an exception bypasses the callbacks.
-                _uiState.update { it.copy(isSaving = false) }
-            }
+                    isSavingGuard.set(false)
+                    resolvePreview()
+                }
+                .onFailure { error ->
+                    _uiState.update { it.copy(isSaving = false, editorErrorRes = editorMessage(error)) }
+                    isSavingGuard.set(false)
+                }
         }
     }
 
