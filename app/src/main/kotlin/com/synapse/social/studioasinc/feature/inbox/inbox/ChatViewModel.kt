@@ -1569,6 +1569,8 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
     }
 
     fun sendMediaMessage(mediaUrl: String, fileName: String, contentType: String, messageType: String, caption: String? = null) {
+        // Guard against rapid-tap duplicate media sends: ignore a second tap while a media upload is already in flight.
+        if (isMediaUploading.value) return
         inputDelegate.stopTyping()
         playMessageCue(SoundEffect.MessageOutgoing)
         mediaDelegate.sendMediaMessage(mediaUrl, fileName, contentType, messageType, caption)
@@ -1582,6 +1584,8 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
         caption: String? = null,
         quality: com.synapse.social.studioasinc.shared.domain.model.settings.MediaUploadQuality = com.synapse.social.studioasinc.shared.domain.model.settings.MediaUploadQuality.STANDARD
     ) {
+        // Guard against rapid-tap duplicate media uploads: ignore a second tap while a media upload is already in flight.
+        if (isMediaUploading.value) return
         inputDelegate.stopTyping()
         playMessageCue(SoundEffect.MessageOutgoing)
         mediaDelegate.uploadAndSendMedia(filePath, fileName, contentType, messageType, caption, quality)
@@ -1592,6 +1596,8 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
         caption: String? = null,
         quality: com.synapse.social.studioasinc.shared.domain.model.settings.MediaUploadQuality = com.synapse.social.studioasinc.shared.domain.model.settings.MediaUploadQuality.STANDARD
     ) {
+        // Guard against rapid-tap duplicate media uploads: ignore a second tap while a media upload is already in flight.
+        if (isMediaUploading.value) return
         inputDelegate.stopTyping()
         playMessageCue(SoundEffect.MessageOutgoing)
         mediaDelegate.uploadAndSendMultipleMedia(files, caption, quality)
