@@ -79,6 +79,9 @@ class AuthViewModel @Inject constructor(
     /** Guards onResendVerificationEmail() against rapid-tap duplicate requests (TOCTOU on canResend). */
     private val isResending = AtomicBoolean(false)
 
+    /** Guards onOAuthClick() against rapid-tap duplicate OAuth sign-in requests (TOCTOU on isLoading). */
+    private val isOAuthInFlight = AtomicBoolean(false)
+
     fun onEmailChanged(email: String) {
         val isValid = validateEmailUseCase(email) is ValidationResult.Valid
         _uiState.value = AuthInputHelper.handleEmailChanged(_uiState.value, email, isValid)
@@ -340,39 +343,53 @@ class AuthViewModel @Inject constructor(
     }
 
     fun onOAuthClick(provider: String) {
+        // Guard against duplicate concurrent OAuth sign-in requests from rapid taps.
+        if (!isOAuthInFlight.compareAndSet(false, true)) return
+
+        val state = _uiState.value
+        when (state) {
+            is AuthUiState.SignIn -> _uiState.value = state.copy(isLoading = true, generalError = null)
+            is AuthUiState.SignUp -> _uiState.value = state.copy(isLoading = true, generalError = null)
+            else -> {}
+        }
+
         viewModelScope.launch {
-             if (provider.equals("Google", ignoreCase = true)) {
-                 when (val state = _uiState.value) {
-                     is AuthUiState.SignIn -> _uiState.value = state.copy(isLoading = true, generalError = null)
-                     is AuthUiState.SignUp -> _uiState.value = state.copy(isLoading = true, generalError = null)
-                     else -> {}
-                 }
-                 _navigationEvent.emit(AuthNavigationEvent.InitiateGoogleSignIn)
-              } else {
-                  when (val state = _uiState.value) {
-                      is AuthUiState.SignIn -> _uiState.value = state.copy(isLoading = true, generalError = null)
-                      is AuthUiState.SignUp -> _uiState.value = state.copy(isLoading = true, generalError = null)
-                      else -> {}
-                  }
-                  getOAuthUrlUseCase(provider, Constants.AUTH_REDIRECT_URL).fold(
-                      onSuccess = { url ->
-                          _navigationEvent.emit(AuthNavigationEvent.OpenUrl(url))
-                      },
-                      onFailure = { e ->
-                          when (val state = _uiState.value) {
-                              is AuthUiState.SignIn -> _uiState.value = state.copy(
-                                  isLoading = false,
-                                  generalError = "OAuth sign-in failed: ${e.message ?: "unknown error"}"
-                              )
-                              is AuthUiState.SignUp -> _uiState.value = state.copy(
-                                  isLoading = false,
-                                  generalError = "OAuth sign-in failed: ${e.message ?: "unknown error"}"
-                              )
-                              else -> {}
-                          }
-                      }
-                  )
-              }
+            try {
+                if (provider.equals("Google", ignoreCase = true)) {
+                    _navigationEvent.emit(AuthNavigationEvent.InitiateGoogleSignIn)
+                    // isOAuthInFlight stays true until handleGoogleIdToken() resolves the sign-in.
+                } else {
+                    getOAuthUrlUseCase(provider, Constants.AUTH_REDIRECT_URL).fold(
+                        onSuccess = { url ->
+                            _navigationEvent.emit(AuthNavigationEvent.OpenUrl(url))
+                        },
+                        onFailure = { e ->
+                            val currentState = _uiState.value
+                            when (currentState) {
+                                is AuthUiState.SignIn -> _uiState.value = currentState.copy(
+                                    isLoading = false,
+                                    generalError = "OAuth sign-in failed: ${e.message ?: "unknown error"}"
+                                )
+                                is AuthUiState.SignUp -> _uiState.value = currentState.copy(
+                                    isLoading = false,
+                                    generalError = "OAuth sign-in failed: ${e.message ?: "unknown error"}"
+                                )
+                                else -> {}
+                            }
+                        }
+                    )
+                }
+            } finally {
+                if (!provider.equals("Google", ignoreCase = true)) {
+                    isOAuthInFlight.set(false)
+                    val currentState = _uiState.value
+                    when (currentState) {
+                        is AuthUiState.SignIn -> _uiState.value = currentState.copy(isLoading = false)
+                        is AuthUiState.SignUp -> _uiState.value = currentState.copy(isLoading = false)
+                        else -> {}
+                    }
+                }
+            }
         }
     }
 
@@ -382,9 +399,11 @@ class AuthViewModel @Inject constructor(
             
             signInWithGoogleIdTokenUseCase(idToken).fold(
                 onSuccess = {
+                    isOAuthInFlight.set(false)
                     _navigationEvent.emit(AuthNavigationEvent.NavigateToMain)
                 },
                 onFailure = { error ->
+                    isOAuthInFlight.set(false)
                     _uiState.value = AuthInputHelper.handleGoogleIdTokenFailure(
                         _uiState.value,
                         error.message ?: "Google Sign-In failed"
@@ -395,6 +414,7 @@ class AuthViewModel @Inject constructor(
     }
     
     fun handleGoogleSignInError(errorMessage: String) {
+        isOAuthInFlight.set(false)
         _uiState.value = AuthInputHelper.handleGoogleSignInError(_uiState.value, errorMessage)
     }
 
