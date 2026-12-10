@@ -129,7 +129,10 @@ class ProfessionalProfileViewModel @Inject constructor(
         if (alreadySaving) return
         val state = _uiState.value
         viewModelScope.launch {
-            val userId = editProfileRepository.getCurrentUserId() ?: return@launch
+            val userId = editProfileRepository.getCurrentUserId() ?: run {
+                _uiState.update { it.copy(isSaving = false) }
+                return@launch
+            }
 
             try {
                 val updateData = mapOf(
