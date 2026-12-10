@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 enum class FlashMode { OFF, ON, AUTO }
@@ -78,6 +79,8 @@ class StoryCreatorViewModel @Inject constructor(
     val userProfile: StateFlow<com.synapse.social.studioasinc.domain.model.User?> = _userProfile.asStateFlow()
 
     private var recordingJob: Job? = null
+    /** Atomic in-flight guard preventing rapid-tap duplicate story-creation requests (TOCTOU). */
+    private val isPostingGuard = AtomicBoolean(false)
 
     private val currentUserId: String?
         get() = AuthHelper.getCurrentUserId()
@@ -212,33 +215,40 @@ class StoryCreatorViewModel @Inject constructor(
         val userId = currentUserId ?: return
         val mediaUri = _state.value.capturedMediaUri ?: return
 
-        // Guard against rapid-tap duplicate requests: ignore a second postStory() call while
-        // one is already in flight. The `isPosting` flag is raised synchronously before the
-        // coroutine launch to close the TOCTOU window where two rapid taps could both pass the
-        // guard before either sets the flag inside the launch block. This matches the pattern
-        // used by other fixed ViewModels (e.g. EchoLobbyViewModel.submitCreate).
-        if (_state.value.isPosting) return
+        // Atomic in-flight guard: close the TOCTOU window where two rapid taps both observe
+        // isPosting == false before either sets the flag. compareAndSet makes the check-and-set
+        // atomic so only one tap can enter the post operation at a time.
+        if (!isPostingGuard.compareAndSet(false, true)) return
+
         _state.update { it.copy(isPosting = true, error = null) }
 
         viewModelScope.launch {
-            val duration = if (_state.value.mediaType == StoryMediaType.VIDEO) {
-                (_state.value.recordingProgress * 15).toInt().coerceAtLeast(1)
-            } else {
-                5
-            }
-
-            storyRepository.createStory(
-                userId = userId,
-                mediaUri = mediaUri,
-                mediaType = _state.value.mediaType,
-                privacy = _state.value.selectedPrivacy,
-                duration = duration
-            ).onSuccess {
-                _state.update { it.copy(isPosting = false, isPosted = true) }
-            }.onFailure { error ->
-                _state.update {
-                    it.copy(isPosting = false, error = error.message ?: "Failed to post story")
+            try {
+                val duration = if (_state.value.mediaType == StoryMediaType.VIDEO) {
+                    (_state.value.recordingProgress * 15).toInt().coerceAtLeast(1)
+                } else {
+                    5
                 }
+
+                storyRepository.createStory(
+                    userId = userId,
+                    mediaUri = mediaUri,
+                    mediaType = _state.value.mediaType,
+                    privacy = _state.value.selectedPrivacy,
+                    duration = duration
+                ).onSuccess {
+                    _state.update { it.copy(isPosting = false, isPosted = true) }
+                }.onFailure { error ->
+                    _state.update {
+                        it.copy(isPosting = false, error = error.message ?: "Failed to post story")
+                    }
+                }
+            } finally {
+                // Always release the guard so the user can retry after success or failure.
+                isPostingGuard.set(false)
+                // Always reset the UI loading flag so the screen is not left stuck in a posting
+                // state if the coroutine is cancelled or an exception bypasses the callbacks.
+                _state.update { it.copy(isPosting = false) }
             }
         }
     }
