@@ -45,8 +45,13 @@ class SettingsViewModel @Inject constructor(
     private val _isSavingConfig = MutableStateFlow(false)
     val isSavingConfig: StateFlow<Boolean> = _isSavingConfig.asStateFlow()
 
-    // Atomic in-flight guard for isSavingConfig, preventing rapid-tap duplicate save requests.
-    private val _isSavingConfigGuard = AtomicBoolean(false)
+    // Separate atomic in-flight guards per independent config save operation,
+    // so saving one config type does not block unrelated config saves.
+    private val _isUpdatingImgBBConfigGuard = AtomicBoolean(false)
+    private val _isUpdatingCloudinaryConfigGuard = AtomicBoolean(false)
+    private val _isUpdatingR2ConfigGuard = AtomicBoolean(false)
+    private val _isUpdatingPrimaryConfigGuard = AtomicBoolean(false)
+    private val _isUpdatingCompressionGuard = AtomicBoolean(false)
 
     private val _isUpdatingPhotoProvider = MutableStateFlow(false)
     val isUpdatingPhotoProvider: StateFlow<Boolean> = _isUpdatingPhotoProvider.asStateFlow()
@@ -60,9 +65,6 @@ class SettingsViewModel @Inject constructor(
 
     private val _clearingProviders = MutableStateFlow(emptySet<StorageProvider>())
     val clearingProviders: StateFlow<Set<StorageProvider>> = _clearingProviders.asStateFlow()
-
-    // Atomic in-flight guard for clearProviderConfig, preventing rapid-tap duplicate clear requests.
-    private val _clearingProvidersGuard = AtomicBoolean(false)
 
     fun resetE2EE() {
         // Guard against duplicate concurrent reset requests from rapid taps.
@@ -167,9 +169,9 @@ class SettingsViewModel @Inject constructor(
 
     fun updateImgBBConfig(apiKey: String) {
         // Guard against duplicate concurrent save requests from rapid taps.
-        if (!_isSavingConfigGuard.compareAndSet(false, true)) return
+        if (!_isUpdatingImgBBConfigGuard.compareAndSet(false, true)) return
         // Mark saving synchronously before launching so a near-simultaneous second tap cannot
-        // pass the guard before the flag is raised (TOCTOU). Matches updatePhotoProvider/updateVideoProvider/updateOtherProvider.
+        // pass the guard before the flag is raised (TOCTOU).
         _isSavingConfig.value = true
         viewModelScope.launch {
             clearError()
@@ -178,7 +180,7 @@ class SettingsViewModel @Inject constructor(
             } catch (e: Exception) {
                 _error.value = e.message ?: "Failed to update ImgBB configuration"
             } finally {
-                _isSavingConfigGuard.set(false)
+                _isUpdatingImgBBConfigGuard.set(false)
                 _isSavingConfig.value = false
             }
         }
@@ -186,9 +188,9 @@ class SettingsViewModel @Inject constructor(
 
     fun updateCloudinaryConfig(cloudName: String, apiKey: String, apiSecret: String, uploadPreset: String = "") {
         // Guard against duplicate concurrent save requests from rapid taps.
-        if (!_isSavingConfigGuard.compareAndSet(false, true)) return
+        if (!_isUpdatingCloudinaryConfigGuard.compareAndSet(false, true)) return
         // Mark saving synchronously before launching so a near-simultaneous second tap cannot
-        // pass the guard before the flag is raised (TOCTOU). Matches updatePhotoProvider/updateVideoProvider/updateOtherProvider.
+        // pass the guard before the flag is raised (TOCTOU).
         _isSavingConfig.value = true
         viewModelScope.launch {
             clearError()
@@ -197,7 +199,7 @@ class SettingsViewModel @Inject constructor(
             } catch (e: Exception) {
                 _error.value = e.message ?: "Failed to update Cloudinary configuration"
             } finally {
-                _isSavingConfigGuard.set(false)
+                _isUpdatingCloudinaryConfigGuard.set(false)
                 _isSavingConfig.value = false
             }
         }
@@ -205,9 +207,9 @@ class SettingsViewModel @Inject constructor(
 
     fun updateR2Config(accountId: String, accessKeyId: String, secretAccessKey: String, bucketName: String) {
         // Guard against duplicate concurrent save requests from rapid taps.
-        if (!_isSavingConfigGuard.compareAndSet(false, true)) return
+        if (!_isUpdatingR2ConfigGuard.compareAndSet(false, true)) return
         // Mark saving synchronously before launching so a near-simultaneous second tap cannot
-        // pass the guard before the flag is raised (TOCTOU). Matches updatePhotoProvider/updateVideoProvider/updateOtherProvider.
+        // pass the guard before the flag is raised (TOCTOU).
         _isSavingConfig.value = true
         viewModelScope.launch {
             clearError()
@@ -216,7 +218,7 @@ class SettingsViewModel @Inject constructor(
             } catch (e: Exception) {
                 _error.value = e.message ?: "Failed to update Cloudflare R2 configuration"
             } finally {
-                _isSavingConfigGuard.set(false)
+                _isUpdatingR2ConfigGuard.set(false)
                 _isSavingConfig.value = false
             }
         }
@@ -224,9 +226,9 @@ class SettingsViewModel @Inject constructor(
 
     fun updatePrimaryConfig(url: String, apiKey: String, bucketName: String) {
         // Guard against duplicate concurrent save requests from rapid taps.
-        if (!_isSavingConfigGuard.compareAndSet(false, true)) return
+        if (!_isUpdatingPrimaryConfigGuard.compareAndSet(false, true)) return
         // Mark saving synchronously before launching so a near-simultaneous second tap cannot
-        // pass the guard before the flag is raised (TOCTOU). Matches updatePhotoProvider/updateVideoProvider/updateOtherProvider.
+        // pass the guard before the flag is raised (TOCTOU).
         _isSavingConfig.value = true
         viewModelScope.launch {
             clearError()
@@ -235,7 +237,7 @@ class SettingsViewModel @Inject constructor(
             } catch (e: Exception) {
                 _error.value = e.message ?: "Failed to update Supabase configuration"
             } finally {
-                _isSavingConfigGuard.set(false)
+                _isUpdatingPrimaryConfigGuard.set(false)
                 _isSavingConfig.value = false
             }
         }
@@ -244,9 +246,9 @@ class SettingsViewModel @Inject constructor(
 
     fun updateCompression(enabled: Boolean) {
         // Guard against duplicate concurrent save requests from rapid taps.
-        if (!_isSavingConfigGuard.compareAndSet(false, true)) return
+        if (!_isUpdatingCompressionGuard.compareAndSet(false, true)) return
         // Mark saving synchronously before launching so a near-simultaneous second tap cannot
-        // pass the guard before the flag is raised (TOCTOU). Matches updatePhotoProvider/updateVideoProvider/updateOtherProvider.
+        // pass the guard before the flag is raised (TOCTOU).
         _isSavingConfig.value = true
         viewModelScope.launch {
             clearError()
@@ -255,7 +257,7 @@ class SettingsViewModel @Inject constructor(
             } catch (e: Exception) {
                 _error.value = e.message ?: "Failed to update compression setting"
             } finally {
-                _isSavingConfigGuard.set(false)
+                _isUpdatingCompressionGuard.set(false)
                 _isSavingConfig.value = false
             }
         }
@@ -266,7 +268,6 @@ class SettingsViewModel @Inject constructor(
         // Per-provider guard: different StorageProvider values are independent operations,
         // so clearing provider A must not block clearing provider B.
         if (_clearingProviders.value.contains(provider)) return
-        if (!_clearingProvidersGuard.compareAndSet(false, true)) return
         _clearingProviders.value = _clearingProviders.value + provider
         viewModelScope.launch {
             try {
@@ -274,7 +275,6 @@ class SettingsViewModel @Inject constructor(
             } catch (e: Exception) {
                 _error.value = e.message ?: "Failed to clear provider config"
             } finally {
-                _clearingProvidersGuard.set(false)
                 _clearingProviders.value = _clearingProviders.value - provider
             }
         }
