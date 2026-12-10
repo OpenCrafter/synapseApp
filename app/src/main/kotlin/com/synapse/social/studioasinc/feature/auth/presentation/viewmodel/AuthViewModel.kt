@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import android.net.Uri
 import io.github.aakira.napier.Napier
@@ -64,6 +65,8 @@ class AuthViewModel @Inject constructor(
     private val RESEND_COOLDOWN_SECONDS = 60
     private var usernameCheckJob: Job? = null
     private var resetToken: String = ""
+    /** Guards onResetPasswordClick() against rapid-tap duplicate requests (TOCTOU on isLoading). */
+    private val isResettingPassword = AtomicBoolean(false)
 
     fun onEmailChanged(email: String) {
         val isValid = validateEmailUseCase(email) is ValidationResult.Valid
@@ -244,19 +247,28 @@ class AuthViewModel @Inject constructor(
              return
          }
 
+         if (!isResettingPassword.compareAndSet(false, true)) return
+         _uiState.value = state.copy(isLoading = true, generalError = null, isErrorDismissed = false)
+
          viewModelScope.launch {
-             _uiState.value = state.copy(isLoading = true)
-             sendPasswordResetUseCase(state.email).fold(
-                 onSuccess = {
-                     _uiState.value = state.copy(isLoading = false, isEmailSent = true)
-                 },
-              onFailure = { error ->
-                  _uiState.value = state.copy(
-                      isLoading = false,
-                      generalError = error.message ?: "Failed to send reset email"
-                  )
-              }
-             )
+             try {
+                 sendPasswordResetUseCase(state.email).fold(
+                     onSuccess = {
+                         _uiState.value = state.copy(isEmailSent = true)
+                     },
+                  onFailure = { error ->
+                    _uiState.value = state.copy(
+                        generalError = error.message ?: "Failed to send reset email"
+                    )
+                  }
+                )
+             } finally {
+                 val current = _uiState.value
+                 if (current is AuthUiState.ForgotPassword) {
+                     _uiState.value = current.copy(isLoading = false)
+                 }
+                 isResettingPassword.set(false)
+             }
          }
     }
 
