@@ -229,7 +229,7 @@ class CreateGroupViewModel @Inject constructor(
         if (!isCreatingGuard.compareAndSet(false, true)) return
         _isCreating.value = true
 
-        viewModelScope.launch {
+        val job = viewModelScope.launch {
             _error.value = null
             try {
                 val options = _options.value.copy(description = _groupDescription.value.trim().takeIf { it.isNotBlank() })
@@ -252,6 +252,12 @@ class CreateGroupViewModel @Inject constructor(
                 _isCreating.value = false
                 isCreatingGuard.set(false)
             }
+        }
+        // Guard against scope cancellation before the coroutine body starts:
+        // invokeOnCompletion always runs, even if the coroutine never begins.
+        job.invokeOnCompletion {
+            _isCreating.value = false
+            isCreatingGuard.set(false)
         }
     }
 
