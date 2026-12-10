@@ -68,8 +68,8 @@ class ChangeNumberViewModel @Inject constructor(
                     _error.value = result.exceptionOrNull()?.message ?: "Failed to update phone number"
                 }
             } finally {
-                isUpdating.set(false)
                 _isLoading.value = false
+                isUpdating.set(false)
             }
         }
     }
