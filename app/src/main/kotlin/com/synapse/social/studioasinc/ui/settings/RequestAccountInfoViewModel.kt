@@ -18,6 +18,7 @@ import javax.inject.Inject
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 
 
 sealed class RequestStatus {
@@ -52,6 +53,11 @@ class RequestAccountInfoViewModel @Inject constructor(application: Application) 
 
     private val _uiState = MutableStateFlow(RequestAccountInfoUiState())
     val uiState: StateFlow<RequestAccountInfoUiState> = _uiState.asStateFlow()
+
+    /** Guards against duplicate concurrent report requests from rapid taps. */
+    private val isRequestingReport = AtomicBoolean(false)
+    /** Guards against duplicate concurrent auto-report toggle requests from rapid taps. */
+    private val isTogglingAutoReport = AtomicBoolean(false)
 
     init {
         loadSettings()
@@ -88,6 +94,8 @@ class RequestAccountInfoViewModel @Inject constructor(application: Application) 
     }
 
     fun toggleAutoReport(enabled: Boolean) {
+        // Guard against duplicate concurrent auto-report toggle requests from rapid taps.
+        if (_uiState.value.isAutoReportToggling) return
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isAutoReportToggling = true)
             try {
@@ -97,14 +105,16 @@ class RequestAccountInfoViewModel @Inject constructor(application: Application) 
                 settingsDataStore.setChannelsReportsAutoCreate(enabled)
             } finally {
                 _uiState.value = _uiState.value.copy(isAutoReportToggling = false)
+                isTogglingAutoReport.set(false)
             }
         }
     }
 
     fun requestReport() {
+        // Guard against duplicate concurrent report requests from rapid taps.
+        if (_uiState.value.status == RequestStatus.Processing) return
+        _uiState.value = _uiState.value.copy(status = RequestStatus.Processing)
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(status = RequestStatus.Processing)
-
             try {
 
                 delay(3000)
@@ -122,6 +132,8 @@ class RequestAccountInfoViewModel @Inject constructor(application: Application) 
                     status = RequestStatus.Idle,
                     error = "Failed to request report. Please try again."
                 )
+            } finally {
+                isRequestingReport.set(false)
             }
         }
     }
@@ -133,16 +145,18 @@ class RequestAccountInfoViewModel @Inject constructor(application: Application) 
     }
 
     fun downloadReport() {
+        // Guard against duplicate concurrent download requests from rapid taps.
+        if (_uiState.value.isDownloading) return
+        if (_uiState.value.status !is RequestStatus.Ready) {
+            _uiState.value = _uiState.value.copy(
+                error = getApplication<Application>().getString(R.string.download_report_not_ready)
+            )
+            return
+        }
+
+        _uiState.value = _uiState.value.copy(isDownloading = true)
+
         viewModelScope.launch {
-            if (_uiState.value.status !is RequestStatus.Ready) {
-                _uiState.value = _uiState.value.copy(
-                    error = getApplication<Application>().getString(R.string.download_report_not_ready)
-                )
-                return@launch
-            }
-
-            _uiState.value = _uiState.value.copy(isDownloading = true)
-
             try {
                 delay(2000)
 

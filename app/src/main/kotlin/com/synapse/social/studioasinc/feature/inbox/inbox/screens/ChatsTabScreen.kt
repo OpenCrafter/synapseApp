@@ -57,6 +57,7 @@ import com.synapse.social.studioasinc.feature.inbox.inbox.models.EmptyStateType
 import com.synapse.social.studioasinc.shared.domain.model.settings.ChatListLayout
 import com.synapse.social.studioasinc.shared.domain.model.settings.ChatSwipeGesture
 import com.synapse.social.studioasinc.ui.animations.PeekingBox
+import com.synapse.social.studioasinc.shared.util.TimeProvider
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -69,7 +70,7 @@ import java.time.temporal.ChronoUnit
     if (isoTimestamp == null) return ""
     return try {
         val instant = Instant.parse(isoTimestamp)
-        val now = Instant.now()
+        val now = java.time.Instant.ofEpochMilli(TimeProvider.nowMillis())
         val minutesAgo = ChronoUnit.MINUTES.between(instant, now)
         val hoursAgo = ChronoUnit.HOURS.between(instant, now)
         val daysAgo = ChronoUnit.DAYS.between(instant, now)

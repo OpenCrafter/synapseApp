@@ -72,6 +72,7 @@ class PasskeysViewModel @Inject constructor(
         if (alreadyAdding) return
 
         val deviceName = deviceInfoProvider.getDeviceModel()
+        _uiState.update { it.copy(isAdding = true, error = null) }
         viewModelScope.launch {
             addPasskeyUseCase(deviceName)
                 .onSuccess {

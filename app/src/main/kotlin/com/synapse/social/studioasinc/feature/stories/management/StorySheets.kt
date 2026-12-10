@@ -26,8 +26,9 @@ import coil3.compose.AsyncImage
 import com.synapse.social.studioasinc.domain.model.StoryReaction
 import com.synapse.social.studioasinc.domain.model.StoryViewWithUser
 import com.synapse.social.studioasinc.domain.model.User
-import java.time.Duration
-import java.time.Instant
+import kotlin.time.Duration
+import kotlin.time.Instant
+import com.synapse.social.studioasinc.shared.util.TimeProvider
 import com.synapse.social.studioasinc.feature.shared.theme.Sizes
 import com.synapse.social.studioasinc.feature.shared.theme.Spacing
 
@@ -348,14 +349,14 @@ private fun formatTimeAgo(timestamp: String?): String {
 
     return try {
         val instant = Instant.parse(timestamp)
-        val now = Instant.now()
-        val duration = Duration.between(instant, now)
+        val now = TimeProvider.nowInstant()
+        val duration = now - instant
 
         when {
-            duration.toMinutes() < 1 -> "Just now"
-            duration.toMinutes() < 60 -> "${duration.toMinutes()}m"
-            duration.toHours() < 24 -> "${duration.toHours()}h"
-            else -> "${duration.toDays()}d"
+            duration.inWholeMinutes < 1 -> "Just now"
+            duration.inWholeMinutes < 60 -> "${duration.inWholeMinutes}m"
+            duration.inWholeHours < 24 -> "${duration.inWholeHours}h"
+            else -> "${duration.inWholeDays}d"
         }
     } catch (e: Exception) {
         ""

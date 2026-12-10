@@ -109,6 +109,10 @@ class ReelsViewModel @Inject constructor(
             return
         }
 
+        // Mark load-more loading synchronously before launching to prevent a TOCTOU race where
+        // two rapid taps both pass the guard before either sets the flag inside the coroutine.
+        _uiState.update { it.copy(isLoadMoreLoading = true) }
+
         viewModelScope.launch {
             _uiState.update { it.copy(isLoadMoreLoading = true) }
             try {

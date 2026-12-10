@@ -40,11 +40,14 @@ class ChatAiDelegate(
     private val _isSummarizingMessage = MutableStateFlow(false)
     val isSummarizingMessage: StateFlow<Boolean> = _isSummarizingMessage.asStateFlow()
 
+    private val _isSummarizingChat = MutableStateFlow(false)
+    val isSummarizingChat: StateFlow<Boolean> = _isSummarizingChat.asStateFlow()
+
     private var smartRepliesJob: Job? = null
     private var smartRepliesGeneration = 0L
     private val activeJobs = ConcurrentHashMap<Job, Unit>()
     /** Guard against duplicate concurrent chat-summarization requests from rapid taps. */
-    private val isSummarizingChat = AtomicBoolean(false)
+    private val isSummarizingChatGuard = AtomicBoolean(false)
     /** Guard against duplicate concurrent message-summarization requests from rapid taps. */
     private val isSummarizingMessageGuard = AtomicBoolean(false)
 
@@ -95,7 +98,7 @@ class ChatAiDelegate(
 
     fun summarizeChat(currentMessages: List<Message>) {
         // Guard against duplicate concurrent chat-summarization requests from rapid taps.
-        if (!isSummarizingChat.compareAndSet(false, true)) return
+        if (!isSummarizingChatGuard.compareAndSet(false, true)) return
         val job = viewModelScope.launch {
             try {
                 if (currentMessages.isEmpty()) {
@@ -122,7 +125,7 @@ class ChatAiDelegate(
                     }
             } finally {
                 onLoading(false)
-                isSummarizingChat.set(false)
+                isSummarizingChatGuard.set(false)
             }
         }
         activeJobs[job] = Unit
@@ -138,12 +141,10 @@ class ChatAiDelegate(
         if (!isSummarizingMessageGuard.compareAndSet(false, true)) return
         val job = viewModelScope.launch {
             try {
-                _isSummarizingMessage.value = true
                 summarizeMessageUseCase(content, chatIdProvider())
                     .onSuccess { _messageSummary.value = it }
                     .onFailure { _messageSummary.value = "Failed to summarize: ${it.message}" }
             } finally {
-                _isSummarizingMessage.value = false
                 isSummarizingMessageGuard.set(false)
             }
         }

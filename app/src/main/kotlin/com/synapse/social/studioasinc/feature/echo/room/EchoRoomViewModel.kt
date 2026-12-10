@@ -487,8 +487,12 @@ class EchoRoomViewModel @Inject constructor(
 
     fun setParticipantRole(userId: String, role: EchoRole) {
         if (closed || _uiState.value.phase != EchoRoomPhase.LIVE || !_uiState.value.isHost) return
+        // Guard against duplicate concurrent role-change requests from rapid taps.
+        if (_uiState.value.busy) return
+        // Mark busy synchronously before launching to prevent TOCTOU race where two rapid
+        // taps both pass the guard before either sets the flag.
+        _uiState.update { it.copy(busy = true, participantMenu = null, error = null) }
         viewModelScope.launch {
-            _uiState.update { it.copy(busy = true, participantMenu = null, error = null) }
             setRole(roomId, userId, role)
                 .onSuccess { startDetailObservation() }
                 .onFailure { error ->

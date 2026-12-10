@@ -20,6 +20,7 @@ import kotlinx.serialization.Serializable
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.rpc
 import com.synapse.social.studioasinc.domain.repository.ReactionToggleResult
+import com.synapse.social.studioasinc.shared.util.TimeProvider
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import io.github.jan.supabase.exceptions.HttpRequestException
@@ -66,7 +67,7 @@ class ReactionRepositoryImpl @Inject constructor(
                             put("user_id", userId)
                             put(idColumn, targetId)
                             put("reaction_type", reactionType.name.lowercase())
-                            put("updated_at", java.time.Instant.now().toString())
+                            put("updated_at", TimeProvider.nowInstant().toString())
                         }) {
                             onConflict = idColumn + ", user_id"
                         }

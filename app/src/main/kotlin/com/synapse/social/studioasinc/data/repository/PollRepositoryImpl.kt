@@ -9,9 +9,10 @@ import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.rpc
 import io.github.jan.supabase.postgrest.query.Columns
+import com.synapse.social.studioasinc.shared.util.TimeProvider
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import java.time.Instant
+import kotlin.time.Instant
 import javax.inject.Inject
 
 class PollRepositoryImpl @Inject constructor(
@@ -51,7 +52,7 @@ class PollRepositoryImpl @Inject constructor(
             .decodeSingle<PostPollData>()
 
         post.pollEndTime?.let { endTime ->
-            if (Instant.parse(endTime).isBefore(Instant.now())) {
+            if (Instant.parse(endTime).toEpochMilliseconds() < TimeProvider.nowMillis()) {
                 return Result.failure(Exception("Poll has ended"))
             }
         }
@@ -71,12 +72,14 @@ class PollRepositoryImpl @Inject constructor(
             .firstOrNull()
 
         if (existingVote != null) {
-            client.from("poll_votes")
-                .update({
-                    set("option_index", optionIndex)
-                }) {
-                    existingVote.id?.let { id -> filter { eq("id", id) } }
-                }
+            existingVote.id?.let { id ->
+                client.from("poll_votes")
+                    .update({
+                        set("option_index", optionIndex)
+                    }) {
+                        filter { eq("id", id) }
+                    }
+            } ?: return Result.failure(Exception("Vote id missing, cannot update"))
         } else {
             client.from("poll_votes")
                 .insert(PollVote(

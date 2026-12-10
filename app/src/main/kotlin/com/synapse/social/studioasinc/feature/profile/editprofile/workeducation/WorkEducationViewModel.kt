@@ -95,8 +95,11 @@ class WorkEducationViewModel @Inject constructor(
         val state = _uiState.value
         if (!state.hasChanges || state.isSaving) return
 
+        // Mark saving synchronously before launching to prevent a TOCTOU race where two
+        // rapid taps both pass the guard before either sets the flag inside the coroutine.
+        _uiState.update { it.copy(isSaving = true, error = null) }
+
         viewModelScope.launch {
-            _uiState.update { it.copy(isSaving = true, error = null) }
             val userId = repository.getCurrentUserId()
 
             if (userId == null) {

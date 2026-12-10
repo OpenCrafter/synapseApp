@@ -21,7 +21,9 @@ data class PhotoHistoryUiState(
     /** True while a history item delete operation is in flight. */
     val isDeleting: Boolean = false,
     /** Error from the most recent delete attempt, shown in the confirmation dialog. */
-    val deleteError: String? = null
+    val deleteError: String? = null,
+    /** True while a "set as current" profile update is in flight; guards against rapid-tap duplicate requests. */
+    val isSettingCurrent: Boolean = false
 )
 
 sealed class PhotoHistoryEvent {
@@ -99,37 +101,50 @@ class PhotoHistoryViewModel @Inject constructor(
     }
 
     private fun setAsCurrent(item: HistoryItem) {
+        // Guard against rapid-tap duplicate requests: ignore a second "set as current" tap while a
+        // previous profile update is in flight. Mark the flag synchronously before launching so a
+        // near-simultaneous second tap cannot pass the guard before the coroutine raises it (TOCTOU).
+        if (_uiState.value.isSettingCurrent) return
+        _uiState.update { it.copy(isSettingCurrent = true, error = null) }
+
         viewModelScope.launch {
-            val userId = repository.getCurrentUserId() ?: return@launch
-            val type = _uiState.value.photoType
+            try {
+                val userId = repository.getCurrentUserId() ?: return@launch
+                val type = _uiState.value.photoType
 
-            val isCurrent = storageObjectKey(item.imageUrl) == storageObjectKey(_uiState.value.currentPhotoUrl)
-            val newUrl = if (isCurrent) null else item.imageUrl
+                val isCurrent = storageObjectKey(item.imageUrl) == storageObjectKey(_uiState.value.currentPhotoUrl)
+                val newUrl = if (isCurrent) null else item.imageUrl
 
-            val updateData = mutableMapOf<String, Any?>()
-            when (type) {
-                PhotoType.PROFILE -> updateData["avatar"] = newUrl
-                PhotoType.COVER -> updateData["profile_cover_image"] = newUrl
-            }
-
-            val result = repository.updateProfile(userId, updateData)
-
-            result.fold(
-                onSuccess = {
-                     _uiState.update { it.copy(currentPhotoUrl = newUrl) }
-                },
-                onFailure = { error ->
-                    _uiState.update { it.copy(error = "Failed to update profile: ${error.message}") }
+                val updateData = mutableMapOf<String, Any?>()
+                when (type) {
+                    PhotoType.PROFILE -> updateData["avatar"] = newUrl
+                    PhotoType.COVER -> updateData["profile_cover_image"] = newUrl
                 }
-            )
+
+                val result = repository.updateProfile(userId, updateData)
+
+                result.fold(
+                    onSuccess = {
+                         _uiState.update { it.copy(currentPhotoUrl = newUrl) }
+                    },
+                    onFailure = { error ->
+                        _uiState.update { it.copy(error = "Failed to update profile: ${error.message}") }
+                    }
+                )
+            } finally {
+                // Always clear the in-flight marker so the user can retry after success or failure.
+                _uiState.update { it.copy(isSettingCurrent = false) }
+            }
         }
     }
 
     private fun deleteItem(item: HistoryItem) {
         // Guard against duplicate concurrent delete requests from rapid taps.
         if (_uiState.value.isDeleting) return
+        // Mark deleting synchronously before launching so a near-simultaneous second tap cannot
+        // pass the guard before the flag is raised (TOCTOU).
+        _uiState.update { it.copy(isDeleting = true, deleteError = null) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isDeleting = true, deleteError = null) }
             val type = _uiState.value.photoType
             val userId = repository.getCurrentUserId()
             if (userId == null) {
