@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 @HiltViewModel
@@ -33,6 +34,12 @@ class ManageStorageViewModel @Inject constructor(
 
     private val _isLoading = MutableStateFlow(true)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
+    // Atomic in-flight guard for cache-clear operations, preventing rapid-tap duplicate
+    // requests. compareAndSet provides an atomic check-and-set so two rapid-tap callers
+    // cannot both pass the guard and launch duplicate cache-clear coroutines.
+    // Reset with .set(false) in the success and failure paths.
+    private val isClearingCache = AtomicBoolean(false)
 
     private val _keepMediaDays = MutableStateFlow(7)
     val keepMediaDays: StateFlow<Int> = _keepMediaDays.asStateFlow()
@@ -78,8 +85,8 @@ class ManageStorageViewModel @Inject constructor(
     }
 
     fun clearEntireCache() {
-        // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
+        // Guard against duplicate concurrent cache-clear requests from rapid taps.
+        if (!isClearingCache.compareAndSet(false, true)) return
         _isLoading.value = true
         viewModelScope.launch {
             try {
@@ -91,6 +98,7 @@ class ManageStorageViewModel @Inject constructor(
                 _error.value = e.message ?: "Failed to clear cache"
             } finally {
                 _isLoading.value = false
+                isClearingCache.set(false)
             }
         }
     }
