@@ -79,13 +79,11 @@ class AuthViewModel @Inject constructor(
     /** Guards onResendVerificationEmail() against rapid-tap duplicate requests (TOCTOU on canResend). */
     private val isResending = AtomicBoolean(false)
 
-<<<<<<< HEAD
-    /** Guards onOAuthClick() against rapid-tap duplicate OAuth sign-in requests (TOCTOU on isLoading). */
+/** Guards onOAuthClick() against rapid-tap duplicate OAuth sign-in requests (TOCTOU on isLoading). */
     private val isOAuthInFlight = AtomicBoolean(false)
-=======
+
     /** Guards handleGoogleIdToken() against rapid-tap duplicate Google ID token sign-in requests (TOCTOU on isLoading). */
     private val isGoogleSignInInFlight = AtomicBoolean(false)
->>>>>>> 3c11f9d6 (fix: guard Android AuthViewModel handleGoogleIdToken against rapid-tap duplicate requests (atomic TOCTOU))
 
     fun onEmailChanged(email: String) {
         val isValid = validateEmailUseCase(email) is ValidationResult.Valid
