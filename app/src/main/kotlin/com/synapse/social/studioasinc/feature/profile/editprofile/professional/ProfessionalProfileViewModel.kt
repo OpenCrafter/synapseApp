@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 
@@ -22,6 +23,11 @@ class ProfessionalProfileViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(ProfessionalProfileUiState())
     val uiState: StateFlow<ProfessionalProfileUiState> = _uiState.asStateFlow()
+
+    // Atomic in-flight guard for switch-to-business requests, preventing rapid-tap duplicate
+    // createBusinessAccount() calls. compareAndSet closes the TOCTOU window where two rapid taps
+    // both observe isLoading == false before either sets the flag.
+    private val isSwitchingToBusiness = AtomicBoolean(false)
 
     init {
         loadData()
@@ -85,24 +91,28 @@ class ProfessionalProfileViewModel @Inject constructor(
 
     fun switchToBusinessAccount() {
         // Guard against duplicate concurrent switch-to-business requests from rapid taps.
-        if (_uiState.value.isLoading) return
-        // Mark busy synchronously before launching to prevent TOCTOU race: a rapid second
-        // tap could otherwise pass the guard before the flag is raised.
+        // Atomically check-and-set the in-flight flag before launching to avoid a TOCTOU race
+        // where two rapid taps both observe isLoading == false before either sets it to true.
+        if (!isSwitchingToBusiness.compareAndSet(false, true)) return
         _uiState.value = _uiState.value.copy(isLoading = true, switchAccountError = null)
 
         viewModelScope.launch {
-            val userId = editProfileRepository.getCurrentUserId() ?: run {
-                _uiState.update { it.copy(isLoading = false, switchAccountError = "User not logged in") }
-                return@launch
-            }
+            try {
+                val userId = editProfileRepository.getCurrentUserId() ?: run {
+                    _uiState.update { it.copy(isLoading = false, switchAccountError = "User not logged in") }
+                    return@launch
+                }
 
-            businessRepository.createBusinessAccount(userId)
-                .onSuccess {
-                    loadData()
-                }
-                .onFailure { e ->
-                    _uiState.update { it.copy(isLoading = false, switchAccountError = e.message) }
-                }
+                businessRepository.createBusinessAccount(userId)
+                    .onSuccess {
+                        loadData()
+                    }
+                    .onFailure { e ->
+                        _uiState.update { it.copy(isLoading = false, switchAccountError = e.message) }
+                    }
+            } finally {
+                isSwitchingToBusiness.set(false)
+            }
         }
     }
 
