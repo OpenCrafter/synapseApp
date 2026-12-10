@@ -128,8 +128,17 @@ class PostDetailViewModel @Inject constructor(
     }
 
     fun retryLoadPost() {
-        if (_uiState.value.isLoading) return
-        _uiState.update { it.copy(error = null) }
+        var alreadyLoading = false
+        _uiState.update { state ->
+            if (state.isLoading) {
+                alreadyLoading = true
+                state
+            } else {
+                alreadyLoading = false
+                state.copy(error = null, isLoading = true)
+            }
+        }
+        if (alreadyLoading) return
         val postId = currentPostId
         val root = rootCommentId
         if (postId == null) return
