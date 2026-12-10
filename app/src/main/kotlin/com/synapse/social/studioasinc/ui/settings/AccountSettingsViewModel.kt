@@ -28,10 +28,15 @@ class AccountSettingsViewModel @Inject constructor(
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
-    // Atomic in-flight guard for account operations, preventing rapid-tap duplicate requests.
-    // compareAndSet closes the TOCTOU window where two rapid taps both observe _isLoading == false
-    // before either one sets it.
-    private val isLoadingGuard = AtomicBoolean(false)
+    // Per-method atomic in-flight guards: independent account operations are never blocked by
+    // each other, and each guard is released even if viewModelScope is cancelled before the
+    // coroutine body runs (which would otherwise leak the guard at true).
+    private val toggleSecurityNotificationsGuard = AtomicBoolean(false)
+    private val connectSocialAccountGuard = AtomicBoolean(false)
+    private val disconnectSocialAccountGuard = AtomicBoolean(false)
+    private val changeEmailGuard = AtomicBoolean(false)
+    private val changePasswordGuard = AtomicBoolean(false)
+    private val deleteAccountGuard = AtomicBoolean(false)
 
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
@@ -63,10 +68,10 @@ class AccountSettingsViewModel @Inject constructor(
     }
 
     fun toggleSecurityNotifications(enabled: Boolean) {
-        if (!isLoadingGuard.compareAndSet(false, true)) return
-        _isLoading.value = true
         viewModelScope.launch {
+            if (!toggleSecurityNotificationsGuard.compareAndSet(false, true)) return@launch
             try {
+                _isLoading.value = true
                 // Optimistic update
                 _securityNotificationsEnabled.value = enabled
 
@@ -79,7 +84,7 @@ class AccountSettingsViewModel @Inject constructor(
                 }
             } finally {
                 _isLoading.value = false
-                isLoadingGuard.set(false)
+                toggleSecurityNotificationsGuard.set(false)
             }
         }
     }
@@ -106,10 +111,10 @@ class AccountSettingsViewModel @Inject constructor(
     }
 
     fun connectSocialAccount(provider: SocialProvider) {
-        if (!isLoadingGuard.compareAndSet(false, true)) return
-        _isLoading.value = true
         viewModelScope.launch {
+            if (!connectSocialAccountGuard.compareAndSet(false, true)) return@launch
             try {
+                _isLoading.value = true
                 _error.value = null
 
                 accountRepository.linkIdentity(provider)
@@ -122,16 +127,16 @@ class AccountSettingsViewModel @Inject constructor(
                     }
             } finally {
                 _isLoading.value = false
-                isLoadingGuard.set(false)
+                connectSocialAccountGuard.set(false)
             }
         }
     }
 
     fun disconnectSocialAccount(provider: SocialProvider) {
-        if (!isLoadingGuard.compareAndSet(false, true)) return
-        _isLoading.value = true
         viewModelScope.launch {
+            if (!disconnectSocialAccountGuard.compareAndSet(false, true)) return@launch
             try {
+                _isLoading.value = true
                 _error.value = null
 
                 accountRepository.unlinkIdentity(provider)
@@ -144,7 +149,7 @@ class AccountSettingsViewModel @Inject constructor(
                     }
             } finally {
                 _isLoading.value = false
-                isLoadingGuard.set(false)
+                disconnectSocialAccountGuard.set(false)
             }
         }
     }
@@ -159,10 +164,10 @@ class AccountSettingsViewModel @Inject constructor(
     }
 
     fun changeEmail(newEmail: String, password: String) {
-        if (!isLoadingGuard.compareAndSet(false, true)) return
-        _isLoading.value = true
         viewModelScope.launch {
+            if (!changeEmailGuard.compareAndSet(false, true)) return@launch
             try {
+                _isLoading.value = true
                 _error.value = null
 
                 if (!isValidEmail(newEmail)) {
@@ -205,7 +210,7 @@ class AccountSettingsViewModel @Inject constructor(
                     }
             } finally {
                 _isLoading.value = false
-                isLoadingGuard.set(false)
+                changeEmailGuard.set(false)
             }
         }
     }
@@ -220,10 +225,10 @@ class AccountSettingsViewModel @Inject constructor(
     }
 
     fun changePassword(currentPassword: String, newPassword: String, confirmPassword: String) {
-        if (!isLoadingGuard.compareAndSet(false, true)) return
-        _isLoading.value = true
         viewModelScope.launch {
+            if (!changePasswordGuard.compareAndSet(false, true)) return@launch
             try {
+                _isLoading.value = true
                 _error.value = null
 
                 if (currentPassword.isBlank()) {
@@ -250,7 +255,7 @@ class AccountSettingsViewModel @Inject constructor(
                 // Verify current password
                 authRepository.signIn(email, currentPassword)
                     .onSuccess {
-                        authRepository.updatePassword(newPassword, "")
+                        authRepository.updatePassword(newPassword, currentPassword)
                             .onSuccess {
                                 android.util.Log.d("AccountSettingsViewModel", "Password changed successfully")
                                 _showChangePasswordDialog.value = false
@@ -271,7 +276,7 @@ class AccountSettingsViewModel @Inject constructor(
                     }
             } finally {
                 _isLoading.value = false
-                isLoadingGuard.set(false)
+                changePasswordGuard.set(false)
             }
         }
     }
@@ -296,10 +301,10 @@ class AccountSettingsViewModel @Inject constructor(
     }
 
     fun deleteAccount(confirmationText: String) {
-        if (!isLoadingGuard.compareAndSet(false, true)) return
-        _isLoading.value = true
         viewModelScope.launch {
+            if (!deleteAccountGuard.compareAndSet(false, true)) return@launch
             try {
+                _isLoading.value = true
                 _error.value = null
 
                 if (confirmationText != DELETE_ACCOUNT_CONFIRMATION) {
@@ -319,7 +324,7 @@ class AccountSettingsViewModel @Inject constructor(
                     }
             } finally {
                 _isLoading.value = false
-                isLoadingGuard.set(false)
+                deleteAccountGuard.set(false)
             }
         }
     }
