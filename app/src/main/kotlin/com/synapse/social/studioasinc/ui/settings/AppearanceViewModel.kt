@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 @HiltViewModel
@@ -28,6 +29,14 @@ class AppearanceViewModel @Inject constructor(
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+    // Per-method atomic in-flight guards for appearance settings writes. Each settings key is
+    // independent, so a theme-mode write must not silently block a font-scale change.
+    // compareAndSet provides an atomic check-and-set so two rapid-tap callers cannot both pass the
+    // guard and launch duplicate repository coroutines. Reset with .set(false) in finally blocks.
+    private val themeModeGuard = AtomicBoolean(false)
+    private val dynamicColorGuard = AtomicBoolean(false)
+    private val fontScaleGuard = AtomicBoolean(false)
+    private val postViewStyleGuard = AtomicBoolean(false)
 
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
@@ -67,8 +76,10 @@ class AppearanceViewModel @Inject constructor(
     }
 
     fun setThemeMode(mode: ThemeMode) {
-        // Guard against duplicate concurrent theme-mode writes from rapid taps.
-        if (_isLoading.value) return
+        // Guard against duplicate concurrent theme-mode writes from rapid taps using an atomic
+        // check-and-set. Two rapid taps cannot both pass compareAndSet, preventing duplicate
+        // repository coroutines.
+        if (!themeModeGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         _error.value = null
         viewModelScope.launch {
@@ -77,10 +88,13 @@ class AppearanceViewModel @Inject constructor(
 
                 com.synapse.social.studioasinc.feature.shared.theme.ThemeManager.applyThemeMode(mode)
                 android.util.Log.d("AppearanceViewModel", "Theme mode set to: $mode")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 android.util.Log.e("AppearanceViewModel", "Failed to set theme mode", e)
                 _error.value = "Failed to update theme mode"
             } finally {
+                themeModeGuard.set(false)
                 _isLoading.value = false
             }
         }
@@ -111,36 +125,44 @@ class AppearanceViewModel @Inject constructor(
             return
         }
 
-        // Guard against duplicate concurrent dynamic-color writes from rapid taps.
-        if (_isLoading.value) return
+        // Guard against duplicate concurrent dynamic-color writes from rapid taps using an atomic
+        // check-and-set.
+        if (!dynamicColorGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         _error.value = null
         viewModelScope.launch {
             try {
                 settingsRepository.setDynamicColorEnabled(enabled)
                 android.util.Log.d("AppearanceViewModel", "Dynamic color ${if (enabled) "enabled" else "disabled"}")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 android.util.Log.e("AppearanceViewModel", "Failed to toggle dynamic color", e)
                 _error.value = "Failed to update dynamic color"
             } finally {
+                dynamicColorGuard.set(false)
                 _isLoading.value = false
             }
         }
     }
 
     fun setFontScale(scale: FontScale) {
-        // Guard against duplicate concurrent font-scale writes from rapid taps.
-        if (_isLoading.value) return
+        // Guard against duplicate concurrent font-scale writes from rapid taps using an atomic
+        // check-and-set.
+        if (!fontScaleGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         _error.value = null
         viewModelScope.launch {
             try {
                 settingsRepository.setFontScale(scale)
                 android.util.Log.d("AppearanceViewModel", "Font scale set to: $scale")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 android.util.Log.e("AppearanceViewModel", "Failed to set font scale", e)
                 _error.value = "Failed to update font scale"
             } finally {
+                fontScaleGuard.set(false)
                 _isLoading.value = false
             }
         }
@@ -164,18 +186,22 @@ class AppearanceViewModel @Inject constructor(
     fun getFontScalePreviewText(scale: FontScale): String = scale.displayName()
 
     fun setPostViewStyle(style: PostViewStyle) {
-        // Guard against duplicate concurrent post-view-style writes from rapid taps.
-        if (_isLoading.value) return
+        // Guard against duplicate concurrent post-view-style writes from rapid taps using an atomic
+        // check-and-set.
+        if (!postViewStyleGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         _error.value = null
         viewModelScope.launch {
             try {
                 settingsRepository.setPostViewStyle(style)
                 android.util.Log.d("AppearanceViewModel", "Post view style set to: $style")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 android.util.Log.e("AppearanceViewModel", "Failed to set post view style", e)
                 _error.value = "Failed to update post view style"
             } finally {
+                postViewStyleGuard.set(false)
                 _isLoading.value = false
             }
         }
