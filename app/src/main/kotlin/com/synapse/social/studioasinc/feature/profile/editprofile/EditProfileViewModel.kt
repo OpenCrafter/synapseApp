@@ -383,6 +383,8 @@ class EditProfileViewModel @Inject constructor(
     }
 
     private fun handleCoverCropped(uri: Uri) {
+        // Guard against rapid-tap duplicate cover uploads: ignore a second tap while a cover upload is in flight.
+        if (_uiState.value.coverUploadState is UploadState.Uploading) return
         lastCoverUri = uri
         _uiState.update { it.copy(pendingCoverUri = uri, coverUploadState = UploadState.Uploading()) }
 
