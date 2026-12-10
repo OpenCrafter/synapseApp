@@ -751,6 +751,7 @@ class CreatePostViewModel @Inject constructor(
                 }
             }
             } finally {
+                isPosting.set(false)
                 _uiState.update { it.copy(isLoading = false) }
             }
         }
