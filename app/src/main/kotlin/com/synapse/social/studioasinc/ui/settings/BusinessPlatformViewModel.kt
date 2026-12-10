@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 @HiltViewModel
@@ -37,6 +38,12 @@ class BusinessPlatformViewModel @Inject constructor(
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
+    // Atomic in-flight guard for state-changing business operations, preventing rapid-tap
+    // duplicate requests. compareAndSet provides an atomic check-and-set so two rapid-tap
+    // callers cannot both pass the guard and launch duplicate repository coroutines.
+    // Reset with .set(false) in both success and failure paths.
+    private val isLoadingGuard = AtomicBoolean(false)
 
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
@@ -84,7 +91,7 @@ class BusinessPlatformViewModel @Inject constructor(
 
     fun switchToBusinessAccount() {
         // Guard against duplicate concurrent account-type switch requests from rapid taps.
-        if (_isLoading.value) return
+        if (!isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         viewModelScope.launch {
             var reloading = false
@@ -108,13 +115,14 @@ class BusinessPlatformViewModel @Inject constructor(
                 if (!reloading) {
                     _isLoading.value = false
                 }
+                isLoadingGuard.set(false)
             }
         }
     }
 
     fun toggleMonetization(enabled: Boolean) {
         // Guard against duplicate concurrent monetization toggle requests from rapid taps.
-        if (_isLoading.value) return
+        if (!isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         viewModelScope.launch {
             var reloading = false
@@ -138,13 +146,14 @@ class BusinessPlatformViewModel @Inject constructor(
                 if (!reloading) {
                     _isLoading.value = false
                 }
+                isLoadingGuard.set(false)
             }
         }
     }
 
     fun applyForVerification() {
         // Guard against duplicate concurrent verification-apply requests from rapid taps.
-        if (_isLoading.value) return
+        if (!isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         viewModelScope.launch {
              try {
@@ -161,6 +170,7 @@ class BusinessPlatformViewModel @Inject constructor(
                 _error.value = "Failed to apply for verification: ${e.message}"
             } finally {
                 _isLoading.value = false
+                isLoadingGuard.set(false)
             }
         }
     }
