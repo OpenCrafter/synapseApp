@@ -224,7 +224,9 @@ class CreateGroupViewModel @Inject constructor(
         val name = _groupName.value.trim()
         if (name.isBlank()) { _error.value = GroupCreationError.NAME_REQUIRED; return }
         if (_selectedUsers.value.isEmpty()) { _error.value = GroupCreationError.MEMBER_REQUIRED; return }
-        if (_isCreating.value) return
+        // Atomic guard against rapid-tap duplicate group creation. compareAndSet closes the TOCTOU
+        // window where two rapid taps both observe _isCreating == false before either sets the flag.
+        if (!isCreatingGuard.compareAndSet(false, true)) return
         _isCreating.value = true
 
         viewModelScope.launch {
