@@ -79,8 +79,11 @@ class AuthViewModel @Inject constructor(
     /** Guards onResendVerificationEmail() against rapid-tap duplicate requests (TOCTOU on canResend). */
     private val isResending = AtomicBoolean(false)
 
-    /** Guards onOAuthClick() against rapid-tap duplicate OAuth sign-in requests (TOCTOU on isLoading). */
+/** Guards onOAuthClick() against rapid-tap duplicate OAuth sign-in requests (TOCTOU on isLoading). */
     private val isOAuthInFlight = AtomicBoolean(false)
+
+    /** Guards handleGoogleIdToken() against rapid-tap duplicate Google ID token sign-in requests (TOCTOU on isLoading). */
+    private val isGoogleSignInInFlight = AtomicBoolean(false)
 
     fun onEmailChanged(email: String) {
         val isValid = validateEmailUseCase(email) is ValidationResult.Valid
@@ -394,22 +397,37 @@ class AuthViewModel @Inject constructor(
     }
 
     fun handleGoogleIdToken(idToken: String) {
+        // Guard against duplicate concurrent Google ID token sign-in requests from rapid
+        // callback invocations (TOCTOU on isLoading).
+        if (!isGoogleSignInInFlight.compareAndSet(false, true)) return
+
         viewModelScope.launch {
-            _uiState.value = AuthInputHelper.handleGoogleIdTokenLoading(_uiState.value)
-            
-            signInWithGoogleIdTokenUseCase(idToken).fold(
-                onSuccess = {
-                    isOAuthInFlight.set(false)
-                    _navigationEvent.emit(AuthNavigationEvent.NavigateToMain)
-                },
-                onFailure = { error ->
-                    isOAuthInFlight.set(false)
-                    _uiState.value = AuthInputHelper.handleGoogleIdTokenFailure(
-                        _uiState.value,
-                        error.message ?: "Google Sign-In failed"
-                    )
-                }
-            )
+            try {
+                val state = _uiState.value
+                _uiState.value = AuthInputHelper.handleGoogleIdTokenLoading(state)
+
+                signInWithGoogleIdTokenUseCase(idToken).fold(
+                    onSuccess = {
+                        isOAuthInFlight.set(false)
+                        val currentState = _uiState.value
+                        when (currentState) {
+                            is AuthUiState.SignIn -> _uiState.value = currentState.copy(isLoading = false)
+                            is AuthUiState.SignUp -> _uiState.value = currentState.copy(isLoading = false)
+                            else -> {}
+                        }
+                        _navigationEvent.emit(AuthNavigationEvent.NavigateToMain)
+                    },
+                    onFailure = { error ->
+                        isOAuthInFlight.set(false)
+                        _uiState.value = AuthInputHelper.handleGoogleIdTokenFailure(
+                            _uiState.value,
+                            error.message ?: "Google Sign-In failed"
+                        )
+                    }
+                )
+            } finally {
+                isGoogleSignInInFlight.set(false)
+            }
         }
     }
     
