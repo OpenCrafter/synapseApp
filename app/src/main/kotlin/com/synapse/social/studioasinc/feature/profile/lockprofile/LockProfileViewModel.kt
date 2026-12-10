@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 data class LockProfileUiState(
@@ -43,6 +44,8 @@ class LockProfileViewModel @Inject constructor(
 
     private var currentUserId: String? = null
     private var persistedIsPrivate: Boolean = false
+    /** Guards save() against rapid-tap duplicate requests (TOCTOU on isLoading). */
+    private val isSaving = AtomicBoolean(false)
 
     init {
         loadCurrentProfile()
@@ -110,18 +113,25 @@ class LockProfileViewModel @Inject constructor(
             _uiState.update { it.copy(error = "User not logged in") }
             return
         }
-        if (_uiState.value.isLoading) return
+        // Atomic in-flight guard: close the TOCTOU window where two rapid taps both see
+        // isLoading == false before either sets it to true, firing duplicate save requests.
+        if (!isSaving.compareAndSet(false, true)) return
         val isLocked = _uiState.value.isPrivate
         _uiState.value = _uiState.value.copy(isLoading = true)
 
         viewModelScope.launch {
-            lockProfileUseCase(userId, isLocked).collect { result ->
-                result.onSuccess {
-                    persistedIsPrivate = isLocked
-                    _uiState.update { it.copy(isLoading = false, isSaved = true) }
-                }.onFailure { error ->
-                    _uiState.update { it.copy(isPrivate = persistedIsPrivate, isLoading = false, error = error.message) }
+            try {
+                lockProfileUseCase(userId, isLocked).collect { result ->
+                    result.onSuccess {
+                        persistedIsPrivate = isLocked
+                        _uiState.update { it.copy(isSaved = true) }
+                    }.onFailure { error ->
+                        _uiState.update { it.copy(isPrivate = persistedIsPrivate, error = error.message) }
+                    }
                 }
+            } finally {
+                _uiState.update { it.copy(isLoading = false) }
+                isSaving.set(false)
             }
         }
     }
