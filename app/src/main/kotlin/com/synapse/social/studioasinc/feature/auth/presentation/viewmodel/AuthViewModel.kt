@@ -180,15 +180,15 @@ class AuthViewModel @Inject constructor(
             try {
                 signInUseCase(state.email, state.password).fold(
                     onSuccess = {
-                        _uiState.update { it.copy(isLoading = false) }
+                        _uiState.value = state.copy(isLoading = false)
                         _navigationEvent.emit(AuthNavigationEvent.NavigateToMain)
                     },
                     onFailure = { error ->
-                        _uiState.update { it.copy(
+                        _uiState.value = state.copy(
                             isLoading = false,
                             generalError = error.message ?: "Login failed",
                             isErrorDismissed = false
-                        )}
+                        )
                     }
                 )
             } finally {
@@ -208,15 +208,15 @@ class AuthViewModel @Inject constructor(
             try {
                 signInWithPasskeyUseCase().fold(
                     onSuccess = {
-                        _uiState.update { it.copy(isLoading = false) }
+                        _uiState.value = state.copy(isLoading = false)
                         _navigationEvent.emit(AuthNavigationEvent.NavigateToMain)
                     },
                     onFailure = { error ->
-                        _uiState.update { it.copy(
+                        _uiState.value = state.copy(
                             isLoading = false,
                             generalError = error.message ?: "Passkey sign-in failed",
                             isErrorDismissed = false
-                        )}
+                        )
                     }
                 )
             } finally {
