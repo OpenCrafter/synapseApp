@@ -69,12 +69,12 @@ class AuthViewModel @Inject constructor(
     /** Guards onResetPasswordClick() against rapid-tap duplicate requests (TOCTOU on isLoading). */
     private val isResettingPassword = AtomicBoolean(false)
 
-    // Atomic in-flight guard for sign-up, preventing rapid-tap duplicate
-    // sign-up requests. compareAndSet provides an atomic check-and-set so
-    // two rapid-tap callers cannot both pass the guard and launch duplicate
-    // signUpUseCase coroutines. Reset with .set(false) in both success and
-    // failure paths.
+    // Atomic in-flight guard for sign-up and sign-in/passkey requests, preventing rapid-tap
+    // duplicate authentication requests. compareAndSet provides an atomic check-and-set so
+    // two rapid-tap callers cannot both pass the guard and launch duplicate sign-in coroutines.
+    // Reset with .set(false) in both success and failure paths.
     private val isSigningUp = AtomicBoolean(false)
+    private val isSigningIn = AtomicBoolean(false)
 
     /** Guards onResendVerificationEmail() against rapid-tap duplicate requests (TOCTOU on canResend). */
     private val isResending = AtomicBoolean(false)
@@ -163,23 +163,27 @@ class AuthViewModel @Inject constructor(
         }
 
         // Guard against duplicate concurrent sign-in requests from rapid taps.
-        if (state.isLoading) return
+        if (!isSigningIn.compareAndSet(false, true)) return
         _uiState.value = state.copy(isLoading = true, generalError = null, isErrorDismissed = false)
 
         viewModelScope.launch {
-            signInUseCase(state.email, state.password).fold(
-                onSuccess = {
-                    _uiState.value = state.copy(isLoading = false)
-                    _navigationEvent.emit(AuthNavigationEvent.NavigateToMain)
-                },
-                onFailure = { error ->
-                    _uiState.value = state.copy(
-                        isLoading = false,
-                        generalError = error.message ?: "Login failed",
-                        isErrorDismissed = false
-                    )
-                }
-            )
+            try {
+                signInUseCase(state.email, state.password).fold(
+                    onSuccess = {
+                        _uiState.value = state.copy(isLoading = false)
+                        _navigationEvent.emit(AuthNavigationEvent.NavigateToMain)
+                    },
+                    onFailure = { error ->
+                        _uiState.value = state.copy(
+                            isLoading = false,
+                            generalError = error.message ?: "Login failed",
+                            isErrorDismissed = false
+                        )
+                    }
+                )
+            } finally {
+                isSigningIn.set(false)
+            }
         }
     }
 
@@ -187,23 +191,27 @@ class AuthViewModel @Inject constructor(
         val state = _uiState.value as? AuthUiState.SignIn ?: return
 
         // Guard against duplicate concurrent passkey sign-in requests from rapid taps.
-        if (state.isLoading) return
+        if (!isSigningIn.compareAndSet(false, true)) return
         _uiState.value = state.copy(isLoading = true, generalError = null, isErrorDismissed = false)
 
         viewModelScope.launch {
-            signInWithPasskeyUseCase().fold(
-                onSuccess = {
-                    _uiState.value = state.copy(isLoading = false)
-                    _navigationEvent.emit(AuthNavigationEvent.NavigateToMain)
-                },
-                onFailure = { error ->
-                    _uiState.value = state.copy(
-                        isLoading = false,
-                        generalError = error.message ?: "Passkey sign-in failed",
-                        isErrorDismissed = false
-                    )
-                }
-            )
+            try {
+                signInWithPasskeyUseCase().fold(
+                    onSuccess = {
+                        _uiState.value = state.copy(isLoading = false)
+                        _navigationEvent.emit(AuthNavigationEvent.NavigateToMain)
+                    },
+                    onFailure = { error ->
+                        _uiState.value = state.copy(
+                            isLoading = false,
+                            generalError = error.message ?: "Passkey sign-in failed",
+                            isErrorDismissed = false
+                        )
+                    }
+                )
+            } finally {
+                isSigningIn.set(false)
+            }
         }
     }
 
