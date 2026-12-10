@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 @HiltViewModel
@@ -30,6 +31,11 @@ class PrivacySecurityViewModel @Inject constructor(
 
     private val _disappearingMessagesTimer = MutableStateFlow(SettingsConstants.DEFAULT_DISAPPEARING_MESSAGES_TIMER)
     val disappearingMessagesTimer: StateFlow<String> = _disappearingMessagesTimer.asStateFlow()
+
+    // Atomic in-flight guard preventing rapid-tap duplicate settings changes.
+    // compareAndSet provides an atomic check-and-set so two rapid-tap callers cannot both pass.
+    // Reset with .set(false) in both success and failure paths.
+    private val _isLoadingGuard = AtomicBoolean(false)
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
@@ -95,7 +101,7 @@ class PrivacySecurityViewModel @Inject constructor(
 
     fun setLastSeenVisibility(visibility: LastSeenVisibility) {
         // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
+        if (!_isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         viewModelScope.launch {
             _error.value = null
@@ -106,6 +112,7 @@ class PrivacySecurityViewModel @Inject constructor(
                 android.util.Log.e("PrivacySecurityViewModel", "Failed to set last seen visibility", e)
                 _error.value = "Failed to update last seen visibility"
             } finally {
+                _isLoadingGuard.set(false)
                 _isLoading.value = false
             }
         }
@@ -113,7 +120,7 @@ class PrivacySecurityViewModel @Inject constructor(
 
     fun setProfilePhotoVisibility(visibility: ProfilePhotoVisibility) {
         // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
+        if (!_isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         viewModelScope.launch {
             _error.value = null
@@ -124,6 +131,7 @@ class PrivacySecurityViewModel @Inject constructor(
                 android.util.Log.e("PrivacySecurityViewModel", "Failed to set profile photo visibility", e)
                 _error.value = "Failed to update profile photo visibility"
             } finally {
+                _isLoadingGuard.set(false)
                 _isLoading.value = false
             }
         }
@@ -131,7 +139,7 @@ class PrivacySecurityViewModel @Inject constructor(
 
     fun setAboutVisibility(visibility: AboutVisibility) {
         // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
+        if (!_isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         viewModelScope.launch {
             _error.value = null
@@ -142,6 +150,7 @@ class PrivacySecurityViewModel @Inject constructor(
                 android.util.Log.e("PrivacySecurityViewModel", "Failed to set about visibility", e)
                 _error.value = "Failed to update about visibility"
             } finally {
+                _isLoadingGuard.set(false)
                 _isLoading.value = false
             }
         }
@@ -149,7 +158,7 @@ class PrivacySecurityViewModel @Inject constructor(
 
     fun setStatusVisibility(visibility: StatusVisibility) {
         // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
+        if (!_isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         viewModelScope.launch {
             _error.value = null
@@ -160,6 +169,7 @@ class PrivacySecurityViewModel @Inject constructor(
                 android.util.Log.e("PrivacySecurityViewModel", "Failed to set status visibility", e)
                 _error.value = "Failed to update status visibility"
             } finally {
+                _isLoadingGuard.set(false)
                 _isLoading.value = false
             }
         }
@@ -167,7 +177,7 @@ class PrivacySecurityViewModel @Inject constructor(
 
     fun setProfileVisibility(visibility: ProfileVisibility) {
         // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
+        if (!_isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         viewModelScope.launch {
             _error.value = null
@@ -178,6 +188,7 @@ class PrivacySecurityViewModel @Inject constructor(
                 android.util.Log.e("PrivacySecurityViewModel", "Failed to set profile visibility", e)
                 _error.value = "Failed to update profile visibility"
             } finally {
+                _isLoadingGuard.set(false)
                 _isLoading.value = false
             }
         }
@@ -185,7 +196,7 @@ class PrivacySecurityViewModel @Inject constructor(
 
     fun setContentVisibility(visibility: ContentVisibility) {
         // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
+        if (!_isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         viewModelScope.launch {
             _error.value = null
@@ -196,6 +207,7 @@ class PrivacySecurityViewModel @Inject constructor(
                 android.util.Log.e("PrivacySecurityViewModel", "Failed to set content visibility", e)
                 _error.value = "Failed to update content visibility"
             } finally {
+                _isLoadingGuard.set(false)
                 _isLoading.value = false
             }
         }
@@ -203,7 +215,7 @@ class PrivacySecurityViewModel @Inject constructor(
 
     fun setGroupPrivacy(privacy: GroupPrivacy) {
         // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
+        if (!_isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         viewModelScope.launch {
             _error.value = null
@@ -214,6 +226,7 @@ class PrivacySecurityViewModel @Inject constructor(
                 android.util.Log.e("PrivacySecurityViewModel", "Failed to set group privacy", e)
                 _error.value = "Failed to update group privacy"
             } finally {
+                _isLoadingGuard.set(false)
                 _isLoading.value = false
             }
         }
@@ -221,7 +234,7 @@ class PrivacySecurityViewModel @Inject constructor(
 
     fun setDisappearingMessagesTimer(timer: String) {
         // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
+        if (!_isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         viewModelScope.launch {
             _error.value = null
@@ -233,6 +246,7 @@ class PrivacySecurityViewModel @Inject constructor(
                 android.util.Log.e("PrivacySecurityViewModel", "Failed to set disappearing messages timer", e)
                 _error.value = "Failed to update disappearing messages timer"
             } finally {
+                _isLoadingGuard.set(false)
                 _isLoading.value = false
             }
         }
@@ -240,7 +254,7 @@ class PrivacySecurityViewModel @Inject constructor(
 
     fun setTwoFactorEnabled(enabled: Boolean) {
         // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
+        if (!_isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         viewModelScope.launch {
             _error.value = null
@@ -256,6 +270,7 @@ class PrivacySecurityViewModel @Inject constructor(
                 android.util.Log.e("PrivacySecurityViewModel", "Failed to toggle 2FA", e)
                 _error.value = "Failed to update two-factor authentication"
             } finally {
+                _isLoadingGuard.set(false)
                 _isLoading.value = false
             }
         }
@@ -263,7 +278,7 @@ class PrivacySecurityViewModel @Inject constructor(
 
     fun setBiometricLockEnabled(enabled: Boolean) {
         // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
+        if (!_isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         viewModelScope.launch {
             _error.value = null
@@ -278,6 +293,7 @@ class PrivacySecurityViewModel @Inject constructor(
                 android.util.Log.e("PrivacySecurityViewModel", "Failed to toggle biometric lock", e)
                 _error.value = "Failed to update biometric lock"
             } finally {
+                _isLoadingGuard.set(false)
                 _isLoading.value = false
             }
         }
@@ -285,7 +301,7 @@ class PrivacySecurityViewModel @Inject constructor(
 
     fun setReadReceiptsEnabled(enabled: Boolean) {
         // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
+        if (!_isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         viewModelScope.launch {
             _error.value = null
@@ -296,6 +312,7 @@ class PrivacySecurityViewModel @Inject constructor(
                 android.util.Log.e("PrivacySecurityViewModel", "Failed to toggle read receipts", e)
                 _error.value = "Failed to update read receipts"
             } finally {
+                _isLoadingGuard.set(false)
                 _isLoading.value = false
             }
         }
@@ -303,7 +320,7 @@ class PrivacySecurityViewModel @Inject constructor(
 
     fun setAppLockEnabled(enabled: Boolean) {
         // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
+        if (!_isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         viewModelScope.launch {
             _error.value = null
@@ -317,6 +334,7 @@ class PrivacySecurityViewModel @Inject constructor(
                 android.util.Log.e("PrivacySecurityViewModel", "Failed to toggle app lock", e)
                 _error.value = "Failed to update app lock"
             } finally {
+                _isLoadingGuard.set(false)
                 _isLoading.value = false
             }
         }
@@ -324,7 +342,7 @@ class PrivacySecurityViewModel @Inject constructor(
 
     fun setChatLockEnabled(enabled: Boolean) {
         // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
+        if (!_isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         viewModelScope.launch {
             _error.value = null
@@ -338,6 +356,7 @@ class PrivacySecurityViewModel @Inject constructor(
                 android.util.Log.e("PrivacySecurityViewModel", "Failed to toggle chat lock", e)
                 _error.value = "Failed to update chat lock"
             } finally {
+                _isLoadingGuard.set(false)
                 _isLoading.value = false
             }
         }
