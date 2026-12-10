@@ -384,6 +384,7 @@ class EditProfileViewModel @Inject constructor(
 
     private fun handleCoverCropped(uri: Uri) {
         lastCoverUri = uri
+        if (_uiState.value.coverUploadState is UploadState.Uploading) return
         _uiState.update { it.copy(pendingCoverUri = uri, coverUploadState = UploadState.Uploading()) }
 
         viewModelScope.launch {
