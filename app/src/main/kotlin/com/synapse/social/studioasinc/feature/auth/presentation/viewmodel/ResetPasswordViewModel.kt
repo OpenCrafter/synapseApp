@@ -91,6 +91,15 @@ class ResetPasswordViewModel @Inject constructor(
                     }
                 )
             } finally {
+                // Reset isLoading if the coroutine didn't already handle it (e.g., cancellation path).
+                // Preserves generalError set by onFailure.
+                _uiState.update { current ->
+                    if (current is AuthUiState.ResetPassword && current.isLoading) {
+                        current.copy(isLoading = false)
+                    } else {
+                        current
+                    }
+                }
                 isResettingPassword.set(false)
             }
         }
