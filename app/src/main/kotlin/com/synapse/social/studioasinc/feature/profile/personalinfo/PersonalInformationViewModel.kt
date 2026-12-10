@@ -18,6 +18,7 @@ import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 @HiltViewModel
@@ -30,6 +31,11 @@ class PersonalInformationViewModel @Inject constructor(
 
     private val _navigationEvents = MutableSharedFlow<PersonalInformationNavigation>()
     val navigationEvents: SharedFlow<PersonalInformationNavigation> = _navigationEvents.asSharedFlow()
+
+    // Atomic in-flight guard for save requests, preventing rapid-tap duplicate profile updates.
+    // compareAndSet closes the TOCTOU window where two rapid taps both observe isSaving == false
+    // before either one sets the flag.
+    private val isSavingGuard = AtomicBoolean(false)
 
     init {
         loadProfile()
@@ -113,51 +119,56 @@ class PersonalInformationViewModel @Inject constructor(
 
     private fun saveProfile() {
         val state = _uiState.value
-        if (!state.hasChanges || state.isSaving) return
+        if (!state.hasChanges) return
 
-        // Mark saving synchronously before launching so a near-simultaneous second tap cannot
-        // pass the guard before the flag is raised (TOCTOU).
-        _uiState.update { it.copy(isSaving = true, error = null) }
+        // Atomic check-and-set: only one tap may pass while a save is in flight, closing the
+        // TOCTOU window where two rapid taps both observe isSaving == false before either sets it.
+        if (!isSavingGuard.compareAndSet(false, true)) return
 
         viewModelScope.launch {
-            val userId = repository.getCurrentUserId()
-            if (userId == null) {
-                _uiState.update { it.copy(isSaving = false, error = "User not logged in") }
-                return@launch
-            }
-
-            val updateData = mutableMapOf<String, Any?>()
-
-            if (state.pronouns.isNotBlank()) {
-                updateData["pronouns"] = state.pronouns
-            } else {
-                updateData["pronouns"] = null
-            }
-
-            if (state.birthday.isNotBlank()) {
-                updateData["birthday"] = state.birthday
-            } else {
-                updateData["birthday"] = null
-            }
-
-            updateData["gender"] = state.gender.name.lowercase()
-
-            if (state.relationshipStatus != null) {
-                updateData["relationship_status"] = state.relationshipStatus.displayName
-            } else {
-                updateData["relationship_status"] = null
-            }
-
-            val result = repository.updateProfile(userId, updateData)
-            result.fold(
-                onSuccess = {
-                    _uiState.update { it.copy(isSaving = false, hasChanges = false, saveSuccess = true) }
-                    _navigationEvents.emit(PersonalInformationNavigation.NavigateBack)
-                },
-                onFailure = { error ->
-                    _uiState.update { it.copy(isSaving = false, error = error.message ?: "Failed to save personal information") }
+            try {
+                _uiState.update { it.copy(isSaving = true, error = null) }
+                val userId = repository.getCurrentUserId()
+                if (userId == null) {
+                    _uiState.update { it.copy(isSaving = false, error = "User not logged in") }
+                    return@launch
                 }
-            )
+
+                val updateData = mutableMapOf<String, Any?>()
+
+                if (state.pronouns.isNotBlank()) {
+                    updateData["pronouns"] = state.pronouns
+                } else {
+                    updateData["pronouns"] = null
+                }
+
+                if (state.birthday.isNotBlank()) {
+                    updateData["birthday"] = state.birthday
+                } else {
+                    updateData["birthday"] = null
+                }
+
+                updateData["gender"] = state.gender.name.lowercase()
+
+                if (state.relationshipStatus != null) {
+                    updateData["relationship_status"] = state.relationshipStatus.displayName
+                } else {
+                    updateData["relationship_status"] = null
+                }
+
+                val result = repository.updateProfile(userId, updateData)
+                result.fold(
+                    onSuccess = {
+                        _uiState.update { it.copy(isSaving = false, hasChanges = false, saveSuccess = true) }
+                        _navigationEvents.emit(PersonalInformationNavigation.NavigateBack)
+                    },
+                    onFailure = { error ->
+                        _uiState.update { it.copy(isSaving = false, error = error.message ?: "Failed to save personal information") }
+                    }
+                )
+            } finally {
+                isSavingGuard.set(false)
+            }
         }
     }
 
