@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 @HiltViewModel
@@ -17,9 +18,12 @@ class SignOutViewModel @Inject constructor(
 
     private val _isSigningOut = MutableStateFlow(false)
     val isSigningOut: StateFlow<Boolean> = _isSigningOut.asStateFlow()
+    /** Atomic in-flight guard closing the TOCTOU window where two rapid taps both see
+     *  _isSigningOut == false before either assignment lands. */
+    private val isSigningOutGuard = AtomicBoolean(false)
 
     fun signOut(onSignedOut: () -> Unit) {
-        if (_isSigningOut.value) return
+        if (!isSigningOutGuard.compareAndSet(false, true)) return
         _isSigningOut.value = true
         viewModelScope.launch {
             try {
@@ -27,6 +31,7 @@ class SignOutViewModel @Inject constructor(
                 onSignedOut()
             } finally {
                 _isSigningOut.value = false
+                isSigningOutGuard.set(false)
             }
         }
     }
