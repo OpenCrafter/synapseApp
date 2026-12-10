@@ -263,7 +263,10 @@ class AuthViewModel @Inject constructor(
                   }
                 )
              } finally {
-                 _uiState.value = state.copy(isLoading = false)
+                 val current = _uiState.value
+                 if (current is AuthUiState.ForgotPassword) {
+                     _uiState.value = current.copy(isLoading = false)
+                 }
                  isResettingPassword.set(false)
              }
          }
