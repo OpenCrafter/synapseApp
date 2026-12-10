@@ -455,9 +455,20 @@ class PostDetailViewModel @Inject constructor(
     fun votePoll(optionIndex: Int) {
         val postId = currentPostId ?: return
         // Guard against duplicate concurrent vote requests from rapid taps.
-        if (_uiState.value.isVoting) return
+        // Atomically check-and-set the in-flight flag inside a single _uiState.update to close the
+        // TOCTOU window where two rapid taps both pass the check before either sets the flag.
+        var alreadyVoting = false
+        _uiState.update { state ->
+            if (state.isVoting) {
+                alreadyVoting = true
+                state
+            } else {
+                alreadyVoting = false
+                state.copy(isVoting = true, voteError = null)
+            }
+        }
+        if (alreadyVoting) return
         viewModelScope.launch {
-            _uiState.update { it.copy(voteError = null, lastVoteOptionIndex = optionIndex, isVoting = true) }
             pollRepository.submitVote(postId, optionIndex).onSuccess {
                 postDetailRepository.getPostWithDetails(postId).onSuccess { updatedPost ->
                     _uiState.update { it.copy(post = updatedPost, voteError = null, lastVoteOptionIndex = null, isVoting = false) }
