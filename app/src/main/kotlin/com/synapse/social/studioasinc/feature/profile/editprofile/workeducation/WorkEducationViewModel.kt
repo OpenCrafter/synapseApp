@@ -95,8 +95,12 @@ class WorkEducationViewModel @Inject constructor(
         val state = _uiState.value
         if (!state.hasChanges || state.isSaving) return
 
+        // Mark saving synchronously before launching so a near-simultaneous second tap cannot
+        // pass the guard before the flag is raised (TOCTOU). Mirrors EditProfileViewModel and
+        // PersonalInformationViewModel convention.
+        _uiState.update { it.copy(isSaving = true, error = null) }
+
         viewModelScope.launch {
-            _uiState.update { it.copy(isSaving = true, error = null) }
             val userId = repository.getCurrentUserId()
 
             if (userId == null) {
