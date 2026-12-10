@@ -141,7 +141,10 @@ class PostDetailViewModel @Inject constructor(
         if (alreadyLoading) return
         val postId = currentPostId
         val root = rootCommentId
-        if (postId == null) return
+        if (postId == null) {
+            _uiState.update { it.copy(isLoading = false) }
+            return
+        }
         currentPostId = null
         rootCommentId = null
         loadPost(postId, root)
