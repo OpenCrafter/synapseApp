@@ -162,14 +162,12 @@ class SettingsHubViewModel @Inject constructor(
     }
 
     fun onActionClick(action: SettingsAction) {
+        // Navigate actions are handled by UI navigation with no async work,
+        // so they never need the atomic guard.
+        if (action is SettingsAction.Navigate) return
         // Guard against rapid-tap duplicate operations using an atomic compare-and-set.
         // Two rapid taps cannot both pass the guard and launch duplicate coroutines.
         if (!isActionInFlight.compareAndSet(false, true)) return
-        if (action is SettingsAction.Navigate) {
-            // Handled by UI navigation; no async work, so release the guard immediately.
-            isActionInFlight.set(false)
-            return
-        }
         viewModelScope.launch {
             try {
                 _isLoading.value = true
@@ -202,6 +200,9 @@ class SettingsHubViewModel @Inject constructor(
                                 settingsRepository.setThemeMode(next)
                             }
                         }
+                    }
+                    else -> {
+                        android.util.Log.w("SettingsHubViewModel", "Unhandled SettingsAction subtype: ${action::class.simpleName}")
                     }
                 }
             } finally {
