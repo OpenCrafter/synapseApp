@@ -12,6 +12,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import com.synapse.social.studioasinc.shared.domain.usecase.settings.SearchSettingsUseCase
 import com.synapse.social.studioasinc.shared.domain.usecase.settings.GetContextualHeroCardsUseCase
 import com.synapse.social.studioasinc.shared.domain.model.settings.SettingsNode
@@ -51,6 +52,12 @@ class SettingsHubViewModel @Inject constructor(
 
     private val _isSaving = MutableStateFlow(false)
     val isSaving: StateFlow<Boolean> = _isSaving.asStateFlow()
+
+    // Atomic in-flight guard for settings actions, preventing rapid-tap duplicate
+    // operations. compareAndSet provides an atomic check-and-set so two rapid-tap
+    // callers cannot both pass the guard and launch duplicate use-case coroutines.
+    // Reset with .set(false) in the success and failure paths.
+    private val isActionInFlight = AtomicBoolean(false)
 
     /** Ids of the rows that have something waiting behind them, e.g. an unread release. */
     private val _unreadCategoryIds = MutableStateFlow<Set<String>>(emptySet())
@@ -155,55 +162,51 @@ class SettingsHubViewModel @Inject constructor(
     }
 
     fun onActionClick(action: SettingsAction) {
-        // Guard against rapid-tap duplicate operations: ignore a second tap while an async
-        // settings action is already in flight. Matches the guard pattern used by
-        // AccountSettingsViewModel and other settings ViewModels (checked before launch).
-        if (_isLoading.value) return
+        // Guard against rapid-tap duplicate operations using an atomic compare-and-set.
+        // Two rapid taps cannot both pass the guard and launch duplicate coroutines.
+        if (!isActionInFlight.compareAndSet(false, true)) return
+        if (action is SettingsAction.Navigate) {
+            // Handled by UI navigation; no async work, so release the guard immediately.
+            isActionInFlight.set(false)
+            return
+        }
         viewModelScope.launch {
-            when (action) {
-                is SettingsAction.Navigate -> {
-                    // Handled by UI navigation
-                }
-                else -> {
-                    // Guard against rapid-tap duplicate operations by disabling UI controls
-                    // via isLoading while the async settings action is in flight.
-                    _isLoading.value = true
-                    try {
-                        when (action) {
-                            is SettingsAction.Toggle -> {
-                                if (action.key == "notifications_global") {
-                                    // Read the persisted state instead of the stale snapshot captured in
-                                    // SettingsAction.Toggle.currentValue. The search-results flow is not
-                                    // re-triggered after a toggle, so action.currentValue never reflects the
-                                    // current preference and the toggle would write the wrong value / appear
-                                    // unresponsive. Mirrors the toggle_dark_mode branch below.
-                                    val current = settingsRepository.notificationPreferences.first().globalEnabled
-                                    try {
-                                        settingsRepository.setGlobalNotificationsEnabled(!current)
-                                    } catch (_: Exception) {
-                                        android.util.Log.e("SettingsHubViewModel", "Failed to update global notifications preference.")
-                                    }
-                                } else {
-                                    android.util.Log.d("SettingsHubViewModel", "Unhandled toggle action key: ${action.key}")
-                                }
+            try {
+                _isLoading.value = true
+                when (action) {
+                    is SettingsAction.Toggle -> {
+                        if (action.key == "notifications_global") {
+                            // Read the persisted state instead of the stale snapshot captured in
+                            // SettingsAction.Toggle.currentValue. The search-results flow is not
+                            // re-triggered after a toggle, so action.currentValue never reflects the
+                            // current preference and the toggle would write the wrong value / appear
+                            // unresponsive. Mirrors the toggle_dark_mode branch below.
+                            val current = settingsRepository.notificationPreferences.first().globalEnabled
+                            try {
+                                settingsRepository.setGlobalNotificationsEnabled(!current)
+                            } catch (_: Exception) {
+                                android.util.Log.e("SettingsHubViewModel", "Failed to update global notifications preference.")
                             }
-                            is SettingsAction.Execute -> {
-                                when (action.actionId) {
-                                    "clear_cache" -> settingsRepository.clearCache()
-                                    "toggle_dark_mode" -> {
-                                        val current = settingsRepository.themeMode.first()
-                                        val next = if (current == com.synapse.social.studioasinc.shared.domain.model.settings.ThemeMode.DARK)
-                                            com.synapse.social.studioasinc.shared.domain.model.settings.ThemeMode.LIGHT
-                                            else com.synapse.social.studioasinc.shared.domain.model.settings.ThemeMode.DARK
-                                        settingsRepository.setThemeMode(next)
-                                    }
-                                }
+                        } else {
+                            android.util.Log.d("SettingsHubViewModel", "Unhandled toggle action key: ${action.key}")
+                        }
+                    }
+                    is SettingsAction.Execute -> {
+                        when (action.actionId) {
+                            "clear_cache" -> settingsRepository.clearCache()
+                            "toggle_dark_mode" -> {
+                                val current = settingsRepository.themeMode.first()
+                                val next = if (current == com.synapse.social.studioasinc.shared.domain.model.settings.ThemeMode.DARK)
+                                    com.synapse.social.studioasinc.shared.domain.model.settings.ThemeMode.LIGHT
+                                else com.synapse.social.studioasinc.shared.domain.model.settings.ThemeMode.DARK
+                                settingsRepository.setThemeMode(next)
                             }
                         }
-                    } finally {
-                        _isLoading.value = false
                     }
                 }
+            } finally {
+                _isLoading.value = false
+                isActionInFlight.set(false)
             }
         }
     }
