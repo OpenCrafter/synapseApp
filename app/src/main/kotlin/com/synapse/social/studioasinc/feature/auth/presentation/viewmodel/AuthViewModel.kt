@@ -299,7 +299,7 @@ class AuthViewModel @Inject constructor(
 
         // Mark loading synchronously before launching so the UI reflects the in-flight state
         // immediately and a second tap cannot slip through before the flag is raised.
-        _uiState.value = state.copy(isLoading = true, generalError = null)
+        _uiState.value = state.copy(isLoading = true)
 
         viewModelScope.launch {
             try {
