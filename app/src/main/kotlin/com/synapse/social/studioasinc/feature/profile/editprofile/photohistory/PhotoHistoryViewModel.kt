@@ -128,8 +128,10 @@ class PhotoHistoryViewModel @Inject constructor(
     private fun deleteItem(item: HistoryItem) {
         // Guard against duplicate concurrent delete requests from rapid taps.
         if (_uiState.value.isDeleting) return
+        // Mark deleting synchronously before launching so a near-simultaneous second tap cannot
+        // pass the guard before the flag is raised (TOCTOU).
+        _uiState.update { it.copy(isDeleting = true, deleteError = null) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isDeleting = true, deleteError = null) }
             val type = _uiState.value.photoType
             val userId = repository.getCurrentUserId()
             if (userId == null) {
