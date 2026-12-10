@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 @HiltViewModel
@@ -26,6 +27,9 @@ class ChangeNumberViewModel @Inject constructor(
 
     private val _isSuccess = MutableStateFlow(false)
     val isSuccess: StateFlow<Boolean> = _isSuccess.asStateFlow()
+
+    /** Guards updatePhoneNumber() against rapid-tap duplicate requests (TOCTOU on _isLoading). */
+    private val isUpdating = AtomicBoolean(false)
 
     fun updatePhoneNumberInput(input: String) {
         _phoneNumber.value = input
@@ -46,21 +50,27 @@ class ChangeNumberViewModel @Inject constructor(
             _error.value = "Phone number is too short"
             return
         }
-        if (_isLoading.value) return
+        // Atomic in-flight guard: close the TOCTOU window where two rapid taps both see
+        // _isLoading == false before either sets it to true, firing duplicate update requests.
+        if (!isUpdating.compareAndSet(false, true)) return
+
         _isLoading.value = true
         _error.value = null
         _isSuccess.value = false
 
         viewModelScope.launch {
-            val result = authRepository.updatePhoneNumber(phone)
+            try {
+                val result = authRepository.updatePhoneNumber(phone)
 
-            if (result.isSuccess) {
-                _isSuccess.value = true
-            } else {
-                _error.value = result.exceptionOrNull()?.message ?: "Failed to update phone number"
+                if (result.isSuccess) {
+                    _isSuccess.value = true
+                } else {
+                    _error.value = result.exceptionOrNull()?.message ?: "Failed to update phone number"
+                }
+            } finally {
+                isUpdating.set(false)
+                _isLoading.value = false
             }
-
-            _isLoading.value = false
         }
     }
 }
