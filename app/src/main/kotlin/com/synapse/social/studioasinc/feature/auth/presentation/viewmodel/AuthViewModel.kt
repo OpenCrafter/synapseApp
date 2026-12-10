@@ -26,7 +26,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
-import java.util.concurrent.atomic.AtomicBoolean
 import android.net.Uri
 import io.github.aakira.napier.Napier
 
@@ -306,11 +305,21 @@ class AuthViewModel @Inject constructor(
             try {
                 resendVerificationEmailUseCase(state.email).fold(
                     onSuccess = {
-                        _uiState.value = state.copy(isLoading = false, isResent = true)
+                        // Read live state inside the coroutine to avoid silently regressing
+                        // concurrent UI changes made between guard and launch (TOCTOU).
+                        _uiState.update { current ->
+                            if (current is AuthUiState.EmailVerification) {
+                                current.copy(isLoading = false, isResent = true)
+                            } else current
+                        }
                         startResendCooldown()
                     },
                     onFailure = { error ->
-                        _uiState.value = state.copy(isLoading = false)
+                        _uiState.update { current ->
+                            if (current is AuthUiState.EmailVerification) {
+                                current.copy(isLoading = false)
+                            } else current
+                        }
                         viewModelScope.launch { UiEventManager.emit(UiEvent.Error(error.message ?: "Error")) }
                     }
                 )
