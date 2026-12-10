@@ -85,10 +85,19 @@ class ProfessionalProfileViewModel @Inject constructor(
 
     fun switchToBusinessAccount() {
         // Guard against duplicate concurrent switch-to-business requests from rapid taps.
-        if (_uiState.value.isLoading) return
-        // Mark busy synchronously before launching to prevent TOCTOU race: a rapid second
-        // tap could otherwise pass the guard before the flag is raised.
-        _uiState.value = _uiState.value.copy(isLoading = true, switchAccountError = null)
+        // Atomically check-and-set the in-flight flag before launching to avoid a TOCTOU race
+        // where two rapid taps both pass the check before either sets the flag.
+        var alreadyLoading = false
+        _uiState.update { state ->
+            if (state.isLoading) {
+                alreadyLoading = true
+                state
+            } else {
+                alreadyLoading = false
+                state.copy(isLoading = true, switchAccountError = null)
+            }
+        }
+        if (alreadyLoading) return
 
         viewModelScope.launch {
             val userId = editProfileRepository.getCurrentUserId() ?: run {
@@ -107,9 +116,18 @@ class ProfessionalProfileViewModel @Inject constructor(
     }
 
     fun save() {
+        var alreadySaving = false
+        _uiState.update { state ->
+            if (state.isSaving) {
+                alreadySaving = true
+                state
+            } else {
+                alreadySaving = false
+                state.copy(isSaving = true, error = null)
+            }
+        }
+        if (alreadySaving) return
         val state = _uiState.value
-        if (_uiState.value.isSaving) return
-        _uiState.update { it.copy(isSaving = true, error = null) }
         viewModelScope.launch {
             val userId = editProfileRepository.getCurrentUserId() ?: return@launch
 
