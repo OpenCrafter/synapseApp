@@ -246,6 +246,9 @@ class StoryCreatorViewModel @Inject constructor(
             } finally {
                 // Always release the guard so the user can retry after success or failure.
                 isPostingGuard.set(false)
+                // Always reset the UI loading flag so the screen is not left stuck in a posting
+                // state if the coroutine is cancelled or an exception bypasses the callbacks.
+                _state.update { it.copy(isPosting = false) }
             }
         }
     }
