@@ -118,15 +118,15 @@ class PersonalInformationViewModel @Inject constructor(
     }
 
     private fun saveProfile() {
-        val state = _uiState.value
-        if (!state.hasChanges) return
-
         // Atomic check-and-set: only one tap may pass while a save is in flight, closing the
         // TOCTOU window where two rapid taps both observe isSaving == false before either sets it.
         if (!isSavingGuard.compareAndSet(false, true)) return
 
         viewModelScope.launch {
             try {
+                val state = _uiState.value
+                if (!state.hasChanges) return@launch
+
                 _uiState.update { it.copy(isSaving = true, error = null) }
                 val userId = repository.getCurrentUserId()
                 if (userId == null) {
@@ -167,6 +167,7 @@ class PersonalInformationViewModel @Inject constructor(
                     }
                 )
             } finally {
+                _uiState.update { if (it.isSaving) it.copy(isSaving = false) else it }
                 isSavingGuard.set(false)
             }
         }
