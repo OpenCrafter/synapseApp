@@ -25,14 +25,17 @@ class SignOutViewModel @Inject constructor(
     fun signOut(onSignedOut: () -> Unit) {
         if (!isSigningOutGuard.compareAndSet(false, true)) return
         _isSigningOut.value = true
-        viewModelScope.launch {
+        val job = viewModelScope.launch {
             try {
                 authRepository.signOut()
                 onSignedOut()
             } finally {
                 _isSigningOut.value = false
-                isSigningOutGuard.set(false)
             }
         }
+        // Safety net: reset the atomic guard even if the coroutine is cancelled
+        // before it ever runs (e.g. ViewModel torn down), so the guard cannot
+        // be permanently stuck and block future sign-out attempts.
+        job.invokeOnCompletion { isSigningOutGuard.set(false) }
     }
 }
