@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.single
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 data class HashtagFeedUiState(
@@ -69,6 +70,11 @@ class HashtagFeedViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(HashtagFeedUiState())
     val uiState: StateFlow<HashtagFeedUiState> = _uiState.asStateFlow()
+
+    // Atomic in-flight guard for delete post requests, preventing rapid-tap duplicate
+    // deletions. compareAndSet closes the TOCTOU window where two rapid taps both
+    // observe isDeletingPost == false before either sets the flag.
+    private val isDeletingPostGuard = AtomicBoolean(false)
 
     /** Default reason used when reporting a post from the hashtag feed (no reason picker is shown there). */
     private val defaultReportReason = "Reported from hashtag feed"
@@ -193,8 +199,8 @@ class HashtagFeedViewModel @Inject constructor(
 
     suspend fun deletePost(post: Post): Result<Unit> {
         // Guard against rapid-tap duplicate delete requests: ignore a second call while the first
-        // deletion is in flight. Other posts remain deletable.
-        if (_uiState.value.isDeletingPost) return Result.success(Unit)
+        // deletion is in flight. This ViewModel-level guard serializes all delete requests.
+        if (!isDeletingPostGuard.compareAndSet(false, true)) return Result.success(Unit)
         _uiState.update { it.copy(isDeletingPost = true) }
         return try {
             deletePostUseCase(post.id).first().also { result ->
@@ -206,6 +212,7 @@ class HashtagFeedViewModel @Inject constructor(
             }
         } finally {
             _uiState.update { it.copy(isDeletingPost = false) }
+            isDeletingPostGuard.set(false)
         }
     }
 
