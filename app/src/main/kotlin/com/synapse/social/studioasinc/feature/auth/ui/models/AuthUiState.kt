@@ -48,6 +48,7 @@ sealed class AuthUiState {
         val email: String = "",
         val validationErrors: Map<AuthField, String?> = emptyMap(),
         val generalError: String? = null,
+        val isErrorDismissed: Boolean = false,
         val isEmailValid: Boolean = false,
         val isEmailSent: Boolean = false,
         val isLoading: Boolean = false
