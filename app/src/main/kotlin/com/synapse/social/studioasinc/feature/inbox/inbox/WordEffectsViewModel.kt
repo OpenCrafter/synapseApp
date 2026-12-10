@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 
 data class WordEffectsUiState(
     val isLoading: Boolean = true,
@@ -58,6 +59,8 @@ class WordEffectsViewModel @Inject constructor(
 
     private var initializedChatId: String? = null
     private var previewText: String = ""
+    /** Atomic in-flight guard preventing rapid-tap duplicate word-effect save requests (TOCTOU). */
+    private val isSavingGuard = AtomicBoolean(false)
 
     fun loadEffects(chatId: String, force: Boolean = false) {
         if (!force && initializedChatId == chatId) return
@@ -87,7 +90,9 @@ class WordEffectsViewModel @Inject constructor(
     fun retryLoad(chatId: String) = loadEffects(chatId, force = true)
 
     fun addEffect(chatId: String, trigger: String, emoji: String, animation: ChatEffectAnimation) {
-        if (_uiState.value.isSaving) return
+        // Atomic check-and-set: only one tap may pass while a save is in flight, closing the
+        // TOCTOU window where two rapid taps both observe isSaving == false before either sets it.
+        if (!isSavingGuard.compareAndSet(false, true)) return
         _uiState.update { it.copy(isSaving = true, editorErrorRes = null) }
 
         viewModelScope.launch {
@@ -101,10 +106,12 @@ class WordEffectsViewModel @Inject constructor(
                             savedCount = it.savedCount + 1
                         )
                     }
+                    isSavingGuard.set(false)
                     resolvePreview()
                 }
                 .onFailure { error ->
                     _uiState.update { it.copy(isSaving = false, editorErrorRes = editorMessage(error)) }
+                    isSavingGuard.set(false)
                 }
         }
     }
@@ -116,7 +123,9 @@ class WordEffectsViewModel @Inject constructor(
         emoji: String,
         animation: ChatEffectAnimation
     ) {
-        if (_uiState.value.isSaving) return
+        // Atomic check-and-set: only one tap may pass while a save is in flight, closing the
+        // TOCTOU window where two rapid taps both observe isSaving == false before either sets it.
+        if (!isSavingGuard.compareAndSet(false, true)) return
         _uiState.update { it.copy(isSaving = true, editorErrorRes = null) }
 
         viewModelScope.launch {
@@ -132,10 +141,12 @@ class WordEffectsViewModel @Inject constructor(
                             savedCount = state.savedCount + 1
                         )
                     }
+                    isSavingGuard.set(false)
                     resolvePreview()
                 }
                 .onFailure { error ->
                     _uiState.update { it.copy(isSaving = false, editorErrorRes = editorMessage(error)) }
+                    isSavingGuard.set(false)
                 }
         }
     }
