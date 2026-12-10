@@ -936,16 +936,12 @@ class ProfileViewModel @Inject constructor(
     private fun removePhoto(kind: ProfilePhotoKind) {
         val userId = _state.value.currentUserId
         if (userId.isBlank()) return
+        // Guard against duplicate concurrent photo-removal requests from rapid taps.
+        if (_state.value.isRemovingPhoto) return
+        // Mark busy synchronously before launching to prevent TOCTOU race: a rapid second
+        // tap could otherwise pass the guard before the flag is raised.
+        _state.update { it.copy(isRemovingPhoto = true, profilePhotoRemoved = false, coverPhotoRemoved = false, photoRemovalError = null) }
         viewModelScope.launch {
-            _state.update {
-                it.copy(
-                    isRemovingPhoto = true,
-                    profilePhotoRemoved = false,
-                    coverPhotoRemoved = false,
-                    photoRemovalError = null
-                )
-            }
-
             val result = when (kind) {
                 ProfilePhotoKind.PROFILE_PHOTO -> removeProfilePhotoUseCase(userId)
                 ProfilePhotoKind.COVER_PHOTO -> removeCoverPhotoUseCase(userId)
