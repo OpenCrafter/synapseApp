@@ -377,8 +377,8 @@ class AuthViewModel @Inject constructor(
                                 else -> {}
                             }
                         }
-                    }
-                )
+                    )
+                }
             } finally {
                 if (!provider.equals("Google", ignoreCase = true)) {
                     isOAuthInFlight.set(false)
