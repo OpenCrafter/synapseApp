@@ -87,8 +87,8 @@ class ManageStorageViewModel @Inject constructor(
     fun clearEntireCache() {
         // Guard against duplicate concurrent cache-clear requests from rapid taps.
         if (!isClearingCache.compareAndSet(false, true)) return
-        _isLoading.value = true
         viewModelScope.launch {
+            _isLoading.value = true
             try {
                 settingsRepository.clearCache()
                 mediaCache.clear()
