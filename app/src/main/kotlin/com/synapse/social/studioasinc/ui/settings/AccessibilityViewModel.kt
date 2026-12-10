@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 @HiltViewModel
@@ -53,8 +54,12 @@ class AccessibilityViewModel @Inject constructor(
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
+    /** Atomic in-flight guard for accessibility settings writes, preventing rapid-tap duplicate requests (TOCTOU). */
+    private val accessibilityWriteGuard = AtomicBoolean(false)
+
     fun updateIncreaseContrast(enabled: Boolean) {
-        if (_isLoading.value) return
+        // Atomic guard against duplicate concurrent accessibility settings writes from rapid taps.
+        if (!accessibilityWriteGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         viewModelScope.launch {
             _error.value = null
@@ -69,12 +74,14 @@ class AccessibilityViewModel @Inject constructor(
                 android.util.Log.e("AccessibilityViewModel", "updateIncreaseContrast failed", e)
             } finally {
                 _isLoading.value = false
+                accessibilityWriteGuard.set(false)
             }
         }
     }
 
     fun updateHighContrastText(enabled: Boolean) {
-        if (_isLoading.value) return
+        // Atomic guard against duplicate concurrent accessibility settings writes from rapid taps.
+        if (!accessibilityWriteGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         viewModelScope.launch {
             _error.value = null
@@ -89,12 +96,14 @@ class AccessibilityViewModel @Inject constructor(
                 android.util.Log.e("AccessibilityViewModel", "updateHighContrastText failed", e)
             } finally {
                 _isLoading.value = false
+                accessibilityWriteGuard.set(false)
             }
         }
     }
 
     fun updateReduceAnimations(enabled: Boolean) {
-        if (_isLoading.value) return
+        // Atomic guard against duplicate concurrent accessibility settings writes from rapid taps.
+        if (!accessibilityWriteGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         viewModelScope.launch {
             _error.value = null
@@ -109,12 +118,14 @@ class AccessibilityViewModel @Inject constructor(
                 android.util.Log.e("AccessibilityViewModel", "updateReduceAnimations failed", e)
             } finally {
                 _isLoading.value = false
+                accessibilityWriteGuard.set(false)
             }
         }
     }
 
     fun updateAutoplayAnimations(enabled: Boolean) {
-        if (_isLoading.value) return
+        // Atomic guard against duplicate concurrent accessibility settings writes from rapid taps.
+        if (!accessibilityWriteGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         viewModelScope.launch {
             _error.value = null
@@ -129,6 +140,7 @@ class AccessibilityViewModel @Inject constructor(
                 android.util.Log.e("AccessibilityViewModel", "updateAutoplayAnimations failed", e)
             } finally {
                 _isLoading.value = false
+                accessibilityWriteGuard.set(false)
             }
         }
     }
