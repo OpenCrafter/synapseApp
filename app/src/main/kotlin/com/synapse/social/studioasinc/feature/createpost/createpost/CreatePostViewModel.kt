@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 enum class CompositionType {
@@ -128,6 +129,8 @@ class CreatePostViewModel @Inject constructor(
 
     private var editPostId: String? = null
     private var originalPost: Post? = null
+    /** Guards submitPost() against rapid-tap duplicate requests (TOCTOU on isLoading). */
+    private val isPosting = AtomicBoolean(false)
 
     init {
         loadCurrentUser()
@@ -533,11 +536,14 @@ class CreatePostViewModel @Inject constructor(
     }
 
     fun submitPost() {
-        if (_uiState.value.isLoading) return
+        // Atomic in-flight guard: close the TOCTOU window where two rapid taps both see
+        // isLoading == false before either sets it to true, firing duplicate submit requests.
+        if (!isPosting.compareAndSet(false, true)) return
         _uiState.update { it.copy(isLoading = true, uploadProgress = 0f) }
 
         viewModelScope.launch {
-            val currentUser = authService.getCurrentUser()
+            try {
+                val currentUser = authService.getCurrentUser()
             if (currentUser == null) {
                 _uiState.update { it.copy(isLoading = false) }
                 UiEventManager.emit(UiEvent.Error("Not logged in"))
@@ -743,6 +749,9 @@ class CreatePostViewModel @Inject constructor(
                     UiEventManager.emit(UiEvent.Error("Failed: ${e.message}"))
                     return@launch
                 }
+            }
+            } finally {
+                _uiState.update { it.copy(isLoading = false) }
             }
         }
     }
