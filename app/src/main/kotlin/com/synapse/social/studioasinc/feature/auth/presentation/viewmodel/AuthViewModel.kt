@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
+import java.util.concurrent.atomic.AtomicBoolean
 import android.net.Uri
 import io.github.aakira.napier.Napier
 
@@ -67,6 +68,13 @@ class AuthViewModel @Inject constructor(
     private var resetToken: String = ""
     /** Guards onResetPasswordClick() against rapid-tap duplicate requests (TOCTOU on isLoading). */
     private val isResettingPassword = AtomicBoolean(false)
+
+    // Atomic in-flight guard for sign-up, preventing rapid-tap duplicate
+    // sign-up requests. compareAndSet provides an atomic check-and-set so
+    // two rapid-tap callers cannot both pass the guard and launch duplicate
+    // signUpUseCase coroutines. Reset with .set(false) in both success and
+    // failure paths.
+    private val isSigningUp = AtomicBoolean(false)
 
     fun onEmailChanged(email: String) {
         val isValid = validateEmailUseCase(email) is ValidationResult.Valid
@@ -208,20 +216,28 @@ class AuthViewModel @Inject constructor(
 
         if (state.validationErrors[AuthField.USERNAME] != null) return
 
+        if (!isSigningUp.compareAndSet(false, true)) return
+
         viewModelScope.launch {
             _uiState.value = state.copy(isLoading = true, generalError = null, isErrorDismissed = false)
-            signUpUseCase(state.email, state.password, state.username).fold(
-                onSuccess = {
-                    _uiState.value = state.copy(isLoading = false, showSuccessDialog = true)
-                },
-                onFailure = { error ->
-                    _uiState.value = state.copy(
-                        isLoading = false,
-                        generalError = error.message ?: "Registration failed",
-                        isErrorDismissed = false
-                    )
-                }
-            )
+            try {
+                signUpUseCase(state.email, state.password, state.username).fold(
+                    onSuccess = {
+                        // Apply to current state (not the stale `state` snapshot captured above)
+                        // so concurrent username-check results are not silently overwritten.
+                        updateSignUpState { copy(isLoading = false, showSuccessDialog = true) }
+                    },
+                    onFailure = { error ->
+                        updateSignUpState { copy(
+                            isLoading = false,
+                            generalError = error.message ?: "Registration failed",
+                            isErrorDismissed = false
+                        ) }
+                    }
+                )
+            } finally {
+                isSigningUp.set(false)
+            }
         }
     }
 
