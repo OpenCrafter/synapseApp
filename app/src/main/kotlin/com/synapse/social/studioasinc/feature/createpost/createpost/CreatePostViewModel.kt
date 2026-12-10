@@ -129,8 +129,8 @@ class CreatePostViewModel @Inject constructor(
 
     private var editPostId: String? = null
     private var originalPost: Post? = null
-    /** Guard against rapid-tap duplicate post submissions from concurrent rapid taps. */
-    private val isSubmitting = AtomicBoolean(false)
+    /** Guards submitPost() against rapid-tap duplicate requests (TOCTOU on isLoading). */
+    private val isPosting = AtomicBoolean(false)
 
     init {
         loadCurrentUser()
@@ -536,10 +536,9 @@ class CreatePostViewModel @Inject constructor(
     }
 
     fun submitPost() {
-        // Guard against rapid-tap duplicate post submissions: ignore a second submit while a
-        // submission is already in flight. Atomic compare-and-set prevents TOCTOU races where two
-        // taps both pass a non-atomic check before either flag is raised.
-        if (!isSubmitting.compareAndSet(false, true)) return
+        // Atomic in-flight guard: close the TOCTOU window where two rapid taps both see
+        // isLoading == false before either sets it to true, firing duplicate submit requests.
+        if (!isPosting.compareAndSet(false, true)) return
         _uiState.update { it.copy(isLoading = true, uploadProgress = 0f) }
 
         viewModelScope.launch {
@@ -752,8 +751,7 @@ class CreatePostViewModel @Inject constructor(
                 }
             }
             } finally {
-                // Always clear the submission guard so the user can retry after success or failure.
-                isSubmitting.set(false)
+                _uiState.update { it.copy(isLoading = false) }
             }
         }
     }
