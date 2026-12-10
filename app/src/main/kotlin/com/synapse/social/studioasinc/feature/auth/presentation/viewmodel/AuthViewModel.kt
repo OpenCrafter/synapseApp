@@ -23,10 +23,10 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
-import java.util.concurrent.atomic.AtomicBoolean
 import android.net.Uri
 import io.github.aakira.napier.Napier
 
@@ -75,6 +75,9 @@ class AuthViewModel @Inject constructor(
     // signUpUseCase coroutines. Reset with .set(false) in both success and
     // failure paths.
     private val isSigningUp = AtomicBoolean(false)
+
+    /** Guards onResendVerificationEmail() against rapid-tap duplicate requests (TOCTOU on canResend). */
+    private val isResending = AtomicBoolean(false)
 
     fun onEmailChanged(email: String) {
         val isValid = validateEmailUseCase(email) is ValidationResult.Valid
@@ -291,19 +294,39 @@ class AuthViewModel @Inject constructor(
     fun onResendVerificationEmail() {
         val state = _uiState.value as? AuthUiState.EmailVerification ?: return
         if (!state.canResend) return
+        // Atomic in-flight guard: close the TOCTOU window where two rapid taps both see
+        // canResend == true before either sets the flag, firing duplicate resend requests.
+        if (!isResending.compareAndSet(false, true)) return
+
+        // Mark loading synchronously before launching so the UI reflects the in-flight state
+        // immediately and a second tap cannot slip through before the flag is raised.
+        _uiState.value = state.copy(isLoading = true)
 
         viewModelScope.launch {
-            _uiState.value = state.copy(isLoading = true)
-            resendVerificationEmailUseCase(state.email).fold(
-                onSuccess = {
-                    _uiState.value = state.copy(isLoading = false, isResent = true)
-                    startResendCooldown()
-                },
-                onFailure = { error ->
-                    _uiState.value = state.copy(isLoading = false)
-                    viewModelScope.launch { UiEventManager.emit(UiEvent.Error(error.message ?: "Error")) }
-                }
-            )
+            try {
+                resendVerificationEmailUseCase(state.email).fold(
+                    onSuccess = {
+                        // Read live state inside the coroutine to avoid silently regressing
+                        // concurrent UI changes made between guard and launch (TOCTOU).
+                        _uiState.update { current ->
+                            if (current is AuthUiState.EmailVerification) {
+                                current.copy(isLoading = false, isResent = true)
+                            } else current
+                        }
+                        startResendCooldown()
+                    },
+                    onFailure = { error ->
+                        _uiState.update { current ->
+                            if (current is AuthUiState.EmailVerification) {
+                                current.copy(isLoading = false)
+                            } else current
+                        }
+                        viewModelScope.launch { UiEventManager.emit(UiEvent.Error(error.message ?: "Error")) }
+                    }
+                )
+            } finally {
+                isResending.set(false)
+            }
         }
     }
 
