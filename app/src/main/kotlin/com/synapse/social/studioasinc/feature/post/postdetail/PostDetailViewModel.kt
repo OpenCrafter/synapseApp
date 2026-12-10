@@ -483,8 +483,10 @@ class PostDetailViewModel @Inject constructor(
         val postId = currentPostId ?: return
         // Guard against duplicate concurrent revoke-vote requests from rapid taps.
         if (_uiState.value.isRevokingVote) return
+        // Mark in flight synchronously before launching to prevent a TOCTOU race where two
+        // rapid taps both pass the guard before either sets the flag.
+        _uiState.update { it.copy(revokeError = null, isRevokingVote = true) }
         viewModelScope.launch {
-            _uiState.update { it.copy(revokeError = null, isRevokingVote = true) }
             pollRepository.revokeVote(postId).onSuccess {
                 postDetailRepository.getPostWithDetails(postId).onSuccess { updatedPost ->
                     _uiState.update { it.copy(post = updatedPost, revokeError = null, lastVoteOptionIndex = null, isRevokingVote = false) }
