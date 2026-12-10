@@ -942,33 +942,35 @@ class ProfileViewModel @Inject constructor(
         // tap could otherwise pass the guard before the flag is raised.
         _state.update { it.copy(isRemovingPhoto = true, profilePhotoRemoved = false, coverPhotoRemoved = false, photoRemovalError = null) }
         viewModelScope.launch {
-            val result = when (kind) {
-                ProfilePhotoKind.PROFILE_PHOTO -> removeProfilePhotoUseCase(userId)
-                ProfilePhotoKind.COVER_PHOTO -> removeCoverPhotoUseCase(userId)
-            }
+            try {
+                val result = when (kind) {
+                    ProfilePhotoKind.PROFILE_PHOTO -> removeProfilePhotoUseCase(userId)
+                    ProfilePhotoKind.COVER_PHOTO -> removeCoverPhotoUseCase(userId)
+                }
 
-            result
-                .onSuccess {
-                    _state.update {
-                        it.copy(
-                            isRemovingPhoto = false,
-                            profilePhotoRemoved = kind == ProfilePhotoKind.PROFILE_PHOTO,
-                            coverPhotoRemoved = kind == ProfilePhotoKind.COVER_PHOTO
-                        )
+                result
+                    .onSuccess {
+                        _state.update {
+                            it.copy(
+                                profilePhotoRemoved = kind == ProfilePhotoKind.PROFILE_PHOTO,
+                                coverPhotoRemoved = kind == ProfilePhotoKind.COVER_PHOTO
+                            )
+                        }
+                        refreshProfile(userId)
                     }
-                    refreshProfile(userId)
-                }
-                .onFailure { error ->
-                    _state.update {
-                        it.copy(
-                            isRemovingPhoto = false,
-                            photoRemovalError = error.message ?: when (kind) {
-                                ProfilePhotoKind.PROFILE_PHOTO -> "Failed to remove profile photo"
-                                ProfilePhotoKind.COVER_PHOTO -> "Failed to remove cover photo"
-                            }
-                        )
+                    .onFailure { error ->
+                        _state.update {
+                            it.copy(
+                                photoRemovalError = error.message ?: when (kind) {
+                                    ProfilePhotoKind.PROFILE_PHOTO -> "Failed to remove profile photo"
+                                    ProfilePhotoKind.COVER_PHOTO -> "Failed to remove cover photo"
+                                }
+                            )
+                        }
                     }
-                }
+            } finally {
+                _state.update { it.copy(isRemovingPhoto = false) }
+            }
         }
     }
 
