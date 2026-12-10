@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.synapse.social.studioasinc.data.repository.SettingsRepository
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -42,11 +43,29 @@ class StorageDataViewModel(
 
     // Per-method atomic in-flight guards for storage settings writes. compareAndSet provides an
     // atomic check-and-set so two rapid-tap callers cannot both pass the guard and launch duplicate
-    // repository coroutines. Reset with .set(false) in finally blocks and via invokeOnCompletion.
+    // repository coroutines. Reset with .set(false) in finally blocks (sufficient for success,
+    // failure, and cancellation paths — no invokeOnCompletion reset needed).
     private val mediaUploadQualityGuard = AtomicBoolean(false)
     private val useLessDataCallsGuard = AtomicBoolean(false)
     private val autoDownloadRuleGuard = AtomicBoolean(false)
     private val clearingCacheGuard = AtomicBoolean(false)
+
+    // Reference-counted loading state shared by setMediaUploadQuality and setUseLessDataCalls,
+    // which both write to the same _isLoading flow. The count only reaches zero (and clears
+    // _isLoading) when every in-flight operation using it has finished.
+    private val loadingRefCount = AtomicInteger(0)
+
+    private fun startLoading() {
+        if (loadingRefCount.incrementAndGet() == 1) {
+            _isLoading.value = true
+        }
+    }
+
+    private fun stopLoading() {
+        if (loadingRefCount.decrementAndGet() == 0) {
+            _isLoading.value = false
+        }
+    }
 
     val mediaUploadQuality = settingsRepository.mediaUploadQuality
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), MediaUploadQuality.STANDARD)
@@ -69,7 +88,7 @@ class StorageDataViewModel(
         // Guard against duplicate concurrent media-quality write requests from rapid taps using an
         // atomic check-and-set so two rapid taps cannot both pass the guard.
         if (!mediaUploadQualityGuard.compareAndSet(false, true)) return
-        _isLoading.value = true
+        startLoading()
         viewModelScope.launch {
             try {
                 settingsRepository.setMediaUploadQuality(quality)
@@ -79,10 +98,10 @@ class StorageDataViewModel(
                 _error.value = e.message ?: "Failed to set media upload quality"
             } finally {
                 _showMediaQualitySheet.value = false
-                _isLoading.value = false
+                stopLoading()
                 mediaUploadQualityGuard.set(false)
             }
-        }.invokeOnCompletion { mediaUploadQualityGuard.set(false) }
+        }
     }
 
     fun openMediaQualitySheet() {
@@ -97,9 +116,7 @@ class StorageDataViewModel(
         // Guard against duplicate concurrent data-saver write requests from rapid taps using an
         // atomic check-and-set so two rapid taps cannot both pass the guard.
         if (!useLessDataCallsGuard.compareAndSet(false, true)) return
-        // Mark saving synchronously before launching to prevent TOCTOU race where two rapid
-        // taps both pass the guard before either sets the flag.
-        _isLoading.value = true
+        startLoading()
         viewModelScope.launch {
             clearError()
             try {
@@ -109,10 +126,10 @@ class StorageDataViewModel(
             } catch (e: Exception) {
                 _error.value = e.message ?: "Failed to update data saver setting"
             } finally {
-                _isLoading.value = false
+                stopLoading()
                 useLessDataCallsGuard.set(false)
             }
-        }.invokeOnCompletion { useLessDataCallsGuard.set(false) }
+        }
     }
 
     fun setAutoDownloadRule(networkType: String, mediaTypes: Set<MediaType>) {
@@ -131,7 +148,7 @@ class StorageDataViewModel(
             } finally {
                 autoDownloadRuleGuard.set(false)
             }
-        }.invokeOnCompletion { autoDownloadRuleGuard.set(false) }
+        }
     }
 
     fun clearAutoDownloadRuleStatus() {
@@ -214,7 +231,7 @@ class StorageDataViewModel(
                 _isClearingCache.value = false
                 clearingCacheGuard.set(false)
             }
-        }.invokeOnCompletion { clearingCacheGuard.set(false) }
+        }
     }
 
     private fun formatBytes(bytes: Long): String {
