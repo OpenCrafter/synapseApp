@@ -26,10 +26,11 @@ class SignOutViewModel @Inject constructor(
         // cannot both pass compareAndSet, preventing duplicate authRepository.signOut() calls.
         if (!isSigningOutGuard.compareAndSet(false, true)) return
         _isSigningOut.value = true
+        var completedSuccessfully = false
         viewModelScope.launch {
             try {
                 authRepository.signOut()
-                onSignedOut()
+                completedSuccessfully = true
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -38,6 +39,10 @@ class SignOutViewModel @Inject constructor(
                 _isSigningOut.value = false
                 isSigningOutGuard.set(false)
             }
-        }.invokeOnCompletion { isSigningOutGuard.set(false) }
+        }.invokeOnCompletion {
+            // Invoke the callback only after the finally block has reset _isSigningOut and the
+            // guard, and only when the sign-out completed successfully.
+            if (completedSuccessfully) onSignedOut()
+        }
     }
 }
