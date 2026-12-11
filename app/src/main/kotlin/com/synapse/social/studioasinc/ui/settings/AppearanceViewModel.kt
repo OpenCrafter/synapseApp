@@ -174,6 +174,9 @@ class AppearanceViewModel @Inject constructor(
     fun getFontScalePreviewText(scale: FontScale): String = scale.displayName()
 
     fun setPostViewStyle(style: PostViewStyle) {
+        // Skip redundant repository write when the post view style is already applied
+        // and no error is pending (so a failed write can always be retried).
+        if (_error.value == null && _appearanceSettings.value.postViewStyle == style) return
         // Guard against duplicate concurrent post-view-style writes from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
