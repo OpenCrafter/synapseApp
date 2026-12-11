@@ -193,6 +193,9 @@ class LanguageRegionViewModel @Inject constructor(
 
     fun setLanguage(languageOption: LanguageOption) {
         if (_isLoading.value) return
+        // Skip redundant language change when the same language is already active,
+        // avoiding an unnecessary repository write and activity recreation.
+        if (_currentLanguage.value == languageOption.code) return
         _isLoading.value = true
         _error.value = null
         viewModelScope.launch {
