@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
+import java.util.concurrent.atomic.AtomicBoolean
 
 sealed class AutoDownloadRuleStatus {
     object Idle : AutoDownloadRuleStatus()
@@ -59,18 +60,22 @@ class StorageDataViewModel(
         calculateCacheSize()
     }
 
+    // Atomic in-flight guard for media-upload-quality writes, preventing rapid-tap duplicate requests (TOCTOU).
+    private val setMediaUploadQualityGuard = AtomicBoolean(false)
+
     fun setMediaUploadQuality(quality: MediaUploadQuality) {
         // Guard against duplicate concurrent media-quality write requests from rapid taps.
-        if (_isLoading.value) return
-        _isLoading.value = true
         viewModelScope.launch {
+            if (!setMediaUploadQualityGuard.compareAndSet(false, true)) return@launch
             try {
+                _isLoading.value = true
                 settingsRepository.setMediaUploadQuality(quality)
             } catch (e: Exception) {
                 _error.value = e.message ?: "Failed to set media upload quality"
             } finally {
                 _showMediaQualitySheet.value = false
                 _isLoading.value = false
+                setMediaUploadQualityGuard.set(false)
             }
         }
     }
@@ -83,30 +88,35 @@ class StorageDataViewModel(
         _showMediaQualitySheet.value = false
     }
 
+    // Atomic in-flight guard for data-saver writes, preventing rapid-tap duplicate requests (TOCTOU).
+    private val setUseLessDataCallsGuard = AtomicBoolean(false)
+
     fun setUseLessDataCalls(enabled: Boolean) {
         // Guard against duplicate concurrent data-saver write requests from rapid taps.
-        if (_isLoading.value) return
-        // Mark saving synchronously before launching to prevent TOCTOU race where two rapid
-        // taps both pass the guard before either sets the flag.
-        _isLoading.value = true
         viewModelScope.launch {
+            if (!setUseLessDataCallsGuard.compareAndSet(false, true)) return@launch
             clearError()
             try {
+                _isLoading.value = true
                 settingsRepository.setUseLessDataCalls(enabled)
             } catch (e: Exception) {
                 _error.value = e.message ?: "Failed to update data saver setting"
             } finally {
                 _isLoading.value = false
+                setUseLessDataCallsGuard.set(false)
             }
         }
     }
 
+    // Atomic in-flight guard for auto-download-rule writes, preventing rapid-tap duplicate requests (TOCTOU).
+    private val setAutoDownloadRuleGuard = AtomicBoolean(false)
+
     fun setAutoDownloadRule(networkType: String, mediaTypes: Set<MediaType>) {
         // Guard against duplicate concurrent auto-download rule writes from rapid taps.
-        if (_autoDownloadRuleStatus.value == AutoDownloadRuleStatus.Saving) return
-        _autoDownloadRuleStatus.value = AutoDownloadRuleStatus.Saving
         viewModelScope.launch {
+            if (!setAutoDownloadRuleGuard.compareAndSet(false, true)) return@launch
             try {
+                _autoDownloadRuleStatus.value = AutoDownloadRuleStatus.Saving
                 settingsRepository.setAutoDownloadRule(networkType, mediaTypes)
                 _autoDownloadRuleStatus.value = AutoDownloadRuleStatus.Success(networkType)
             } catch (e: Exception) {
@@ -118,6 +128,7 @@ class StorageDataViewModel(
                 if (_autoDownloadRuleStatus.value is AutoDownloadRuleStatus.Saving) {
                     _autoDownloadRuleStatus.value = AutoDownloadRuleStatus.Idle
                 }
+                setAutoDownloadRuleGuard.set(false)
             }
         }
     }
@@ -149,8 +160,12 @@ class StorageDataViewModel(
         }
     }
 
+    // Atomic in-flight guard for cache-size calculation, preventing rapid-tap duplicate requests (TOCTOU).
+    private val calculateCacheSizeGuard = AtomicBoolean(false)
+
     fun calculateCacheSize() {
         viewModelScope.launch {
+            if (!calculateCacheSizeGuard.compareAndSet(false, true)) return@launch
             _isLoading.value = true
             _error.value = null
             try {
@@ -165,15 +180,18 @@ class StorageDataViewModel(
                 _error.value = "Failed to calculate cache size"
             } finally {
                 _isLoading.value = false
+                calculateCacheSizeGuard.set(false)
             }
         }
     }
 
+    // Atomic in-flight guard for cache-clear operations, preventing rapid-tap duplicate requests (TOCTOU).
+    private val clearCacheGuard = AtomicBoolean(false)
+
     fun clearCache() {
         // Guard against duplicate concurrent cache-clear requests from rapid taps.
-        if (_isClearingCache.value) return
-        _isClearingCache.value = true
         viewModelScope.launch {
+            if (!clearCacheGuard.compareAndSet(false, true)) return@launch
             _error.value = null
             _cacheClearedMessage.value = null
             try {
@@ -197,6 +215,7 @@ class StorageDataViewModel(
                 _error.value = "Failed to clear cache"
             } finally {
                 _isClearingCache.value = false
+                clearCacheGuard.set(false)
             }
         }
     }
