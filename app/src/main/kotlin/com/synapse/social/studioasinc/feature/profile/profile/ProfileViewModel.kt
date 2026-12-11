@@ -802,14 +802,18 @@ class ProfileViewModel @Inject constructor(
         // pass the guard before the coroutine sets the flag (TOCTOU). Mirrors muteUser()/lockProfile().
         _state.update { it.copy(reportUserLoading = true, reportUserSuccess = false, reportUserError = null) }
         viewModelScope.launch {
-            reportUserUseCase(_state.value.currentUserId, reportedUserId, reason).collect { result ->
-                if (result.isSuccess) {
-                    _state.update { it.copy(reportUserLoading = false, reportUserSuccess = true) }
-                } else {
-                    _state.update {
-                        it.copy(reportUserLoading = false, reportUserError = result.exceptionOrNull()?.message ?: "Failed to report user")
+            try {
+                reportUserUseCase(_state.value.currentUserId, reportedUserId, reason).collect { result ->
+                    if (result.isSuccess) {
+                        _state.update { it.copy(reportUserLoading = false, reportUserSuccess = true) }
+                    } else {
+                        _state.update {
+                            it.copy(reportUserLoading = false, reportUserError = result.exceptionOrNull()?.message ?: "Failed to report user")
+                        }
                     }
                 }
+            } finally {
+                _state.update { it.copy(reportUserLoading = false) }
             }
         }
     }
