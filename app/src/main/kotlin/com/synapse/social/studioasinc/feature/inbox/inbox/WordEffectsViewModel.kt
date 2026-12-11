@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 
 data class WordEffectsUiState(
     val isLoading: Boolean = true,
@@ -58,6 +59,8 @@ class WordEffectsViewModel @Inject constructor(
 
     private var initializedChatId: String? = null
     private var previewText: String = ""
+    private val saveGuard = AtomicBoolean(false)
+    private val toggleGuard = AtomicBoolean(false)
 
     fun loadEffects(chatId: String, force: Boolean = false) {
         if (!force && initializedChatId == chatId) return
@@ -87,25 +90,33 @@ class WordEffectsViewModel @Inject constructor(
     fun retryLoad(chatId: String) = loadEffects(chatId, force = true)
 
     fun addEffect(chatId: String, trigger: String, emoji: String, animation: ChatEffectAnimation) {
-        if (_uiState.value.isSaving) return
+        // Guard against duplicate concurrent add-effect requests from rapid taps.
+        // Atomically check-and-set the in-flight flag to prevent a TOCTOU race where two
+        // rapid taps both pass a separate check before either sets the flag.
+        if (!saveGuard.compareAndSet(false, true)) return
         _uiState.update { it.copy(isSaving = true, editorErrorRes = null) }
 
         viewModelScope.launch {
-            createWordEffectUseCase(chatId, trigger, emoji, animation)
-                .onSuccess { created ->
-                    _uiState.update {
-                        it.copy(
-                            isSaving = false,
-                            effects = (it.effects + created).sortedBy { effect -> effect.trigger },
-                            editorErrorRes = null,
-                            savedCount = it.savedCount + 1
-                        )
+            try {
+                createWordEffectUseCase(chatId, trigger, emoji, animation)
+                    .onSuccess { created ->
+                        _uiState.update {
+                            it.copy(
+                                isSaving = false,
+                                effects = (it.effects + created).sortedBy { effect -> effect.trigger },
+                                editorErrorRes = null,
+                                savedCount = it.savedCount + 1
+                            )
+                        }
+                        resolvePreview()
                     }
-                    resolvePreview()
-                }
-                .onFailure { error ->
-                    _uiState.update { it.copy(isSaving = false, editorErrorRes = editorMessage(error)) }
-                }
+                    .onFailure { error ->
+                        _uiState.update { it.copy(isSaving = false, editorErrorRes = editorMessage(error)) }
+                    }
+            } finally {
+                _uiState.update { it.copy(isSaving = false) }
+                saveGuard.set(false)
+            }
         }
     }
 
@@ -116,27 +127,35 @@ class WordEffectsViewModel @Inject constructor(
         emoji: String,
         animation: ChatEffectAnimation
     ) {
-        if (_uiState.value.isSaving) return
+        // Guard against duplicate concurrent update-effect requests from rapid taps.
+        // Atomically check-and-set the in-flight flag to prevent a TOCTOU race where two
+        // rapid taps both pass a separate check before either sets the flag.
+        if (!saveGuard.compareAndSet(false, true)) return
         _uiState.update { it.copy(isSaving = true, editorErrorRes = null) }
 
         viewModelScope.launch {
-            updateWordEffectUseCase(effect.copy(trigger = trigger, emoji = emoji, animation = animation))
-                .onSuccess { saved ->
-                    _uiState.update { state ->
-                        state.copy(
-                            isSaving = false,
-                            effects = state.effects
-                                .map { if (it.id == saved.id) saved else it }
-                                .sortedBy { stored -> stored.trigger },
-                            editorErrorRes = null,
-                            savedCount = state.savedCount + 1
-                        )
+            try {
+                updateWordEffectUseCase(effect.copy(trigger = trigger, emoji = emoji, animation = animation))
+                    .onSuccess { saved ->
+                        _uiState.update { state ->
+                            state.copy(
+                                isSaving = false,
+                                effects = state.effects
+                                    .map { if (it.id == saved.id) saved else it }
+                                    .sortedBy { stored -> stored.trigger },
+                                editorErrorRes = null,
+                                savedCount = state.savedCount + 1
+                            )
+                        }
+                        resolvePreview()
                     }
-                    resolvePreview()
-                }
-                .onFailure { error ->
-                    _uiState.update { it.copy(isSaving = false, editorErrorRes = editorMessage(error)) }
-                }
+                    .onFailure { error ->
+                        _uiState.update { it.copy(isSaving = false, editorErrorRes = editorMessage(error)) }
+                    }
+            } finally {
+                _uiState.update { it.copy(isSaving = false) }
+                saveGuard.set(false)
+            }
         }
     }
 
@@ -148,25 +167,33 @@ class WordEffectsViewModel @Inject constructor(
      * does not have.
      */
     fun setEffectEnabled(effect: WordEffect, isEnabled: Boolean) {
-        if (_uiState.value.togglingIds.contains(effect.id)) return
+        // Guard against duplicate concurrent toggle requests from rapid taps.
+        // Atomically check-and-set the in-flight flag to prevent a TOCTOU race where two
+        // rapid taps both pass a separate check before either sets the flag.
+        if (!toggleGuard.compareAndSet(false, true)) return
         val optimistic = effect.copy(isEnabled = isEnabled)
         replaceEffect(optimistic)
         _uiState.update { it.copy(togglingIds = it.togglingIds + effect.id) }
 
         viewModelScope.launch {
-            updateWordEffectUseCase(optimistic)
-                .onSuccess { saved ->
-                    replaceEffect(saved)
-                    _uiState.update { it.copy(togglingIds = it.togglingIds - saved.id) }
-                }
-                .onFailure {
-                    replaceEffect(effect)
-                    _uiState.update { it.copy(
-                        togglingIds = it.togglingIds - effect.id,
-                        errorMessageRes = R.string.word_effects_error_save
-                    )}
-                }
-            resolvePreview()
+            try {
+                updateWordEffectUseCase(optimistic)
+                    .onSuccess { saved ->
+                        replaceEffect(saved)
+                        _uiState.update { it.copy(togglingIds = it.togglingIds - saved.id) }
+                    }
+                    .onFailure {
+                        replaceEffect(effect)
+                        _uiState.update { it.copy(
+                            togglingIds = it.togglingIds - effect.id,
+                            errorMessageRes = R.string.word_effects_error_save
+                        )}
+                    }
+                resolvePreview()
+            } finally {
+                _uiState.update { it.copy(togglingIds = it.togglingIds - effect.id) }
+                toggleGuard.set(false)
+            }
         }
     }
 
