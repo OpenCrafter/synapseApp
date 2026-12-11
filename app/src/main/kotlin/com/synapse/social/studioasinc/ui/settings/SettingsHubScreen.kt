@@ -108,7 +108,6 @@ fun SettingsHubScreen(
                                 settingsGroups = settingsGroups,
                                 unreadCategoryIds = unreadCategoryIds,
                                 onNavigate = {
-                                    viewModel.onNavigateToCategory(it)
                                     onNavigateToCategory(it)
                                 }
                             )
