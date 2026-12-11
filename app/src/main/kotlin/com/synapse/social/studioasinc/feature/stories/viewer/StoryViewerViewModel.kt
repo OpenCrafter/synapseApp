@@ -323,36 +323,64 @@ class StoryViewerViewModel @Inject constructor(
     }
 
     fun reactToStory(emoji: String) {
-        // Repeated-tap protection: ignore taps while a reaction request is already in flight.
-        if (_uiState.value.isReacting) return
+        // Guard against duplicate concurrent reaction requests from rapid taps.
+        // Atomically check-and-set the in-flight flag to prevent a TOCTOU race where two
+        // rapid taps both pass a separate check before either sets the flag.
+        var guardAcquired = false
+        _uiState.update { state ->
+            if (state.isReacting) {
+                guardAcquired = false
+                state
+            } else {
+                guardAcquired = true
+                state.copy(isReacting = true)
+            }
+        }
+        if (!guardAcquired) return
         val currentStory = _uiState.value.stories.getOrNull(_uiState.value.currentStoryIndex) ?: return
         val storyId = currentStory.id ?: return
         val currentUserId = authRepository.getCurrentUserId() ?: return
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isReacting = true) }
-            val result = storyRepository.reactToStory(storyId, currentUserId, emoji)
-            if (result.isSuccess) {
-                loadStoryData(storyId)
+            try {
+                val result = storyRepository.reactToStory(storyId, currentUserId, emoji)
+                if (result.isSuccess) {
+                    loadStoryData(storyId)
+                }
+            } finally {
+                _uiState.update { it.copy(isReacting = false) }
             }
-            _uiState.update { it.copy(isReacting = false) }
         }
     }
 
     fun removeReaction() {
-        // Repeated-tap protection: ignore taps while a reaction request is already in flight.
-        if (_uiState.value.isReacting) return
+        // Guard against duplicate concurrent reaction requests from rapid taps.
+        // Atomically check-and-set the in-flight flag to prevent a TOCTOU race where two
+        // rapid taps both pass a separate check before either sets the flag.
+        var guardAcquired = false
+        _uiState.update { state ->
+            if (state.isReacting) {
+                guardAcquired = false
+                state
+            } else {
+                guardAcquired = true
+                state.copy(isReacting = true)
+            }
+        }
+        if (!guardAcquired) return
         val currentStory = _uiState.value.stories.getOrNull(_uiState.value.currentStoryIndex) ?: return
         val storyId = currentStory.id ?: return
         val currentUserId = authRepository.getCurrentUserId() ?: return
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isReacting = true) }
-            val result = storyRepository.removeReaction(storyId, currentUserId)
-            if (result.isSuccess) {
-                loadStoryData(storyId)
+            try {
+                val result = storyRepository.removeReaction(storyId, currentUserId)
+                if (result.isSuccess) {
+                    loadStoryData(storyId)
+                }
+            } finally {
+                _uiState.update { it.copy(isReacting = false) }
             }
-            _uiState.update { it.copy(isReacting = false) }
         }
     }
 
@@ -361,8 +389,20 @@ class StoryViewerViewModel @Inject constructor(
     }
 
     fun sendReply() {
-        // Repeated-tap protection: ignore taps while a reply send request is already in flight.
-        if (_uiState.value.isSendingReply) return
+        // Guard against duplicate concurrent reply-send requests from rapid taps.
+        // Atomically check-and-set the in-flight flag to prevent a TOCTOU race where two
+        // rapid taps both pass a separate check before either sets the flag.
+        var guardAcquired = false
+        _uiState.update { state ->
+            if (state.isSendingReply) {
+                guardAcquired = false
+                state
+            } else {
+                guardAcquired = true
+                state.copy(isSendingReply = true)
+            }
+        }
+        if (!guardAcquired) return
         val currentState = _uiState.value
         val currentStory = currentState.stories.getOrNull(currentState.currentStoryIndex) ?: return
         val storyOwnerId = currentStory.userId
@@ -370,23 +410,26 @@ class StoryViewerViewModel @Inject constructor(
         if (replyText.isBlank()) return
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isSendingReply = true) }
-            val chatResult = chatRepository.getOrCreateChat(storyOwnerId)
-            val chatId = chatResult.getOrNull()
-            if (chatId != null) {
-                val message = "[Story reply] ${currentStory.mediaUrl}\n$replyText"
-                chatRepository.sendMessage(chatId, message).fold(
-                    onSuccess = { _ ->
-                        _uiState.update { it.copy(replyText = "", isReplying = false, isSendingReply = false) }
-                    },
-                    onFailure = { error ->
-                        _uiState.update { it.copy(error = "Failed to send reply: ${error.message ?: "unknown error"}", isSendingReply = false) }
-                    }
-                )
-            } else {
-                _uiState.update { it.copy(error = "Failed to send reply", isSendingReply = false) }
+            try {
+                val chatResult = chatRepository.getOrCreateChat(storyOwnerId)
+                val chatId = chatResult.getOrNull()
+                if (chatId != null) {
+                    val message = "[Story reply] ${currentStory.mediaUrl}\n$replyText"
+                    chatRepository.sendMessage(chatId, message).fold(
+                        onSuccess = { _ ->
+                            _uiState.update { it.copy(replyText = "", isReplying = false) }
+                        },
+                        onFailure = { error ->
+                            _uiState.update { it.copy(error = "Failed to send reply: ${error.message ?: "unknown error"}") }
+                        }
+                    )
+                } else {
+                    _uiState.update { it.copy(error = "Failed to send reply") }
+                }
+                resume()
+            } finally {
+                _uiState.update { it.copy(isSendingReply = false) }
             }
-            resume()
         }
     }
 
@@ -402,24 +445,38 @@ class StoryViewerViewModel @Inject constructor(
 
     fun confirmDeleteStory(storyId: String) {
         // Guard against duplicate concurrent delete requests from rapid taps.
-        if (_uiState.value.isDeletingStory) return
-        // Mark in flight synchronously before launching to prevent a TOCTOU race where two
-        // rapid taps both pass the guard before either sets the flag.
-        _uiState.update { it.copy(isDeletingStory = true, deleteStoryError = null) }
-        viewModelScope.launch {
-            val result = storyRepository.deleteStory(storyId)
-            if (result.isSuccess) {
-                _uiState.update { it.copy(showDeleteConfirmation = false, isDeletingStory = false) }
-                nextStory()
+        // Atomically check-and-set the in-flight flag to prevent a TOCTOU race where two
+        // rapid taps both pass a separate check before either sets the flag.
+        var guardAcquired = false
+        _uiState.update { state ->
+            if (state.isDeletingStory) {
+                guardAcquired = false
+                state
             } else {
-                // Keep the confirmation dialog open on failure so the user sees the inline
-                // error and can retry, instead of a silent failure with no feedback.
-                _uiState.update {
-                    it.copy(
-                        isDeletingStory = false,
-                        deleteStoryError = result.exceptionOrNull()?.message ?: "Failed to delete story"
-                    )
+                guardAcquired = true
+                state.copy(isDeletingStory = true, deleteStoryError = null)
+            }
+        }
+        if (!guardAcquired) return
+
+        viewModelScope.launch {
+            try {
+                val result = storyRepository.deleteStory(storyId)
+                if (result.isSuccess) {
+                    _uiState.update { it.copy(showDeleteConfirmation = false, isDeletingStory = false) }
+                    nextStory()
+                } else {
+                    // Keep the confirmation dialog open on failure so the user sees the inline
+                    // error and can retry, instead of a silent failure with no feedback.
+                    _uiState.update {
+                        it.copy(
+                            isDeletingStory = false,
+                            deleteStoryError = result.exceptionOrNull()?.message ?: "Failed to delete story"
+                        )
+                    }
                 }
+            } finally {
+                _uiState.update { it.copy(isDeletingStory = false) }
             }
         }
     }
