@@ -111,6 +111,9 @@ class AppearanceViewModel @Inject constructor(
             return
         }
 
+        // Guard against redundant same-state dynamic-color writes.
+        if (_appearanceSettings.value.dynamicColorEnabled == enabled) return
+
         // Guard against duplicate concurrent dynamic-color writes from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
