@@ -23,6 +23,8 @@ class AppearanceViewModel @Inject constructor(
     private val _appearanceSettings = MutableStateFlow(AppearanceSettings())
     val appearanceSettings: StateFlow<AppearanceSettings> = _appearanceSettings.asStateFlow()
 
+    private var settingsLoaded = false
+
     private val _selectedFontDisplayName = MutableStateFlow("Product Sans")
     val selectedFontDisplayName: StateFlow<String> = _selectedFontDisplayName.asStateFlow()
 
@@ -43,6 +45,7 @@ class AppearanceViewModel @Inject constructor(
             try {
                 settingsRepository.appearanceSettings.collect { settings ->
                     _appearanceSettings.value = settings
+                    settingsLoaded = true
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -110,6 +113,11 @@ class AppearanceViewModel @Inject constructor(
             android.util.Log.w("AppearanceViewModel", "Dynamic color not supported on this device")
             return
         }
+
+        // Guard against redundant same-state dynamic-color writes.
+        // Only apply once settings have been loaded to avoid dropping
+        // user intent during the initialization window.
+        if (settingsLoaded && _appearanceSettings.value.dynamicColorEnabled == enabled) return
 
         // Guard against duplicate concurrent dynamic-color writes from rapid taps.
         if (_isLoading.value) return
