@@ -519,9 +519,15 @@ class FeedViewModel @Inject constructor(
         // where two rapid taps both pass the guard before either coroutine sets the flag.
         updateState { it.copy(isSummarizing = true, postSummary = null, summaryError = null) }
         viewModelScope.launch {
-            summarizePostUseCase(content, emptyList())
-                .onSuccess { summary -> updateState { it.copy(isSummarizing = false, postSummary = summary) } }
-                .onFailure { e -> updateState { it.copy(isSummarizing = false, summaryError = e.message ?: "Failed to summarize post.") } }
+            try {
+                summarizePostUseCase(content, emptyList())
+                    .onSuccess { summary -> updateState { it.copy(postSummary = summary) } }
+                    .onFailure { e -> updateState { it.copy(summaryError = e.message ?: "Failed to summarize post.") } }
+            } finally {
+                // Always clear the summarizing flag so the user can retry after success,
+                // failure, or coroutine cancellation (e.g. ViewModel cleared mid-request).
+                updateState { it.copy(isSummarizing = false) }
+            }
         }
     }
 
