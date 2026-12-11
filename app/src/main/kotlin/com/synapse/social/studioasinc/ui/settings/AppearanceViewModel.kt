@@ -134,14 +134,17 @@ class AppearanceViewModel @Inject constructor(
     }
 
     fun setFontScale(scale: FontScale) {
-        // Skip redundant repository write when the font scale is already applied.
-        if (_appearanceSettings.value.fontScale == scale) return
         // Guard against duplicate concurrent font-scale writes from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
         _error.value = null
         viewModelScope.launch {
             try {
+                // Skip redundant repository write when the font scale is already applied.
+                // Read from the repository directly (not the cached StateFlow) so the
+                // persisted value is used even before the first flow emission.
+                val current = settingsRepository.appearanceSettings.first().fontScale
+                if (current == scale) return@launch
                 settingsRepository.setFontScale(scale)
                 android.util.Log.d("AppearanceViewModel", "Font scale set to: $scale")
             } catch (e: Exception) {
