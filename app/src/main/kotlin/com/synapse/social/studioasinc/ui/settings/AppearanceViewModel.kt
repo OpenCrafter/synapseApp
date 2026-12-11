@@ -114,14 +114,14 @@ class AppearanceViewModel @Inject constructor(
 
         // Guard against duplicate concurrent dynamic-color writes from rapid taps.
         if (_isLoading.value) return
+        _isLoading.value = true
+        _error.value = null
         viewModelScope.launch {
             try {
                 // Skip redundant repository write and theme reapplication when already in requested state.
                 val current = settingsRepository.dynamicColorEnabled.first()
                 if (current == enabled) return@launch
 
-                _isLoading.value = true
-                _error.value = null
                 settingsRepository.setDynamicColorEnabled(enabled)
                 android.util.Log.d("AppearanceViewModel", "Dynamic color ${if (enabled) "enabled" else "disabled"}")
             } catch (e: Exception) {
