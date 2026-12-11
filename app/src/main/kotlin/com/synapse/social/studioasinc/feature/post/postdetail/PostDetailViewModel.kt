@@ -180,7 +180,6 @@ class PostDetailViewModel @Inject constructor(
 
     fun toggleReaction(reactionType: ReactionType) {
         val postId = currentPostId ?: return
-        val currentPost = _uiState.value.post ?: return
 
         // Atomically check-and-set the in-flight flag before launching the coroutine to avoid
         // a TOCTOU race where two rapid taps both pass the check before either sets the flag.
@@ -198,6 +197,11 @@ class PostDetailViewModel @Inject constructor(
 
         viewModelScope.launch {
             try {
+                // Read current post inside the coroutine (after the guard is acquired) so the
+                // optimistic update and revert are based on the latest state, not a stale snapshot
+                // taken before the guard. A concurrent refreshComments() could otherwise update the
+                // post between the snapshot and the optimistic write.
+                val currentPost = _uiState.value.post ?: return@launch
                 val currentReaction = currentPost.userReaction
                 val isRemoving = currentReaction == reactionType
                 val newReaction = if (isRemoving) null else reactionType
