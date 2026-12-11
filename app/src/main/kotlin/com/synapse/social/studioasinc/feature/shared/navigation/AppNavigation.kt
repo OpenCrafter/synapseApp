@@ -77,6 +77,7 @@ import com.synapse.social.studioasinc.feature.permission.PermissionManagerScreen
 import com.synapse.social.studioasinc.feature.permission.PermissionManagerViewModel
 import com.synapse.social.studioasinc.feature.permission.PermissionOnboardingScreen
 import com.synapse.social.studioasinc.feature.permission.PermissionOnboardingViewModel
+import com.synapse.social.studioasinc.data.repository.EditProfileRepositoryImpl
 import com.synapse.social.studioasinc.ui.settings.SettingsNavHost
 import com.synapse.social.studioasinc.ui.settings.BusinessPlatformScreen
 import com.synapse.social.studioasinc.ui.settings.BusinessPlatformViewModel
@@ -99,6 +100,7 @@ fun AppNavigation(
     startDestination: Any = AppDestination.Auth,
     reelUploadManager: ReelUploadManager,
     postAuthDestination: () -> Any = { AppDestination.Home() },
+    editProfileRepository: EditProfileRepositoryImpl? = null,
     modifier: Modifier = Modifier
 ) {
     var pendingNotificationRequest by remember { mutableStateOf<NotificationNavigationRequest?>(null) }
@@ -186,7 +188,7 @@ fun AppNavigation(
             homeGraph(navController, reelUploadManager, this@SharedTransitionLayout)
             inboxGraph(navController, this@SharedTransitionLayout)
             postGraph(navController, this@SharedTransitionLayout)
-            profileGraph(navController, this@SharedTransitionLayout)
+            profileGraph(navController, this@SharedTransitionLayout, editProfileRepository)
             storyGraph(navController, this@SharedTransitionLayout)
             hashtagGraph(navController, this@SharedTransitionLayout)
         }
@@ -634,7 +636,8 @@ fun NavGraphBuilder.inboxGraph(
 @OptIn(ExperimentalSharedTransitionApi::class)
 fun NavGraphBuilder.profileGraph(
     navController: NavHostController,
-    sharedTransitionScope: SharedTransitionScope
+    sharedTransitionScope: SharedTransitionScope,
+    editProfileRepository: EditProfileRepositoryImpl? = null
 ) {
     composable<AppDestination.Profile>(
                 deepLinks = listOf(navDeepLink<AppDestination.Profile>(basePath = "synapse://profile"))
@@ -884,7 +887,8 @@ fun NavGraphBuilder.profileGraph(
                                 popUpTo(0) { inclusive = true }
                             }
                         }
-                    }
+                    },
+                    editProfileRepository = editProfileRepository
                 )
             }
 }
