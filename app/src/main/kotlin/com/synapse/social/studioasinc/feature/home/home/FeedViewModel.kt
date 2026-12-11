@@ -515,8 +515,10 @@ class FeedViewModel @Inject constructor(
             updateState { it.copy(summaryError = "No text content to summarize.") }
             return
         }
+        // Mark summarizing synchronously before launching to close the TOCTOU window
+        // where two rapid taps both pass the guard before either coroutine sets the flag.
+        updateState { it.copy(isSummarizing = true, postSummary = null, summaryError = null) }
         viewModelScope.launch {
-            updateState { it.copy(isSummarizing = true, postSummary = null, summaryError = null) }
             summarizePostUseCase(content, emptyList())
                 .onSuccess { summary -> updateState { it.copy(isSummarizing = false, postSummary = summary) } }
                 .onFailure { e -> updateState { it.copy(isSummarizing = false, summaryError = e.message ?: "Failed to summarize post.") } }
