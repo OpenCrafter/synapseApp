@@ -108,9 +108,9 @@ class ChatFoldersViewModel @Inject constructor(
     fun renameFolder(folderId: String, newName: String) {
         viewModelScope.launch {
             if (!enterWrite(renameFolderGuard)) return@launch
-            val originalFolder = _chatFolders.value.firstOrNull { it.id == folderId } ?: return@launch
-            val originalName = originalFolder.name
             try {
+                val originalFolder = _chatFolders.value.firstOrNull { it.id == folderId } ?: return@launch
+                val originalName = originalFolder.name
                 _isSaving.value = true
                 _saveStatus.value = FolderSaveStatus.Saving
                 val updatedList = _chatFolders.value.map { if (it.id == folderId) it.copy(name = newName) else it }
@@ -134,6 +134,11 @@ class ChatFoldersViewModel @Inject constructor(
             try {
                 _isSaving.value = true
                 _saveStatus.value = FolderSaveStatus.Saving
+                val size = originalList.size
+                if (from < 0 || from >= size || to < 0 || to > size) {
+                    _saveStatus.value = FolderSaveStatus.Failure("Invalid folder position")
+                    return@launch
+                }
                 val list = originalList.toMutableList()
                 list.add(to, list.removeAt(from))
                 _chatFolders.value = list
