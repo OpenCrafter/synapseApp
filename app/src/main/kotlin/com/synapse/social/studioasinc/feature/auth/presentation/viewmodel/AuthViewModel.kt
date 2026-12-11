@@ -544,21 +544,23 @@ class AuthViewModel @Inject constructor(
 
         viewModelScope.launch {
             _uiState.value = state.copy(isLoading = true)
-            resetPasswordUseCase(state.password, resetToken).fold(
-                onSuccess = {
-                    isResettingPassword.set(false)
-                    _uiState.value = state.copy(isLoading = false)
-                    resetToken = ""
-                    _navigationEvent.emit(AuthNavigationEvent.NavigateToSignIn)
-                },
-                onFailure = { error ->
-                    isResettingPassword.set(false)
-                    _uiState.value = state.copy(
-                        isLoading = false,
-                        validationErrors = mapOf(AuthField.PASSWORD to error.message)
-                    )
-                }
-            )
+            try {
+                resetPasswordUseCase(state.password, resetToken).fold(
+                    onSuccess = {
+                        _uiState.value = state.copy(isLoading = false)
+                        resetToken = ""
+                        _navigationEvent.emit(AuthNavigationEvent.NavigateToSignIn)
+                    },
+                    onFailure = { error ->
+                        _uiState.value = state.copy(
+                            isLoading = false,
+                            validationErrors = mapOf(AuthField.PASSWORD to error.message)
+                        )
+                    }
+                )
+            } finally {
+                isResettingPassword.set(false)
+            }
         }
     }
 }
