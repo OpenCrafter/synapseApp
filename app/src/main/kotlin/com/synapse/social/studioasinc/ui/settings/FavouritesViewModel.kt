@@ -95,6 +95,7 @@ class FavouritesViewModel @Inject constructor(
                 Log.e("FavouritesViewModel", "Failed to update show favourites in chat list", e)
                 _isLoading.value = false
             } finally {
+                _isLoading.value = false
                 toggleShowFavouritesInChatListGuard.set(false)
             }
         }
@@ -115,6 +116,7 @@ class FavouritesViewModel @Inject constructor(
                 Log.e("FavouritesViewModel", "Failed to update show favourite badge", e)
                 _isLoading.value = false
             } finally {
+                _isLoading.value = false
                 toggleShowFavouriteBadgeGuard.set(false)
             }
         }
