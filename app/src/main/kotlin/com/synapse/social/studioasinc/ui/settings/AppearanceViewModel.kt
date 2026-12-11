@@ -29,6 +29,10 @@ class AppearanceViewModel @Inject constructor(
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
+    /** True once the first appearance settings emission has been received from the repository. */
+    private val _settingsLoaded = MutableStateFlow(false)
+    val settingsLoaded: StateFlow<Boolean> = _settingsLoaded.asStateFlow()
+
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
 
@@ -43,6 +47,7 @@ class AppearanceViewModel @Inject constructor(
             try {
                 settingsRepository.appearanceSettings.collect { settings ->
                     _appearanceSettings.value = settings
+                    _settingsLoaded.value = true
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -70,8 +75,10 @@ class AppearanceViewModel @Inject constructor(
         // Guard against duplicate concurrent theme-mode writes from rapid taps.
         if (_isLoading.value) return
         // Skip redundant theme change when the same mode is already active,
-        // avoiding unnecessary repository write and theme reapplication.
-        if (_appearanceSettings.value.themeMode == mode) return
+        // but only after settings have been loaded from the repository. On a fresh
+        // launch, _appearanceSettings holds the in-memory default until the async
+        // collector emits, so we must not short-circuit before the real value is known.
+        if (_settingsLoaded.value && _appearanceSettings.value.themeMode == mode) return
         _isLoading.value = true
         _error.value = null
         viewModelScope.launch {
