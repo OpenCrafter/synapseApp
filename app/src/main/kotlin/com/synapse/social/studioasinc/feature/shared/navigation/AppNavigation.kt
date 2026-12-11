@@ -78,6 +78,7 @@ import com.synapse.social.studioasinc.feature.permission.PermissionManagerViewMo
 import com.synapse.social.studioasinc.feature.permission.PermissionOnboardingScreen
 import com.synapse.social.studioasinc.feature.permission.PermissionOnboardingViewModel
 import com.synapse.social.studioasinc.ui.settings.SettingsNavHost
+import com.synapse.social.studioasinc.data.repository.EditProfileRepositoryImpl
 import com.synapse.social.studioasinc.ui.settings.BusinessPlatformScreen
 import com.synapse.social.studioasinc.ui.settings.BusinessPlatformViewModel
 import com.synapse.social.studioasinc.ui.settings.ScheduledPostsScreen
@@ -98,6 +99,7 @@ fun AppNavigation(
     navController: NavHostController,
     startDestination: Any = AppDestination.Auth,
     reelUploadManager: ReelUploadManager,
+    editProfileRepository: EditProfileRepositoryImpl,
     postAuthDestination: () -> Any = { AppDestination.Home() },
     modifier: Modifier = Modifier
 ) {
@@ -880,7 +882,8 @@ fun NavGraphBuilder.profileGraph(
                                 popUpTo(0) { inclusive = true }
                             }
                         }
-                    }
+                    },
+                    editProfileRepository = editProfileRepository
                 )
             }
 }
