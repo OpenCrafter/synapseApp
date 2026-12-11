@@ -127,7 +127,8 @@ class EditProfileRepositoryImpl @Inject constructor(
     private val PROFILE_UPDATE_ALLOWLIST = setOf(
         "avatar", "profile_cover_image", "username", "display_name", "nickname",
         "bio", "location", "website", "gender", "pronouns", "birthday",
-        "relationship_status", "current_city", "hometown", "occupation", "workplace"
+        "relationship_status", "current_city", "hometown", "occupation", "workplace",
+        "region"
     )
 
     suspend fun updateProfile(userId: String, updateData: Map<String, Any?>): Result<Unit> {
@@ -138,13 +139,13 @@ class EditProfileRepositoryImpl @Inject constructor(
                     filter { eq("uid", userId) }
                 }
                 val persisted = client.from("users")
-                    .select(columns = Columns.raw("uid, avatar, profile_cover_image")) {
+                    .select(columns = Columns.raw("uid, avatar, profile_cover_image, region")) {
                         filter { eq("uid", userId) }
                     }
                     .decodeSingleOrNull<JsonObject>()
                     ?: throw IllegalStateException("Profile update did not affect an accessible profile")
 
-                listOf("avatar", "profile_cover_image").forEach { field ->
+                listOf("avatar", "profile_cover_image", "region").forEach { field ->
                     if (updateData.containsKey(field)) {
                         val expected = updateData[field] as? String
                         val actual = (persisted[field] as? JsonPrimitive)?.contentOrNull
