@@ -482,12 +482,25 @@ class PostDetailViewModel @Inject constructor(
     fun revokeVote() {
         val postId = currentPostId ?: return
         // Guard against duplicate concurrent revoke-vote requests from rapid taps.
-        if (_uiState.value.isRevokingVote) return
+        // Atomically check-and-set the in-flight flag inside a single _uiState.update to close the
+        // TOCTOU window where two rapid taps both pass the check before either sets the flag.
+        var alreadyRevoking = false
+        _uiState.update { state ->
+            if (state.isRevokingVote) {
+                alreadyRevoking = true
+                state
+            } else {
+                alreadyRevoking = false
+                state.copy(isRevokingVote = true, revokeError = null)
+            }
+        }
+        if (alreadyRevoking) return
         viewModelScope.launch {
-            _uiState.update { it.copy(revokeError = null, isRevokingVote = true) }
             pollRepository.revokeVote(postId).onSuccess {
                 postDetailRepository.getPostWithDetails(postId).onSuccess { updatedPost ->
                     _uiState.update { it.copy(post = updatedPost, revokeError = null, lastVoteOptionIndex = null, isRevokingVote = false) }
+                }.onFailure { e ->
+                    _uiState.update { it.copy(revokeError = e.message ?: "Failed to fetch updated post", isRevokingVote = false) }
                 }
             }.onFailure { e ->
                 _uiState.update { it.copy(revokeError = e.message ?: "Failed to revoke vote", isRevokingVote = false) }
