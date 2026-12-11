@@ -180,10 +180,22 @@ class PostDetailViewModel @Inject constructor(
 
     fun toggleReaction(reactionType: ReactionType) {
         val postId = currentPostId ?: return
-        if (_uiState.value.isTogglingReaction) return
         val currentPost = _uiState.value.post ?: return
 
-        _uiState.update { it.copy(isTogglingReaction = true) }
+        // Atomically check-and-set the in-flight flag before launching the coroutine to avoid
+        // a TOCTOU race where two rapid taps both pass the check before either sets the flag.
+        var alreadyToggling = false
+        _uiState.update { state ->
+            if (state.isTogglingReaction) {
+                alreadyToggling = true
+                state
+            } else {
+                alreadyToggling = false
+                state.copy(isTogglingReaction = true)
+            }
+        }
+        if (alreadyToggling) return
+
         viewModelScope.launch {
             try {
                 val currentReaction = currentPost.userReaction
