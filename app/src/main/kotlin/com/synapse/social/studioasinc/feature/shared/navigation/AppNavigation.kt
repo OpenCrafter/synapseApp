@@ -813,7 +813,7 @@ fun NavGraphBuilder.profileGraph(
                 val photoType = try {
                     PhotoType.valueOf(typeStr)
                 } catch (e: IllegalArgumentException) {
-                    return@composable
+                    PhotoType.PROFILE
                 }
 
                  PhotoHistoryScreen(
