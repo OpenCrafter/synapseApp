@@ -77,6 +77,11 @@ class AuthViewModel @Inject constructor(
     // attempts. compareAndSet closes the TOCTOU window.
     private val isResettingPassword = AtomicBoolean(false)
 
+    // Atomic in-flight guard for resend-verification-email requests, preventing rapid-tap duplicate
+    // resend attempts. compareAndSet closes the TOCTOU window where two rapid taps both pass the
+    // isLoading check before either one sets the flag inside the coroutine launch.
+    private val isResendingVerification = AtomicBoolean(false)
+
     fun onEmailChanged(email: String) {
         val isValid = validateEmailUseCase(email) is ValidationResult.Valid
         _uiState.value = AuthInputHelper.handleEmailChanged(_uiState.value, email, isValid)
@@ -291,21 +296,26 @@ class AuthViewModel @Inject constructor(
         val state = _uiState.value as? AuthUiState.EmailVerification ?: return
         if (!state.canResend) return
 
-        // Guard against duplicate concurrent resend requests from rapid taps.
-        if (state.isLoading) return
+        // Atomic in-flight guard: close the TOCTOU window where two rapid taps both pass the
+        // isLoading check before either one sets the flag inside the coroutine launch.
+        if (!isResendingVerification.compareAndSet(false, true)) return
 
         viewModelScope.launch {
             _uiState.value = state.copy(isLoading = true)
-            resendVerificationEmailUseCase(state.email).fold(
-                onSuccess = {
-                    _uiState.value = state.copy(isLoading = false, isResent = true)
-                    startResendCooldown()
-                },
-                onFailure = { error ->
-                    _uiState.value = state.copy(isLoading = false)
-                    viewModelScope.launch { UiEventManager.emit(UiEvent.Error(error.message ?: "Error")) }
-                }
-            )
+            try {
+                resendVerificationEmailUseCase(state.email).fold(
+                    onSuccess = {
+                        _uiState.value = state.copy(isLoading = false, isResent = true)
+                        startResendCooldown()
+                    },
+                    onFailure = { error ->
+                        _uiState.value = state.copy(isLoading = false)
+                        viewModelScope.launch { UiEventManager.emit(UiEvent.Error(error.message ?: "Error")) }
+                    }
+                )
+            } finally {
+                isResendingVerification.set(false)
+            }
         }
     }
 
@@ -534,21 +544,23 @@ class AuthViewModel @Inject constructor(
 
         viewModelScope.launch {
             _uiState.value = state.copy(isLoading = true)
-            resetPasswordUseCase(state.password, resetToken).fold(
-                onSuccess = {
-                    isResettingPassword.set(false)
-                    _uiState.value = state.copy(isLoading = false)
-                    resetToken = ""
-                    _navigationEvent.emit(AuthNavigationEvent.NavigateToSignIn)
-                },
-                onFailure = { error ->
-                    isResettingPassword.set(false)
-                    _uiState.value = state.copy(
-                        isLoading = false,
-                        validationErrors = mapOf(AuthField.PASSWORD to error.message)
-                    )
-                }
-            )
+            try {
+                resetPasswordUseCase(state.password, resetToken).fold(
+                    onSuccess = {
+                        _uiState.value = state.copy(isLoading = false)
+                        resetToken = ""
+                        _navigationEvent.emit(AuthNavigationEvent.NavigateToSignIn)
+                    },
+                    onFailure = { error ->
+                        _uiState.value = state.copy(
+                            isLoading = false,
+                            validationErrors = mapOf(AuthField.PASSWORD to error.message)
+                        )
+                    }
+                )
+            } finally {
+                isResettingPassword.set(false)
+            }
         }
     }
 }
