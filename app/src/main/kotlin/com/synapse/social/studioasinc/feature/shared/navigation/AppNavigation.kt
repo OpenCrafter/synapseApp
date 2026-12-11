@@ -40,6 +40,7 @@ import androidx.navigation.toRoute
 import com.synapse.social.studioasinc.core.auth.AuthHelper
 import com.synapse.social.studioasinc.core.navigation.NotificationNavigationCoordinator
 import com.synapse.social.studioasinc.core.navigation.NotificationNavigationRequest
+import com.synapse.social.studioasinc.data.repository.EditProfileRepositoryImpl
 import com.synapse.social.studioasinc.feature.auth.ui.AuthScreen
 import com.synapse.social.studioasinc.ui.home.HomeScreen
 import com.synapse.social.studioasinc.feature.profile.profile.ProfileScreen
@@ -98,6 +99,7 @@ fun AppNavigation(
     navController: NavHostController,
     startDestination: Any = AppDestination.Auth,
     reelUploadManager: ReelUploadManager,
+    editProfileRepository: EditProfileRepositoryImpl,
     postAuthDestination: () -> Any = { AppDestination.Home() },
     modifier: Modifier = Modifier
 ) {
@@ -186,7 +188,7 @@ fun AppNavigation(
             homeGraph(navController, reelUploadManager, this@SharedTransitionLayout)
             inboxGraph(navController, this@SharedTransitionLayout)
             postGraph(navController, this@SharedTransitionLayout)
-            profileGraph(navController, this@SharedTransitionLayout)
+            profileGraph(navController, this@SharedTransitionLayout, editProfileRepository)
             storyGraph(navController, this@SharedTransitionLayout)
             hashtagGraph(navController, this@SharedTransitionLayout)
         }
@@ -630,7 +632,8 @@ fun NavGraphBuilder.inboxGraph(
 @OptIn(ExperimentalSharedTransitionApi::class)
 fun NavGraphBuilder.profileGraph(
     navController: NavHostController,
-    sharedTransitionScope: SharedTransitionScope
+    sharedTransitionScope: SharedTransitionScope,
+    editProfileRepository: EditProfileRepositoryImpl
 ) {
     composable<AppDestination.Profile>(
                 deepLinks = listOf(navDeepLink<AppDestination.Profile>(basePath = "synapse://profile"))
@@ -880,7 +883,8 @@ fun NavGraphBuilder.profileGraph(
                                 popUpTo(0) { inclusive = true }
                             }
                         }
-                    }
+                    },
+                    editProfileRepository = editProfileRepository
                 )
             }
 }
