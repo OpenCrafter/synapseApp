@@ -39,6 +39,21 @@ class SettingsViewModel @Inject constructor(
     /** Atomic in-flight guard for E2EE reset, preventing rapid-tap duplicate reset requests (TOCTOU). */
     private val isResettingE2EGuard = AtomicBoolean(false)
 
+    /** Atomic in-flight guard for photo storage-provider updates, preventing rapid-tap duplicate requests (TOCTOU). */
+    private val updatePhotoProviderGuard = AtomicBoolean(false)
+
+    /** Atomic in-flight guard for video storage-provider updates, preventing rapid-tap duplicate requests (TOCTOU). */
+    private val updateVideoProviderGuard = AtomicBoolean(false)
+
+    /** Atomic in-flight guard for other storage-provider updates, preventing rapid-tap duplicate requests (TOCTOU). */
+    private val updateOtherProviderGuard = AtomicBoolean(false)
+
+    /** Atomic in-flight guard for storage-config save operations, preventing rapid-tap duplicate requests (TOCTOU). */
+    private val saveConfigGuard = AtomicBoolean(false)
+
+    /** Atomic in-flight guard for storage-provider clear operations, preventing rapid-tap duplicate requests (TOCTOU). */
+    private val clearProviderConfigGuard = AtomicBoolean(false)
+
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
 
@@ -112,150 +127,153 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun updatePhotoProvider(provider: StorageProvider) {
-        if (_isUpdatingPhotoProvider.value) return
-        _isUpdatingPhotoProvider.value = true
+        // Guard against duplicate concurrent photo-provider write requests from rapid taps (TOCTOU).
         viewModelScope.launch {
+            if (!updatePhotoProviderGuard.compareAndSet(false, true)) return@launch
             try {
+                _isUpdatingPhotoProvider.value = true
                 updateStorageProviderUseCase(MediaType.PHOTO, provider)
             } catch (e: Exception) {
                 _error.value = e.message ?: "Failed to update photo storage provider"
             } finally {
                 _isUpdatingPhotoProvider.value = false
+                updatePhotoProviderGuard.set(false)
             }
         }
     }
 
     fun updateVideoProvider(provider: StorageProvider) {
-        if (_isUpdatingVideoProvider.value) return
-        _isUpdatingVideoProvider.value = true
+        // Guard against duplicate concurrent video-provider write requests from rapid taps (TOCTOU).
         viewModelScope.launch {
+            if (!updateVideoProviderGuard.compareAndSet(false, true)) return@launch
             try {
+                _isUpdatingVideoProvider.value = true
                 updateStorageProviderUseCase(MediaType.VIDEO, provider)
             } catch (e: Exception) {
                 _error.value = e.message ?: "Failed to update video storage provider"
             } finally {
                 _isUpdatingVideoProvider.value = false
+                updateVideoProviderGuard.set(false)
             }
         }
     }
 
     fun updateOtherProvider(provider: StorageProvider) {
-        if (_isUpdatingOtherProvider.value) return
-        _isUpdatingOtherProvider.value = true
+        // Guard against duplicate concurrent other-provider write requests from rapid taps (TOCTOU).
         viewModelScope.launch {
+            if (!updateOtherProviderGuard.compareAndSet(false, true)) return@launch
             try {
+                _isUpdatingOtherProvider.value = true
                 updateStorageProviderUseCase(MediaType.OTHER, provider)
             } catch (e: Exception) {
                 _error.value = e.message ?: "Failed to update file storage provider"
             } finally {
                 _isUpdatingOtherProvider.value = false
+                updateOtherProviderGuard.set(false)
             }
         }
     }
 
     fun updateImgBBConfig(apiKey: String) {
-        // Guard against duplicate concurrent save requests from rapid taps.
-        if (_isSavingConfig.value) return
-        // Mark saving synchronously before launching so a near-simultaneous second tap cannot
-        // pass the guard before the flag is raised (TOCTOU). Matches updatePhotoProvider/updateVideoProvider/updateOtherProvider.
-        _isSavingConfig.value = true
+        // Guard against duplicate concurrent save requests from rapid taps (TOCTOU).
         viewModelScope.launch {
+            if (!saveConfigGuard.compareAndSet(false, true)) return@launch
             clearError()
             try {
+                _isSavingConfig.value = true
                 storageRepository.updateImgBBConfig(apiKey)
             } catch (e: Exception) {
                 _error.value = e.message ?: "Failed to update ImgBB configuration"
             } finally {
                 _isSavingConfig.value = false
+                saveConfigGuard.set(false)
             }
         }
     }
 
     fun updateCloudinaryConfig(cloudName: String, apiKey: String, apiSecret: String, uploadPreset: String = "") {
-        // Guard against duplicate concurrent save requests from rapid taps.
-        if (_isSavingConfig.value) return
-        // Mark saving synchronously before launching so a near-simultaneous second tap cannot
-        // pass the guard before the flag is raised (TOCTOU). Matches updatePhotoProvider/updateVideoProvider/updateOtherProvider.
-        _isSavingConfig.value = true
+        // Guard against duplicate concurrent save requests from rapid taps (TOCTOU).
         viewModelScope.launch {
+            if (!saveConfigGuard.compareAndSet(false, true)) return@launch
             clearError()
             try {
+                _isSavingConfig.value = true
                 storageRepository.updateCloudinaryConfig(cloudName, apiKey, apiSecret, uploadPreset)
             } catch (e: Exception) {
                 _error.value = e.message ?: "Failed to update Cloudinary configuration"
             } finally {
                 _isSavingConfig.value = false
+                saveConfigGuard.set(false)
             }
         }
     }
 
     fun updateR2Config(accountId: String, accessKeyId: String, secretAccessKey: String, bucketName: String) {
-        // Guard against duplicate concurrent save requests from rapid taps.
-        if (_isSavingConfig.value) return
-        // Mark saving synchronously before launching so a near-simultaneous second tap cannot
-        // pass the guard before the flag is raised (TOCTOU). Matches updatePhotoProvider/updateVideoProvider/updateOtherProvider.
-        _isSavingConfig.value = true
+        // Guard against duplicate concurrent save requests from rapid taps (TOCTOU).
         viewModelScope.launch {
+            if (!saveConfigGuard.compareAndSet(false, true)) return@launch
             clearError()
             try {
+                _isSavingConfig.value = true
                 storageRepository.updateR2Config(accountId, accessKeyId, secretAccessKey, bucketName)
             } catch (e: Exception) {
                 _error.value = e.message ?: "Failed to update Cloudflare R2 configuration"
             } finally {
                 _isSavingConfig.value = false
+                saveConfigGuard.set(false)
             }
         }
     }
 
     fun updatePrimaryConfig(url: String, apiKey: String, bucketName: String) {
-        // Guard against duplicate concurrent save requests from rapid taps.
-        if (_isSavingConfig.value) return
-        // Mark saving synchronously before launching so a near-simultaneous second tap cannot
-        // pass the guard before the flag is raised (TOCTOU). Matches updatePhotoProvider/updateVideoProvider/updateOtherProvider.
-        _isSavingConfig.value = true
+        // Guard against duplicate concurrent save requests from rapid taps (TOCTOU).
         viewModelScope.launch {
+            if (!saveConfigGuard.compareAndSet(false, true)) return@launch
             clearError()
             try {
+                _isSavingConfig.value = true
                 storageRepository.updatePrimaryConfig(url, apiKey, bucketName)
             } catch (e: Exception) {
                 _error.value = e.message ?: "Failed to update Supabase configuration"
             } finally {
                 _isSavingConfig.value = false
+                saveConfigGuard.set(false)
             }
         }
     }
 
     fun updateCompression(enabled: Boolean) {
-        // Guard against duplicate concurrent save requests from rapid taps.
-        if (_isSavingConfig.value) return
-        // Mark saving synchronously before launching so a near-simultaneous second tap cannot
-        // pass the guard before the flag is raised (TOCTOU). Matches updatePhotoProvider/updateVideoProvider/updateOtherProvider.
-        _isSavingConfig.value = true
+        // Guard against duplicate concurrent save requests from rapid taps (TOCTOU).
         viewModelScope.launch {
+            if (!saveConfigGuard.compareAndSet(false, true)) return@launch
             clearError()
             try {
+                _isSavingConfig.value = true
                 storageRepository.updateCompression(enabled)
             } catch (e: Exception) {
                 _error.value = e.message ?: "Failed to update compression setting"
             } finally {
                 _isSavingConfig.value = false
+                saveConfigGuard.set(false)
             }
         }
     }
 
     fun clearProviderConfig(provider: StorageProvider) {
-        // Guard against duplicate concurrent storage-provider clear requests from rapid taps.
+        // Guard against duplicate concurrent storage-provider clear requests from rapid taps (TOCTOU).
         // Per-provider guard: different StorageProvider values are independent operations,
         // so clearing provider A must not block clearing provider B.
-        if (_clearingProviders.value.contains(provider)) return
-        _clearingProviders.value = _clearingProviders.value + provider
         viewModelScope.launch {
+            if (!clearProviderConfigGuard.compareAndSet(false, true)) return@launch
+            if (_clearingProviders.value.contains(provider)) return@launch
+            _clearingProviders.value = _clearingProviders.value + provider
             try {
                 storageRepository.clearProviderConfig(provider)
             } catch (e: Exception) {
                 _error.value = e.message ?: "Failed to clear provider config"
             } finally {
                 _clearingProviders.value = _clearingProviders.value - provider
+                clearProviderConfigGuard.set(false)
             }
         }
     }
