@@ -174,6 +174,9 @@ class ProfileViewModel @Inject constructor(
     private var contentJob: Job? = null
     private var storyJob: Job? = null
     private val isFollowOperationInProgress = AtomicBoolean(false)
+    // Atomic in-flight guard for photo removal so rapid taps cannot launch
+    // concurrent remove-profile-photo/remove-cover-photo requests.
+    private val removePhotoGuard = AtomicBoolean(false)
 
     init {
         viewModelScope.launch {
@@ -937,42 +940,47 @@ class ProfileViewModel @Inject constructor(
         val userId = _state.value.currentUserId
         if (userId.isBlank()) return
         viewModelScope.launch {
-            _state.update {
-                it.copy(
-                    isRemovingPhoto = true,
-                    profilePhotoRemoved = false,
-                    coverPhotoRemoved = false,
-                    photoRemovalError = null
-                )
-            }
-
-            val result = when (kind) {
-                ProfilePhotoKind.PROFILE_PHOTO -> removeProfilePhotoUseCase(userId)
-                ProfilePhotoKind.COVER_PHOTO -> removeCoverPhotoUseCase(userId)
-            }
-
-            result
-                .onSuccess {
-                    _state.update {
-                        it.copy(
-                            isRemovingPhoto = false,
-                            profilePhotoRemoved = kind == ProfilePhotoKind.PROFILE_PHOTO,
-                            coverPhotoRemoved = kind == ProfilePhotoKind.COVER_PHOTO
-                        )
-                    }
-                    refreshProfile(userId)
+            if (!removePhotoGuard.compareAndSet(false, true)) return@launch
+            try {
+                _state.update {
+                    it.copy(
+                        isRemovingPhoto = true,
+                        profilePhotoRemoved = false,
+                        coverPhotoRemoved = false,
+                        photoRemovalError = null
+                    )
                 }
-                .onFailure { error ->
-                    _state.update {
-                        it.copy(
-                            isRemovingPhoto = false,
-                            photoRemovalError = error.message ?: when (kind) {
-                                ProfilePhotoKind.PROFILE_PHOTO -> "Failed to remove profile photo"
-                                ProfilePhotoKind.COVER_PHOTO -> "Failed to remove cover photo"
-                            }
-                        )
-                    }
+
+                val result = when (kind) {
+                    ProfilePhotoKind.PROFILE_PHOTO -> removeProfilePhotoUseCase(userId)
+                    ProfilePhotoKind.COVER_PHOTO -> removeCoverPhotoUseCase(userId)
                 }
+
+                result
+                    .onSuccess {
+                        _state.update {
+                            it.copy(
+                                isRemovingPhoto = false,
+                                profilePhotoRemoved = kind == ProfilePhotoKind.PROFILE_PHOTO,
+                                coverPhotoRemoved = kind == ProfilePhotoKind.COVER_PHOTO
+                            )
+                        }
+                        refreshProfile(userId)
+                    }
+                    .onFailure { error ->
+                        _state.update {
+                            it.copy(
+                                isRemovingPhoto = false,
+                                photoRemovalError = error.message ?: when (kind) {
+                                    ProfilePhotoKind.PROFILE_PHOTO -> "Failed to remove profile photo"
+                                    ProfilePhotoKind.COVER_PHOTO -> "Failed to remove cover photo"
+                                }
+                            )
+                        }
+                    }
+            } finally {
+                removePhotoGuard.set(false)
+            }
         }
     }
 
