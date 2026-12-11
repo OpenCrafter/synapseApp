@@ -134,6 +134,8 @@ class AppearanceViewModel @Inject constructor(
     }
 
     fun setFontScale(scale: FontScale) {
+        // Skip redundant repository write when the font scale is already applied.
+        if (_appearanceSettings.value.fontScale == scale) return
         // Guard against duplicate concurrent font-scale writes from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
