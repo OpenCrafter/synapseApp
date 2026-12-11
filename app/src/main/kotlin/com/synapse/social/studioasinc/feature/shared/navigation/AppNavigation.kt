@@ -285,11 +285,7 @@ fun NavGraphBuilder.homeGraph(
                 navController.navigate(AppDestination.Profile(userId))
             },
             onNavigateToInbox = {
-                try {
-                    navController.navigate(AppDestination.Inbox)
-                } catch (e: IllegalArgumentException) {
-                    // Handle error
-                }
+                navController.navigate(AppDestination.Inbox)
             },
             onNavigateToCreatePost = { postId ->
                 navController.navigate(AppDestination.CreatePost(postId = postId))
