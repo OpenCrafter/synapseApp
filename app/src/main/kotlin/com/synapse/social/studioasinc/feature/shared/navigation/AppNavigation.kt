@@ -97,9 +97,9 @@ import kotlinx.coroutines.flow.collect
 @Composable
 fun AppNavigation(
     navController: NavHostController,
-    startDestination: Any = AppDestination.Auth,
     reelUploadManager: ReelUploadManager,
     editProfileRepository: EditProfileRepositoryImpl,
+    startDestination: Any = AppDestination.Auth,
     postAuthDestination: () -> Any = { AppDestination.Home() },
     modifier: Modifier = Modifier
 ) {
