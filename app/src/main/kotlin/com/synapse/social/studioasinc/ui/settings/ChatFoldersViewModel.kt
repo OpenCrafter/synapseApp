@@ -108,9 +108,10 @@ class ChatFoldersViewModel @Inject constructor(
     fun renameFolder(folderId: String, newName: String) {
         viewModelScope.launch {
             if (!enterWrite(renameFolderGuard)) return@launch
+            var originalName: String = ""
             try {
                 val originalFolder = _chatFolders.value.firstOrNull { it.id == folderId } ?: return@launch
-                val originalName = originalFolder.name
+                originalName = originalFolder.name
                 _isSaving.value = true
                 _saveStatus.value = FolderSaveStatus.Saving
                 val updatedList = _chatFolders.value.map { if (it.id == folderId) it.copy(name = newName) else it }
