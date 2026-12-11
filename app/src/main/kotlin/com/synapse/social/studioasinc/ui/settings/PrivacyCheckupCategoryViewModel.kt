@@ -49,8 +49,8 @@ class PrivacyCheckupCategoryViewModel @Inject constructor(
                 _isSaving.value = true
                 settingsRepository.setSilenceUnknownCallers(enabled)
             } finally {
-                setSilenceUnknownCallersGuard.set(false)
                 _isSaving.value = false
+                setSilenceUnknownCallersGuard.set(false)
             }
         }
     }
