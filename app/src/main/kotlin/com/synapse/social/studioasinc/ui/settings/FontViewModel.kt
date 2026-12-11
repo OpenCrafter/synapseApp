@@ -81,6 +81,9 @@ class FontViewModel @Inject constructor(
     }
 
     fun selectFont(id: String) {
+        // Guard against redundant same-font selection.
+        if (_uiState.value.selectedFontId == id) return
+
         // Guard against duplicate concurrent font-selection requests from rapid taps.
         if (_isSelectingFont.value) return
         _isSelectingFont.value = true
