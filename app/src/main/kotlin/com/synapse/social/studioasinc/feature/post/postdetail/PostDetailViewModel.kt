@@ -180,10 +180,22 @@ class PostDetailViewModel @Inject constructor(
 
     fun toggleReaction(reactionType: ReactionType) {
         val postId = currentPostId ?: return
-        if (_uiState.value.isTogglingReaction) return
         val currentPost = _uiState.value.post ?: return
 
-        _uiState.update { it.copy(isTogglingReaction = true) }
+        // Atomically check-and-set the in-flight flag before launching the coroutine to avoid
+        // a TOCTOU race where two rapid taps both pass the check before either sets the flag.
+        var alreadyToggling = false
+        _uiState.update { state ->
+            if (state.isTogglingReaction) {
+                alreadyToggling = true
+                state
+            } else {
+                alreadyToggling = false
+                state.copy(isTogglingReaction = true)
+            }
+        }
+        if (alreadyToggling) return
+
         viewModelScope.launch {
             try {
                 val currentReaction = currentPost.userReaction
@@ -324,7 +336,7 @@ class PostDetailViewModel @Inject constructor(
                 state
             } else {
                 guardAcquired = true
-                state.copy(isCommentSubmitting = true, error = null, commentError = null)
+                state.copy(isCommentSubmitting = true, error = null, commentError = null, commentSubmitted = false)
             }
         }
         if (!guardAcquired) return
@@ -342,16 +354,18 @@ class PostDetailViewModel @Inject constructor(
                     refreshComments()
                     invalidateComments()
                     setReplyTo(null)
-                    // Only mark submitted on success — a failure should not signal success to the UI.
-                    _uiState.update { it.copy(commentSubmitted = true) }
                 }.onFailure { e ->
                     _uiState.update { it.copy(commentError = e.message ?: "Failed to add comment") }
                 }
             } catch (e: Exception) {
                 _uiState.update { it.copy(commentError = e.message ?: "Failed to upload media") }
             } finally {
-                // Always reset the guard so the user can retry after success or failure.
-                _uiState.update { it.copy(isCommentSubmitting = false) }
+                // Always mark submission as completed (success or failure) so the UI can reset the
+                // sending indicator and surface any error. commentError distinguishes failure.
+                _uiState.update { it.copy(
+                    isCommentSubmitting = false,
+                    commentSubmitted = true
+                ) }
             }
         }
     }
