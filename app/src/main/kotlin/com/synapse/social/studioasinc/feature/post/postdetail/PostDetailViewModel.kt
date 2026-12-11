@@ -336,7 +336,7 @@ class PostDetailViewModel @Inject constructor(
                 state
             } else {
                 guardAcquired = true
-                state.copy(isCommentSubmitting = true, error = null, commentError = null)
+                state.copy(isCommentSubmitting = true, error = null, commentError = null, commentSubmitted = false)
             }
         }
         if (!guardAcquired) return
