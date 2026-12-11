@@ -188,7 +188,7 @@ fun AppNavigation(
             homeGraph(navController, reelUploadManager, this@SharedTransitionLayout)
             inboxGraph(navController, this@SharedTransitionLayout)
             postGraph(navController, this@SharedTransitionLayout)
-            profileGraph(navController, this@SharedTransitionLayout)
+            profileGraph(navController, this@SharedTransitionLayout, editProfileRepository)
             storyGraph(navController, this@SharedTransitionLayout)
             hashtagGraph(navController, this@SharedTransitionLayout)
         }
@@ -636,7 +636,8 @@ fun NavGraphBuilder.inboxGraph(
 @OptIn(ExperimentalSharedTransitionApi::class)
 fun NavGraphBuilder.profileGraph(
     navController: NavHostController,
-    sharedTransitionScope: SharedTransitionScope
+    sharedTransitionScope: SharedTransitionScope,
+    editProfileRepository: EditProfileRepositoryImpl? = null
 ) {
     composable<AppDestination.Profile>(
                 deepLinks = listOf(navDeepLink<AppDestination.Profile>(basePath = "synapse://profile"))
