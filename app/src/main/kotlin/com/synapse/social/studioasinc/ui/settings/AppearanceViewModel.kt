@@ -69,6 +69,9 @@ class AppearanceViewModel @Inject constructor(
     fun setThemeMode(mode: ThemeMode) {
         // Guard against duplicate concurrent theme-mode writes from rapid taps.
         if (_isLoading.value) return
+        // Skip redundant theme change when the same mode is already active,
+        // avoiding unnecessary repository write and theme reapplication.
+        if (_appearanceSettings.value.themeMode == mode) return
         _isLoading.value = true
         _error.value = null
         viewModelScope.launch {
