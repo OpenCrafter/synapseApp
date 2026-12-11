@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 @HiltViewModel
@@ -53,10 +54,18 @@ class AccessibilityViewModel @Inject constructor(
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
+    // Per-method atomic in-flight guards preventing rapid-tap duplicate settings writes.
+    // Each method has its own guard so unrelated operations are not blocked by each other.
+    // Guards are checked inside viewModelScope.launch so a cancelled scope never leaks a guard.
+    private val updateIncreaseContrastGuard = AtomicBoolean(false)
+    private val updateHighContrastTextGuard = AtomicBoolean(false)
+    private val updateReduceAnimationsGuard = AtomicBoolean(false)
+    private val updateAutoplayAnimationsGuard = AtomicBoolean(false)
+
     fun updateIncreaseContrast(enabled: Boolean) {
-        if (_isLoading.value) return
-        _isLoading.value = true
         viewModelScope.launch {
+            if (!updateIncreaseContrastGuard.compareAndSet(false, true)) return@launch
+            _isLoading.value = true
             _error.value = null
             try {
                 val result = syncAccessibilitySettingsUseCase.updateIncreaseContrast(enabled)
@@ -69,14 +78,15 @@ class AccessibilityViewModel @Inject constructor(
                 android.util.Log.e("AccessibilityViewModel", "updateIncreaseContrast failed", e)
             } finally {
                 _isLoading.value = false
+                updateIncreaseContrastGuard.set(false)
             }
         }
     }
 
     fun updateHighContrastText(enabled: Boolean) {
-        if (_isLoading.value) return
-        _isLoading.value = true
         viewModelScope.launch {
+            if (!updateHighContrastTextGuard.compareAndSet(false, true)) return@launch
+            _isLoading.value = true
             _error.value = null
             try {
                 val result = syncAccessibilitySettingsUseCase.updateHighContrastText(enabled)
@@ -89,14 +99,15 @@ class AccessibilityViewModel @Inject constructor(
                 android.util.Log.e("AccessibilityViewModel", "updateHighContrastText failed", e)
             } finally {
                 _isLoading.value = false
+                updateHighContrastTextGuard.set(false)
             }
         }
     }
 
     fun updateReduceAnimations(enabled: Boolean) {
-        if (_isLoading.value) return
-        _isLoading.value = true
         viewModelScope.launch {
+            if (!updateReduceAnimationsGuard.compareAndSet(false, true)) return@launch
+            _isLoading.value = true
             _error.value = null
             try {
                 val result = syncAccessibilitySettingsUseCase.updateReduceAnimations(enabled)
@@ -109,14 +120,15 @@ class AccessibilityViewModel @Inject constructor(
                 android.util.Log.e("AccessibilityViewModel", "updateReduceAnimations failed", e)
             } finally {
                 _isLoading.value = false
+                updateReduceAnimationsGuard.set(false)
             }
         }
     }
 
     fun updateAutoplayAnimations(enabled: Boolean) {
-        if (_isLoading.value) return
-        _isLoading.value = true
         viewModelScope.launch {
+            if (!updateAutoplayAnimationsGuard.compareAndSet(false, true)) return@launch
+            _isLoading.value = true
             _error.value = null
             try {
                 val result = syncAccessibilitySettingsUseCase.updateAutoplayAnimations(enabled)
@@ -129,6 +141,7 @@ class AccessibilityViewModel @Inject constructor(
                 android.util.Log.e("AccessibilityViewModel", "updateAutoplayAnimations failed", e)
             } finally {
                 _isLoading.value = false
+                updateAutoplayAnimationsGuard.set(false)
             }
         }
     }
