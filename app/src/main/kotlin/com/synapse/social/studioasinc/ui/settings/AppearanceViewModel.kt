@@ -11,6 +11,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -117,6 +118,10 @@ class AppearanceViewModel @Inject constructor(
         _error.value = null
         viewModelScope.launch {
             try {
+                // Skip redundant repository write and theme reapplication when already in requested state.
+                val current = settingsRepository.dynamicColorEnabled.first()
+                if (current == enabled) return@launch
+
                 settingsRepository.setDynamicColorEnabled(enabled)
                 android.util.Log.d("AppearanceViewModel", "Dynamic color ${if (enabled) "enabled" else "disabled"}")
             } catch (e: Exception) {
