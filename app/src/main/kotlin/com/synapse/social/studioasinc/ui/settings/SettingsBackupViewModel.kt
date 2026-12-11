@@ -128,109 +128,202 @@ class SettingsBackupViewModel @Inject constructor(
     }
 
     fun createLocalBackup() {
-        if (_uiState.value.isBusy) return
-        _uiState.update { it.copy(isBusy = true, localErrorResource = null) }
+        // Guard against duplicate concurrent backup requests from rapid taps.
+        // Atomically check-and-set the in-flight flag to prevent a TOCTOU race where two
+        // rapid taps both pass a separate check before either sets the flag.
+        var guardAcquired = false
+        _uiState.update { state ->
+            if (state.isBusy) {
+                guardAcquired = false
+                state
+            } else {
+                guardAcquired = true
+                state.copy(isBusy = true, localErrorResource = null)
+            }
+        }
+        if (!guardAcquired) return
         viewModelScope.launch {
-            backupManager.createLocalBackup().fold(
-                onSuccess = { metadata ->
-                    _uiState.update { it.copy(isBusy = false, localBackup = metadata, localBackupStale = false, localErrorResource = null) }
-                    emit(R.string.backup_local_created)
-                },
-                onFailure = { error -> fail(error, cloud = false) }
-            )
+            try {
+                backupManager.createLocalBackup().fold(
+                    onSuccess = { metadata ->
+                        _uiState.update { it.copy(isBusy = false, localBackup = metadata, localBackupStale = false, localErrorResource = null) }
+                        emit(R.string.backup_local_created)
+                    },
+                    onFailure = { error -> fail(error, cloud = false) }
+                )
+            } finally {
+                _uiState.update { it.copy(isBusy = false) }
+            }
         }
     }
 
     fun exportCurrentBackup(uri: Uri) {
-        if (_uiState.value.isBusy) return
-        _uiState.update { it.copy(isBusy = true, localErrorResource = null) }
+        // Guard against duplicate concurrent backup requests from rapid taps.
+        // Atomically check-and-set the in-flight flag to prevent a TOCTOU race where two
+        // rapid taps both pass a separate check before either sets the flag.
+        var guardAcquired = false
+        _uiState.update { state ->
+            if (state.isBusy) {
+                guardAcquired = false
+                state
+            } else {
+                guardAcquired = true
+                state.copy(isBusy = true, localErrorResource = null)
+            }
+        }
+        if (!guardAcquired) return
         viewModelScope.launch {
-            backupManager.exportCurrentBackup(uri).fold(
-                onSuccess = { metadata ->
-                    _uiState.update { it.copy(isBusy = false, localErrorResource = null) }
-                    emit(R.string.backup_export_success)
-                },
-                onFailure = { error -> fail(error, cloud = false) }
-            )
+            try {
+                backupManager.exportCurrentBackup(uri).fold(
+                    onSuccess = { metadata ->
+                        _uiState.update { it.copy(isBusy = false, localErrorResource = null) }
+                        emit(R.string.backup_export_success)
+                    },
+                    onFailure = { error -> fail(error, cloud = false) }
+                )
+            } finally {
+                _uiState.update { it.copy(isBusy = false) }
+            }
         }
     }
 
     fun importBackup(uri: Uri) {
-        if (_uiState.value.isBusy) return
-        _uiState.update { it.copy(isBusy = true, localErrorResource = null) }
+        // Guard against duplicate concurrent backup requests from rapid taps.
+        // Atomically check-and-set the in-flight flag to prevent a TOCTOU race where two
+        // rapid taps both pass a separate check before either sets the flag.
+        var guardAcquired = false
+        _uiState.update { state ->
+            if (state.isBusy) {
+                guardAcquired = false
+                state
+            } else {
+                guardAcquired = true
+                state.copy(isBusy = true, localErrorResource = null)
+            }
+        }
+        if (!guardAcquired) return
         viewModelScope.launch {
-            backupManager.importBackup(uri).fold(
-                onSuccess = { metadata ->
-                    _uiState.update {
-                        it.copy(
-                            isBusy = false,
-                            localErrorResource = null,
-                            pendingRestore = PendingSettingsRestore(metadata.backup, RestoreBackupSource.FILE)
-                        )
-                    }
-                    emit(R.string.backup_import_ready)
-                },
-                onFailure = { error -> fail(error, cloud = false) }
-            )
+            try {
+                backupManager.importBackup(uri).fold(
+                    onSuccess = { metadata ->
+                        _uiState.update {
+                            it.copy(
+                                isBusy = false,
+                                localErrorResource = null,
+                                pendingRestore = PendingSettingsRestore(metadata.backup, RestoreBackupSource.FILE)
+                            )
+                        }
+                        emit(R.string.backup_import_ready)
+                    },
+                    onFailure = { error -> fail(error, cloud = false) }
+                )
+            } finally {
+                _uiState.update { it.copy(isBusy = false) }
+            }
         }
     }
 
     fun requestLocalRestore() {
-        if (_uiState.value.isBusy) return
-        _uiState.update { it.copy(isBusy = true, localErrorResource = null) }
+        // Guard against duplicate concurrent restore requests from rapid taps.
+        // Atomically check-and-set the in-flight flag to prevent a TOCTOU race where two
+        // rapid taps both pass a separate check before either sets the flag.
+        var guardAcquired = false
+        _uiState.update { state ->
+            if (state.isBusy) {
+                guardAcquired = false
+                state
+            } else {
+                guardAcquired = true
+                state.copy(isBusy = true, localErrorResource = null)
+            }
+        }
+        if (!guardAcquired) return
         viewModelScope.launch {
-            backupManager.loadLocalBackup().fold(
-                onSuccess = { metadata ->
-                    _uiState.update {
-                        it.copy(
-                            isBusy = false,
-                            localBackup = metadata,
-                            pendingRestore = metadata?.let { PendingSettingsRestore(it.backup, RestoreBackupSource.LOCAL) }
-                        )
-                    }
-                    if (metadata == null) emit(R.string.backup_no_local_backup)
-                },
-                onFailure = { error -> fail(error, cloud = false) }
-            )
+            try {
+                backupManager.loadLocalBackup().fold(
+                    onSuccess = { metadata ->
+                        _uiState.update {
+                            it.copy(
+                                isBusy = false,
+                                localBackup = metadata,
+                                pendingRestore = metadata?.let { PendingSettingsRestore(it.backup, RestoreBackupSource.LOCAL) }
+                            )
+                        }
+                        if (metadata == null) emit(R.string.backup_no_local_backup)
+                    },
+                    onFailure = { error -> fail(error, cloud = false) }
+                )
+            } finally {
+                _uiState.update { it.copy(isBusy = false) }
+            }
         }
     }
 
     fun requestCloudRestore() {
-        if (_uiState.value.isBusy) return
+        // Guard against duplicate concurrent restore requests from rapid taps.
+        // Atomically check-and-set the in-flight flag to prevent a TOCTOU race where two
+        // rapid taps both pass a separate check before either sets the flag.
+        var guardAcquired = false
+        _uiState.update { state ->
+            if (state.isBusy) {
+                guardAcquired = false
+                state
+            } else {
+                guardAcquired = true
+                state.copy(isBusy = true, cloudStatus = CloudBackupUiStatus.SYNCING, cloudErrorResource = null)
+            }
+        }
+        if (!guardAcquired) return
         if (!prepareCloudAction()) return
-        _uiState.update { it.copy(isBusy = true, cloudStatus = CloudBackupUiStatus.SYNCING, cloudErrorResource = null) }
         viewModelScope.launch {
-            backupManager.loadCloudBackup().fold(
-                onSuccess = { remote ->
-                    if (remote == null) {
-                        _uiState.update { it.copy(isBusy = false, cloudStatus = CloudBackupUiStatus.NO_BACKUP, cloudBackupExists = false) }
-                        emit(R.string.backup_no_cloud_backup)
-                    } else {
-                        _uiState.update {
-                            it.copy(
-                                isBusy = false,
-                                cloudStatus = CloudBackupUiStatus.READY,
-                                cloudBackupExists = true,
-                                cloudBackupTimestamp = remote.backup.timestamp,
-                                cloudBackupVersion = remote.backup.version,
-                                pendingRestore = PendingSettingsRestore(
-                                    backup = remote.backup,
-                                    source = RestoreBackupSource.CLOUD,
-                                    userId = remote.userId,
-                                    cloudRevision = remote.updatedAt
+            try {
+                backupManager.loadCloudBackup().fold(
+                    onSuccess = { remote ->
+                        if (remote == null) {
+                            _uiState.update { it.copy(isBusy = false, cloudStatus = CloudBackupUiStatus.NO_BACKUP, cloudBackupExists = false) }
+                            emit(R.string.backup_no_cloud_backup)
+                        } else {
+                            _uiState.update {
+                                it.copy(
+                                    isBusy = false,
+                                    cloudStatus = CloudBackupUiStatus.READY,
+                                    cloudBackupExists = true,
+                                    cloudBackupTimestamp = remote.backup.timestamp,
+                                    cloudBackupVersion = remote.backup.version,
+                                    pendingRestore = PendingSettingsRestore(
+                                        backup = remote.backup,
+                                        source = RestoreBackupSource.CLOUD,
+                                        userId = remote.userId,
+                                        cloudRevision = remote.updatedAt
+                                    )
                                 )
-                            )
+                            }
                         }
-                    }
-                },
-                onFailure = { error -> fail(error, cloud = true) }
-            )
+                    },
+                    onFailure = { error -> fail(error, cloud = true) }
+                )
+            } finally {
+                _uiState.update { it.copy(isBusy = false) }
+            }
         }
     }
 
     fun confirmRestore() {
         val pending = _uiState.value.pendingRestore ?: return
-        if (_uiState.value.isBusy) return
+        // Guard against duplicate concurrent restore requests from rapid taps.
+        // Atomically check-and-set the in-flight flag to prevent a TOCTOU race where two
+        // rapid taps both pass a separate check before either sets the flag.
+        var guardAcquired = false
+        _uiState.update { state ->
+            if (state.isBusy) {
+                guardAcquired = false
+                state
+            } else {
+                guardAcquired = true
+                state.copy(isBusy = true, localErrorResource = null)
+            }
+        }
+        if (!guardAcquired) return
         val cloudRestore = if (pending.source == RestoreBackupSource.CLOUD) {
             val userId = pending.userId
             if (userId == null) {
@@ -244,21 +337,24 @@ class SettingsBackupViewModel @Inject constructor(
             }
             userId to cloudRevision
         } else null
-        _uiState.update { it.copy(isBusy = true, localErrorResource = null) }
         viewModelScope.launch {
-            val result = if (cloudRestore == null) {
-                backupManager.restoreLocalBackup(pending.backup)
-            } else {
-                backupManager.restoreCloudBackup(cloudRestore.first, pending.backup, cloudRestore.second)
+            try {
+                val result = if (cloudRestore == null) {
+                    backupManager.restoreLocalBackup(pending.backup)
+                } else {
+                    backupManager.restoreCloudBackup(cloudRestore.first, pending.backup, cloudRestore.second)
+                }
+                result.fold(
+                    onSuccess = {
+                        _uiState.update { it.copy(isBusy = false, pendingRestore = null, localErrorResource = null) }
+                        if (pending.source == RestoreBackupSource.CLOUD) refresh() else refreshLocalMetadata()
+                        emit(R.string.backup_restore_success)
+                    },
+                    onFailure = { error -> fail(error, cloud = pending.source == RestoreBackupSource.CLOUD) }
+                )
+            } finally {
+                _uiState.update { it.copy(isBusy = false) }
             }
-            result.fold(
-                onSuccess = {
-                    _uiState.update { it.copy(isBusy = false, pendingRestore = null, localErrorResource = null) }
-                    if (pending.source == RestoreBackupSource.CLOUD) refresh() else refreshLocalMetadata()
-                    emit(R.string.backup_restore_success)
-                },
-                onFailure = { error -> fail(error, cloud = pending.source == RestoreBackupSource.CLOUD) }
-            )
         }
     }
 
@@ -267,47 +363,79 @@ class SettingsBackupViewModel @Inject constructor(
     }
 
     fun backupNowToCloud() {
-        if (_uiState.value.isBusy) return
+        // Guard against duplicate concurrent backup requests from rapid taps.
+        // Atomically check-and-set the in-flight flag to prevent a TOCTOU race where two
+        // rapid taps both pass a separate check before either sets the flag.
+        var guardAcquired = false
+        _uiState.update { state ->
+            if (state.isBusy) {
+                guardAcquired = false
+                state
+            } else {
+                guardAcquired = true
+                state.copy(isBusy = true, cloudStatus = CloudBackupUiStatus.SYNCING, cloudErrorResource = null)
+            }
+        }
+        if (!guardAcquired) return
         if (!prepareCloudAction()) return
-        _uiState.update { it.copy(isBusy = true, cloudStatus = CloudBackupUiStatus.SYNCING, cloudErrorResource = null) }
         viewModelScope.launch {
-            backupManager.uploadCurrentSettingsToCloud().fold(
-                onSuccess = { backup ->
-                    val userId = backupManager.currentUserId()
-                    _uiState.update {
-                        it.copy(
-                            isBusy = false,
-                            cloudStatus = CloudBackupUiStatus.READY,
-                            cloudBackupExists = true,
-                            cloudBackupTimestamp = backup.timestamp,
-                            cloudBackupVersion = backup.version,
-                            lastSuccessfulSyncAt = userId?.let(backupManager::lastSuccessfulSyncAt),
-                            conflict = null,
-                            cloudErrorResource = null
-                        )
-                    }
-                    refreshLocalMetadata()
-                    emit(R.string.backup_cloud_created)
-                },
-                onFailure = { error -> fail(error, cloud = true) }
-            )
+            try {
+                backupManager.uploadCurrentSettingsToCloud().fold(
+                    onSuccess = { backup ->
+                        val userId = backupManager.currentUserId()
+                        _uiState.update {
+                            it.copy(
+                                isBusy = false,
+                                cloudStatus = CloudBackupUiStatus.READY,
+                                cloudBackupExists = true,
+                                cloudBackupTimestamp = backup.timestamp,
+                                cloudBackupVersion = backup.version,
+                                lastSuccessfulSyncAt = userId?.let(backupManager::lastSuccessfulSyncAt),
+                                conflict = null,
+                                cloudErrorResource = null
+                            )
+                        }
+                        refreshLocalMetadata()
+                        emit(R.string.backup_cloud_created)
+                    },
+                    onFailure = { error -> fail(error, cloud = true) }
+                )
+            } finally {
+                _uiState.update { it.copy(isBusy = false) }
+            }
         }
     }
 
     fun syncNow() {
-        if (_uiState.value.isBusy) return
-        if (!prepareCloudAction()) return
-        _uiState.update { it.copy(isBusy = true, cloudStatus = CloudBackupUiStatus.SYNCING, cloudErrorResource = null) }
-        viewModelScope.launch {
-            val current = _uiState.value
-            if (current.mode != BackupDestinationMode.CLOUD) {
-                _uiState.update { it.copy(isBusy = false) }
-                return@launch
+        // Guard against duplicate concurrent sync requests from rapid taps.
+        // Atomically check-and-set the in-flight flag to prevent a TOCTOU race where two
+        // rapid taps both pass a separate check before either sets the flag.
+        var guardAcquired = false
+        _uiState.update { state ->
+            if (state.isBusy) {
+                guardAcquired = false
+                state
+            } else {
+                guardAcquired = true
+                state.copy(isBusy = true, cloudStatus = CloudBackupUiStatus.SYNCING, cloudErrorResource = null)
             }
-            backupManager.syncCloudSettings().fold(
-                onSuccess = { outcome -> applySyncOutcome(outcome, showSuccess = true) },
-                onFailure = { error -> fail(error, cloud = true) }
-            )
+        }
+        if (!guardAcquired) return
+        if (!prepareCloudAction()) return
+        viewModelScope.launch {
+            try {
+                val current = _uiState.value
+                if (current.mode != BackupDestinationMode.CLOUD) {
+                    _uiState.update { it.copy(isBusy = false) }
+                    return@launch
+                }
+                backupManager.syncCloudSettings().fold(
+                    onSuccess = { outcome -> applySyncOutcome(outcome, showSuccess = true) },
+                    onFailure = { error -> fail(error, cloud = true) }
+                )
+            } finally {
+                _uiState.update { it.copy(isBusy = false) }
+            }
         }
     }
 
@@ -322,13 +450,30 @@ class SettingsBackupViewModel @Inject constructor(
 
     fun resolveConflict(useCloudCopy: Boolean) {
         val conflict = _uiState.value.conflict ?: return
-        if (_uiState.value.isBusy || (useCloudCopy && conflict.cloudBackup == null)) return
-        _uiState.update { it.copy(isBusy = true, cloudStatus = CloudBackupUiStatus.SYNCING) }
+        if (useCloudCopy && conflict.cloudBackup == null) return
+        // Guard against duplicate concurrent conflict-resolution requests from rapid taps.
+        // Atomically check-and-set the in-flight flag to prevent a TOCTOU race where two
+        // rapid taps both pass a separate check before either sets the flag.
+        var guardAcquired = false
+        _uiState.update { state ->
+            if (state.isBusy) {
+                guardAcquired = false
+                state
+            } else {
+                guardAcquired = true
+                state.copy(isBusy = true, cloudStatus = CloudBackupUiStatus.SYNCING)
+            }
+        }
+        if (!guardAcquired) return
         viewModelScope.launch {
-            backupManager.resolveCloudConflict(conflict, useCloudCopy).fold(
-                onSuccess = { outcome -> applySyncOutcome(outcome, showSuccess = true) },
-                onFailure = { error -> fail(error, cloud = true) }
-            )
+            try {
+                backupManager.resolveCloudConflict(conflict, useCloudCopy).fold(
+                    onSuccess = { outcome -> applySyncOutcome(outcome, showSuccess = true) },
+                    onFailure = { error -> fail(error, cloud = true) }
+                )
+            } finally {
+                _uiState.update { it.copy(isBusy = false) }
+            }
         }
     }
 
