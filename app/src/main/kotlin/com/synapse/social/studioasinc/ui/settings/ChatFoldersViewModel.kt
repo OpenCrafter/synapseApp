@@ -14,6 +14,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 
 sealed class FolderSaveStatus {
@@ -44,8 +45,25 @@ class ChatFoldersViewModel @Inject constructor(
     private val reorderFoldersGuard = AtomicBoolean(false)
     private val removeFolderGuard = AtomicBoolean(false)
 
+    // Reference counter tracking how many folder write operations are in flight. _isSaving
+    // reflects whether ANY operation is in flight and is only cleared once the counter reaches
+    // zero, so one method's finally cannot prematurely clear the loading state while another
+    // operation is still running.
+    private val inFlightCount = AtomicInteger(0)
+
     init {
         loadFolders()
+    }
+
+    private fun enterWrite(guard: AtomicBoolean): Boolean {
+        return guard.compareAndSet(false, true).also { if (it) inFlightCount.incrementAndGet() }
+    }
+
+    private fun exitWrite(guard: AtomicBoolean) {
+        if (inFlightCount.decrementAndGet() == 0) {
+            _isSaving.value = false
+        }
+        guard.set(false)
     }
 
     private fun loadFolders() {
@@ -65,7 +83,7 @@ class ChatFoldersViewModel @Inject constructor(
     fun addFolder(name: String) {
         viewModelScope.launch {
             // Guard against duplicate concurrent add-folder requests from rapid taps.
-            if (!addFolderGuard.compareAndSet(false, true)) return@launch
+            if (!enterWrite(addFolderGuard)) return@launch
             val newFolder = ChatFolder(
                 id = UUID.randomUUID().toString(),
                 name = name
@@ -82,15 +100,14 @@ class ChatFoldersViewModel @Inject constructor(
                 _chatFolders.value = _chatFolders.value.filter { it.id != newFolder.id }
                 _saveStatus.value = FolderSaveStatus.Failure(e.message ?: "Failed to save folder")
             } finally {
-                _isSaving.value = false
-                addFolderGuard.set(false)
+                exitWrite(addFolderGuard)
             }
         }
     }
 
     fun renameFolder(folderId: String, newName: String) {
         viewModelScope.launch {
-            if (!renameFolderGuard.compareAndSet(false, true)) return@launch
+            if (!enterWrite(renameFolderGuard)) return@launch
             val originalFolder = _chatFolders.value.firstOrNull { it.id == folderId } ?: return@launch
             val originalName = originalFolder.name
             try {
@@ -105,15 +122,14 @@ class ChatFoldersViewModel @Inject constructor(
                 _chatFolders.value = _chatFolders.value.map { if (it.id == folderId) it.copy(name = originalName) else it }
                 _saveStatus.value = FolderSaveStatus.Failure(e.message ?: "Failed to rename folder")
             } finally {
-                _isSaving.value = false
-                renameFolderGuard.set(false)
+                exitWrite(renameFolderGuard)
             }
         }
     }
 
     fun reorderFolders(from: Int, to: Int) {
         viewModelScope.launch {
-            if (!reorderFoldersGuard.compareAndSet(false, true)) return@launch
+            if (!enterWrite(reorderFoldersGuard)) return@launch
             val originalList = _chatFolders.value.toMutableList()
             try {
                 _isSaving.value = true
@@ -127,15 +143,14 @@ class ChatFoldersViewModel @Inject constructor(
                 _chatFolders.value = originalList
                 _saveStatus.value = FolderSaveStatus.Failure(e.message ?: "Failed to save folder order")
             } finally {
-                _isSaving.value = false
-                reorderFoldersGuard.set(false)
+                exitWrite(reorderFoldersGuard)
             }
         }
     }
 
     fun removeFolder(folderId: String) {
         viewModelScope.launch {
-            if (!removeFolderGuard.compareAndSet(false, true)) return@launch
+            if (!enterWrite(removeFolderGuard)) return@launch
             val originalList = _chatFolders.value.toMutableList()
             try {
                 _isSaving.value = true
@@ -148,8 +163,7 @@ class ChatFoldersViewModel @Inject constructor(
                 _chatFolders.value = originalList
                 _saveStatus.value = FolderSaveStatus.Failure(e.message ?: "Failed to remove folder")
             } finally {
-                _isSaving.value = false
-                removeFolderGuard.set(false)
+                exitWrite(removeFolderGuard)
             }
         }
     }
