@@ -23,6 +23,7 @@ class AppearanceViewModel @Inject constructor(
     private val _appearanceSettings = MutableStateFlow(AppearanceSettings())
     val appearanceSettings: StateFlow<AppearanceSettings> = _appearanceSettings.asStateFlow()
 
+    @Volatile
     private var settingsLoaded = false
 
     private val _selectedFontDisplayName = MutableStateFlow("Product Sans")
