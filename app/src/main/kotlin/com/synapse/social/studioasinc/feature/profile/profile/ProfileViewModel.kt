@@ -795,8 +795,10 @@ class ProfileViewModel @Inject constructor(
     fun reportUser(reportedUserId: String, reason: String) {
         // Guard against duplicate concurrent report requests from rapid taps.
         if (_state.value.reportUserLoading) return
+        // Mark busy synchronously before launching to prevent TOCTOU race: a rapid second
+        // tap could otherwise pass the guard before the flag is raised.
+        _state.update { it.copy(reportUserLoading = true, reportUserSuccess = false, reportUserError = null) }
         viewModelScope.launch {
-            _state.update { it.copy(reportUserLoading = true, reportUserSuccess = false, reportUserError = null) }
             reportUserUseCase(_state.value.currentUserId, reportedUserId, reason).collect { result ->
                 if (result.isSuccess) {
                     _state.update { it.copy(reportUserLoading = false, reportUserSuccess = true) }
