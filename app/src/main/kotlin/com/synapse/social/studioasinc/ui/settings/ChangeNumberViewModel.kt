@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 @HiltViewModel
@@ -20,6 +21,11 @@ class ChangeNumberViewModel @Inject constructor(
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
+    // Atomic in-flight guard preventing rapid-tap duplicate phone-change requests.
+    // compareAndSet closes the TOCTOU window where two rapid taps both observe
+    // _isLoading == false before either one sets the flag.
+    private val isUpdatingGuard = AtomicBoolean(false)
 
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
@@ -46,21 +52,27 @@ class ChangeNumberViewModel @Inject constructor(
             _error.value = "Phone number is too short"
             return
         }
-        if (_isLoading.value) return
+        // Atomic in-flight guard: prevent rapid-tap duplicate phone-change requests.
+        // compareAndSet closes the TOCTOU window where two rapid taps both see
+        // _isLoading == false before either one sets the flag.
+        if (!isUpdatingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         _error.value = null
         _isSuccess.value = false
 
         viewModelScope.launch {
-            val result = authRepository.updatePhoneNumber(phone)
+            try {
+                val result = authRepository.updatePhoneNumber(phone)
 
-            if (result.isSuccess) {
-                _isSuccess.value = true
-            } else {
-                _error.value = result.exceptionOrNull()?.message ?: "Failed to update phone number"
+                if (result.isSuccess) {
+                    _isSuccess.value = true
+                } else {
+                    _error.value = result.exceptionOrNull()?.message ?: "Failed to update phone number"
+                }
+            } finally {
+                _isLoading.value = false
+                isUpdatingGuard.set(false)
             }
-
-            _isLoading.value = false
         }
     }
 }
