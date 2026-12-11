@@ -179,7 +179,8 @@ class MainActivity : AppCompatActivity() {
                         navController = navController,
                         startDestination = startDestination,
                         reelUploadManager = reelUploadManager,
-                        postAuthDestination = viewModel::postAuthDestination
+                        postAuthDestination = viewModel::postAuthDestination,
+                        editProfileRepository = editProfileRepository
                     )
 
                     val isAtHome = currentDestination?.hasRoute<AppDestination.Home>() == true
