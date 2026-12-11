@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 @HiltViewModel
@@ -26,6 +27,16 @@ class AccountSettingsViewModel @Inject constructor(
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
+    // Per-method atomic in-flight guards: independent account operations are never blocked by
+    // each other, and each guard is released even if viewModelScope is cancelled before the
+    // coroutine body runs (which would otherwise leak the guard at true).
+    private val toggleSecurityNotificationsGuard = AtomicBoolean(false)
+    private val connectSocialAccountGuard = AtomicBoolean(false)
+    private val disconnectSocialAccountGuard = AtomicBoolean(false)
+    private val changeEmailGuard = AtomicBoolean(false)
+    private val changePasswordGuard = AtomicBoolean(false)
+    private val deleteAccountGuard = AtomicBoolean(false)
 
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
@@ -57,20 +68,24 @@ class AccountSettingsViewModel @Inject constructor(
     }
 
     fun toggleSecurityNotifications(enabled: Boolean) {
-        if (_isLoading.value) return
-        _isLoading.value = true
         viewModelScope.launch {
-            // Optimistic update
-            _securityNotificationsEnabled.value = enabled
+            if (!toggleSecurityNotificationsGuard.compareAndSet(false, true)) return@launch
+            try {
+                _isLoading.value = true
+                // Optimistic update
+                _securityNotificationsEnabled.value = enabled
 
-            val result = accountRepository.setSecurityNotificationsEnabled(enabled)
-            result.onFailure { e ->
-                // Revert on failure
-                _securityNotificationsEnabled.value = !enabled
-                android.util.Log.e("AccountSettingsViewModel", "Failed to update security notifications", e)
-                _error.value = "Failed to update security notifications"
+                val result = accountRepository.setSecurityNotificationsEnabled(enabled)
+                result.onFailure { e ->
+                    // Revert on failure
+                    _securityNotificationsEnabled.value = !enabled
+                    android.util.Log.e("AccountSettingsViewModel", "Failed to update security notifications", e)
+                    _error.value = "Failed to update security notifications"
+                }
+            } finally {
+                _isLoading.value = false
+                toggleSecurityNotificationsGuard.set(false)
             }
-            _isLoading.value = false
         }
     }
 
@@ -96,38 +111,46 @@ class AccountSettingsViewModel @Inject constructor(
     }
 
     fun connectSocialAccount(provider: SocialProvider) {
-        if (_isLoading.value) return
-        _isLoading.value = true
         viewModelScope.launch {
-            _error.value = null
+            if (!connectSocialAccountGuard.compareAndSet(false, true)) return@launch
+            try {
+                _isLoading.value = true
+                _error.value = null
 
-            accountRepository.linkIdentity(provider)
-                .onSuccess {
-                    loadLinkedAccounts()
-                }
-                .onFailure { e ->
-                    android.util.Log.e("AccountSettingsViewModel", "Failed to connect $provider", e)
-                    _error.value = "Failed to connect ${provider.displayName}: ${e.message}"
-                    _isLoading.value = false
-                }
+                accountRepository.linkIdentity(provider)
+                    .onSuccess {
+                        loadLinkedAccounts()
+                    }
+                    .onFailure { e ->
+                        android.util.Log.e("AccountSettingsViewModel", "Failed to connect $provider", e)
+                        _error.value = "Failed to connect ${provider.displayName}: ${e.message}"
+                    }
+            } finally {
+                _isLoading.value = false
+                connectSocialAccountGuard.set(false)
+            }
         }
     }
 
     fun disconnectSocialAccount(provider: SocialProvider) {
-        if (_isLoading.value) return
-        _isLoading.value = true
         viewModelScope.launch {
-            _error.value = null
+            if (!disconnectSocialAccountGuard.compareAndSet(false, true)) return@launch
+            try {
+                _isLoading.value = true
+                _error.value = null
 
-            accountRepository.unlinkIdentity(provider)
-                .onSuccess {
-                    loadLinkedAccounts()
-                }
-                .onFailure { e ->
-                    android.util.Log.e("AccountSettingsViewModel", "Failed to disconnect $provider", e)
-                    _error.value = "Failed to disconnect ${provider.displayName}: ${e.message}"
-                    _isLoading.value = false
-                }
+                accountRepository.unlinkIdentity(provider)
+                    .onSuccess {
+                        loadLinkedAccounts()
+                    }
+                    .onFailure { e ->
+                        android.util.Log.e("AccountSettingsViewModel", "Failed to disconnect $provider", e)
+                        _error.value = "Failed to disconnect ${provider.displayName}: ${e.message}"
+                    }
+            } finally {
+                _isLoading.value = false
+                disconnectSocialAccountGuard.set(false)
+            }
         }
     }
 
@@ -141,55 +164,54 @@ class AccountSettingsViewModel @Inject constructor(
     }
 
     fun changeEmail(newEmail: String, password: String) {
-        if (_isLoading.value) return
-        _isLoading.value = true
         viewModelScope.launch {
-            _error.value = null
+            if (!changeEmailGuard.compareAndSet(false, true)) return@launch
+            try {
+                _isLoading.value = true
+                _error.value = null
 
-            if (!isValidEmail(newEmail)) {
-                _error.value = "Invalid email format"
-                _isLoading.value = false
-                return@launch
-            }
-
-            if (password.isBlank()) {
-                _error.value = "Password is required"
-                _isLoading.value = false
-                return@launch
-            }
-
-            val currentEmail = authRepository.getCurrentUserEmail()
-            if (currentEmail == null) {
-                _error.value = "User email not found. Please sign in again."
-                _isLoading.value = false
-                return@launch
-            }
-
-            // Verify password by re-authenticating
-            authRepository.signIn(currentEmail, password)
-                .onSuccess {
-                    android.util.Log.d("AccountSettingsViewModel", "Password verified, initiating email change")
-                    accountRepository.changeEmail(newEmail)
-                        .onSuccess {
-                            _showChangeEmailDialog.value = false
-                            _isLoading.value = false
-                        }
-                        .onFailure { e ->
-                            android.util.Log.e("AccountSettingsViewModel", "Failed to change email", e)
-                            _error.value = "Failed to change email: ${e.message}"
-                            _isLoading.value = false
-                        }
+                if (!isValidEmail(newEmail)) {
+                    _error.value = "Invalid email format"
+                    return@launch
                 }
-                .onFailure { e ->
-                    android.util.Log.e("AccountSettingsViewModel", "Failed to verify password", e)
-                    if (e?.message?.contains("invalid", ignoreCase = true) == true ||
-                        e?.message?.contains("credential", ignoreCase = true) == true) {
-                        _error.value = "Incorrect password"
-                    } else {
-                        _error.value = "Failed to verify password: ${e?.message}"
+
+                if (password.isBlank()) {
+                    _error.value = "Password is required"
+                    return@launch
+                }
+
+                val currentEmail = authRepository.getCurrentUserEmail()
+                if (currentEmail == null) {
+                    _error.value = "User email not found. Please sign in again."
+                    return@launch
+                }
+
+                // Verify password by re-authenticating
+                authRepository.signIn(currentEmail, password)
+                    .onSuccess {
+                        android.util.Log.d("AccountSettingsViewModel", "Password verified, initiating email change")
+                        accountRepository.changeEmail(newEmail)
+                            .onSuccess {
+                                _showChangeEmailDialog.value = false
+                            }
+                            .onFailure { e ->
+                                android.util.Log.e("AccountSettingsViewModel", "Failed to change email", e)
+                                _error.value = "Failed to change email: ${e.message}"
+                            }
                     }
-                    _isLoading.value = false
-                }
+                    .onFailure { e ->
+                        android.util.Log.e("AccountSettingsViewModel", "Failed to verify password", e)
+                        if (e?.message?.contains("invalid", ignoreCase = true) == true ||
+                            e?.message?.contains("credential", ignoreCase = true) == true) {
+                            _error.value = "Incorrect password"
+                        } else {
+                            _error.value = "Failed to verify password: ${e?.message}"
+                        }
+                    }
+            } finally {
+                _isLoading.value = false
+                changeEmailGuard.set(false)
+            }
         }
     }
 
@@ -203,61 +225,59 @@ class AccountSettingsViewModel @Inject constructor(
     }
 
     fun changePassword(currentPassword: String, newPassword: String, confirmPassword: String) {
-        if (_isLoading.value) return
-        _isLoading.value = true
         viewModelScope.launch {
-            _error.value = null
+            if (!changePasswordGuard.compareAndSet(false, true)) return@launch
+            try {
+                _isLoading.value = true
+                _error.value = null
 
-            if (currentPassword.isBlank()) {
-                _error.value = "Current password is required"
-                _isLoading.value = false
-                return@launch
-            }
-
-            if (newPassword.length < 8) {
-                _error.value = "New password must be at least 8 characters"
-                _isLoading.value = false
-                return@launch
-            }
-
-            if (newPassword != confirmPassword) {
-                _error.value = "Passwords do not match"
-                _isLoading.value = false
-                return@launch
-            }
-
-            val email = authRepository.getCurrentUserEmail()
-            if (email == null) {
-                _error.value = "User email not found. Please sign in again."
-                _isLoading.value = false
-                return@launch
-            }
-
-            // Verify current password
-            authRepository.signIn(email, currentPassword)
-                .onSuccess {
-                    authRepository.updatePassword(newPassword, "")
-                        .onSuccess {
-                            android.util.Log.d("AccountSettingsViewModel", "Password changed successfully")
-                            _showChangePasswordDialog.value = false
-                            _isLoading.value = false
-                        }
-                        .onFailure { e ->
-                            android.util.Log.e("AccountSettingsViewModel", "Failed to change password", e)
-                            _error.value = "Failed to change password: ${e.message}"
-                            _isLoading.value = false
-                        }
+                if (currentPassword.isBlank()) {
+                    _error.value = "Current password is required"
+                    return@launch
                 }
-                .onFailure { e ->
-                    android.util.Log.e("AccountSettingsViewModel", "Failed to verify password", e)
-                    if (e.message?.contains("invalid", ignoreCase = true) == true ||
-                        e.message?.contains("credential", ignoreCase = true) == true) {
-                        _error.value = "Incorrect current password"
-                    } else {
-                        _error.value = "Failed to verify password: ${e?.message}"
+
+                if (newPassword.length < 8) {
+                    _error.value = "New password must be at least 8 characters"
+                    return@launch
+                }
+
+                if (newPassword != confirmPassword) {
+                    _error.value = "Passwords do not match"
+                    return@launch
+                }
+
+                val email = authRepository.getCurrentUserEmail()
+                if (email == null) {
+                    _error.value = "User email not found. Please sign in again."
+                    return@launch
+                }
+
+                // Verify current password
+                authRepository.signIn(email, currentPassword)
+                    .onSuccess {
+                        authRepository.updatePassword(newPassword, currentPassword)
+                            .onSuccess {
+                                android.util.Log.d("AccountSettingsViewModel", "Password changed successfully")
+                                _showChangePasswordDialog.value = false
+                            }
+                            .onFailure { e ->
+                                android.util.Log.e("AccountSettingsViewModel", "Failed to change password", e)
+                                _error.value = "Failed to change password: ${e.message}"
+                            }
                     }
-                    _isLoading.value = false
-                }
+                    .onFailure { e ->
+                        android.util.Log.e("AccountSettingsViewModel", "Failed to verify password", e)
+                        if (e.message?.contains("invalid", ignoreCase = true) == true ||
+                            e.message?.contains("credential", ignoreCase = true) == true) {
+                            _error.value = "Incorrect current password"
+                        } else {
+                            _error.value = "Failed to verify password: ${e?.message}"
+                        }
+                    }
+            } finally {
+                _isLoading.value = false
+                changePasswordGuard.set(false)
+            }
         }
     }
 
@@ -281,29 +301,31 @@ class AccountSettingsViewModel @Inject constructor(
     }
 
     fun deleteAccount(confirmationText: String) {
-        if (_isLoading.value) return
-        _isLoading.value = true
         viewModelScope.launch {
-            _error.value = null
+            if (!deleteAccountGuard.compareAndSet(false, true)) return@launch
+            try {
+                _isLoading.value = true
+                _error.value = null
 
-            if (confirmationText != DELETE_ACCOUNT_CONFIRMATION) {
-                _error.value = "Please type the exact confirmation phrase"
+                if (confirmationText != DELETE_ACCOUNT_CONFIRMATION) {
+                    _error.value = "Please type the exact confirmation phrase"
+                    return@launch
+                }
+
+                android.util.Log.d("AccountSettingsViewModel", "Deleting account")
+
+                accountRepository.deleteAccount()
+                    .onSuccess {
+                        _showDeleteAccountDialog.value = false
+                    }
+                    .onFailure { e ->
+                        android.util.Log.e("AccountSettingsViewModel", "Failed to delete account", e)
+                        _error.value = "Failed to delete account: ${e.message}"
+                    }
+            } finally {
                 _isLoading.value = false
-                return@launch
+                deleteAccountGuard.set(false)
             }
-
-            android.util.Log.d("AccountSettingsViewModel", "Deleting account")
-
-            accountRepository.deleteAccount()
-                .onSuccess {
-                    _showDeleteAccountDialog.value = false
-                    _isLoading.value = false
-                }
-                .onFailure { e ->
-                    android.util.Log.e("AccountSettingsViewModel", "Failed to delete account", e)
-                    _error.value = "Failed to delete account: ${e.message}"
-                    _isLoading.value = false
-                }
         }
     }
 
