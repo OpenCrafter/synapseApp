@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 @HiltViewModel
@@ -37,6 +38,14 @@ class BusinessPlatformViewModel @Inject constructor(
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
+    // Per-method atomic in-flight guards preventing rapid-tap duplicate business platform
+    // operations. Each method has its own guard so unrelated operations are not blocked by
+    // each other. Guards are checked inside viewModelScope.launch so a cancelled scope never
+    // leaks a guard.
+    private val switchToBusinessAccountGuard = AtomicBoolean(false)
+    private val toggleMonetizationGuard = AtomicBoolean(false)
+    private val applyForVerificationGuard = AtomicBoolean(false)
 
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
@@ -83,12 +92,11 @@ class BusinessPlatformViewModel @Inject constructor(
     }
 
     fun switchToBusinessAccount() {
-        // Guard against duplicate concurrent account-type switch requests from rapid taps.
-        if (_isLoading.value) return
-        _isLoading.value = true
         viewModelScope.launch {
+            if (!switchToBusinessAccountGuard.compareAndSet(false, true)) return@launch
             var reloading = false
             try {
+                _isLoading.value = true
                 val userId = authRepository.getCurrentUserId() ?: return@launch
 
                 businessRepository.createBusinessAccount(userId)
@@ -108,17 +116,17 @@ class BusinessPlatformViewModel @Inject constructor(
                 if (!reloading) {
                     _isLoading.value = false
                 }
+                switchToBusinessAccountGuard.set(false)
             }
         }
     }
 
     fun toggleMonetization(enabled: Boolean) {
-        // Guard against duplicate concurrent monetization toggle requests from rapid taps.
-        if (_isLoading.value) return
-        _isLoading.value = true
         viewModelScope.launch {
+            if (!toggleMonetizationGuard.compareAndSet(false, true)) return@launch
             var reloading = false
             try {
+                _isLoading.value = true
                 val userId = authRepository.getCurrentUserId() ?: return@launch
 
                 businessRepository.updateMonetization(userId, enabled)
@@ -138,16 +146,16 @@ class BusinessPlatformViewModel @Inject constructor(
                 if (!reloading) {
                     _isLoading.value = false
                 }
+                toggleMonetizationGuard.set(false)
             }
         }
     }
 
     fun applyForVerification() {
-        // Guard against duplicate concurrent verification-apply requests from rapid taps.
-        if (_isLoading.value) return
-        _isLoading.value = true
         viewModelScope.launch {
-             try {
+            if (!applyForVerificationGuard.compareAndSet(false, true)) return@launch
+            try {
+                _isLoading.value = true
                 val userId = authRepository.getCurrentUserId() ?: return@launch
 
                 businessRepository.applyForVerification(userId)
@@ -160,6 +168,7 @@ class BusinessPlatformViewModel @Inject constructor(
             } catch (e: Exception) {
                 _error.value = "Failed to apply for verification: ${e.message}"
             } finally {
+                applyForVerificationGuard.set(false)
                 _isLoading.value = false
             }
         }
