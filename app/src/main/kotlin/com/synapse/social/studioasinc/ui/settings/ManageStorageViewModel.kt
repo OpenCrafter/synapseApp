@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 @HiltViewModel
@@ -33,6 +34,14 @@ class ManageStorageViewModel @Inject constructor(
 
     private val _isLoading = MutableStateFlow(true)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
+    // Per-method atomic in-flight guards preventing rapid-tap duplicate storage operations.
+    // Each method has its own guard so unrelated operations are not blocked by each other.
+    // Guards are checked inside viewModelScope.launch so a cancelled scope never leaks a guard.
+    private val clearEntireCacheGuard = AtomicBoolean(false)
+    private val deleteLargeFileGuard = AtomicBoolean(false)
+    private val setKeepMediaDaysGuard = AtomicBoolean(false)
+    private val setMaxCacheSizeGBGuard = AtomicBoolean(false)
 
     private val _keepMediaDays = MutableStateFlow(7)
     val keepMediaDays: StateFlow<Int> = _keepMediaDays.asStateFlow()
@@ -78,11 +87,10 @@ class ManageStorageViewModel @Inject constructor(
     }
 
     fun clearEntireCache() {
-        // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
-        _isLoading.value = true
         viewModelScope.launch {
+            if (!clearEntireCacheGuard.compareAndSet(false, true)) return@launch
             try {
+                _isLoading.value = true
                 settingsRepository.clearCache()
                 mediaCache.clear()
                 refreshStorageData()
@@ -90,17 +98,17 @@ class ManageStorageViewModel @Inject constructor(
                 android.util.Log.e("ManageStorageViewModel", "Error clearing cache", e)
                 _error.value = e.message ?: "Failed to clear cache"
             } finally {
+                clearEntireCacheGuard.set(false)
                 _isLoading.value = false
             }
         }
     }
 
     fun deleteLargeFile(fileId: String) {
-        // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
-        _isLoading.value = true
         viewModelScope.launch {
+            if (!deleteLargeFileGuard.compareAndSet(false, true)) return@launch
             try {
+                _isLoading.value = true
                 withContext(Dispatchers.IO) {
                     // Delete using direct File and clear from MediaCache if it matches
                     val file = File(fileId)
@@ -117,38 +125,39 @@ class ManageStorageViewModel @Inject constructor(
                 android.util.Log.e("ManageStorageViewModel", "Error deleting large file", e)
                 _error.value = e.message ?: "Failed to delete file"
             } finally {
+                deleteLargeFileGuard.set(false)
                 _isLoading.value = false
             }
         }
     }
 
     fun setKeepMediaDays(days: Int) {
-        // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
-        _isLoading.value = true
         viewModelScope.launch {
+            if (!setKeepMediaDaysGuard.compareAndSet(false, true)) return@launch
             try {
+                _isLoading.value = true
                 settingsRepository.setKeepMediaDays(days)
             } catch (e: Exception) {
                 android.util.Log.e("ManageStorageViewModel", "Error setting keep media days", e)
                 _error.value = e.message ?: "Failed to set keep media days"
             } finally {
+                setKeepMediaDaysGuard.set(false)
                 _isLoading.value = false
             }
         }
     }
 
     fun setMaxCacheSizeGB(gb: Int) {
-        // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
-        _isLoading.value = true
         viewModelScope.launch {
+            if (!setMaxCacheSizeGBGuard.compareAndSet(false, true)) return@launch
             try {
+                _isLoading.value = true
                 settingsRepository.setMaxCacheSizeGB(gb)
             } catch (e: Exception) {
                 android.util.Log.e("ManageStorageViewModel", "Error setting max cache size", e)
                 _error.value = e.message ?: "Failed to set max cache size"
             } finally {
+                setMaxCacheSizeGBGuard.set(false)
                 _isLoading.value = false
             }
         }
