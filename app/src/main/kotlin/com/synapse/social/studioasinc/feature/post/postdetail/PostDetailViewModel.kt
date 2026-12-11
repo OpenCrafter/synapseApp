@@ -201,7 +201,7 @@ class PostDetailViewModel @Inject constructor(
                 // optimistic update and revert are based on the latest state, not a stale snapshot
                 // taken before the guard. A concurrent refreshComments() could otherwise update the
                 // post between the snapshot and the optimistic write.
-                val currentPost = _uiState.value.post ?: return
+                val currentPost = _uiState.value.post ?: return@launch
                 val currentReaction = currentPost.userReaction
                 val isRemoving = currentReaction == reactionType
                 val newReaction = if (isRemoving) null else reactionType
