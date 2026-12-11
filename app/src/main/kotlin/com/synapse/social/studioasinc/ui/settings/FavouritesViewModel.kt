@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * ViewModel for the Favourites settings screen.
@@ -42,6 +43,12 @@ class FavouritesViewModel @Inject constructor(
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
 
+    // Per-method atomic in-flight guards preventing rapid-tap duplicate favourites-toggle requests.
+    // Each method has its own guard so unrelated operations are not blocked by each other.
+    // Guards are checked inside viewModelScope.launch so a cancelled scope never leaks a guard.
+    private val toggleShowFavouritesInChatListGuard = AtomicBoolean(false)
+    private val toggleShowFavouriteBadgeGuard = AtomicBoolean(false)
+
     init {
         loadFavouritesSettings()
     }
@@ -70,10 +77,9 @@ class FavouritesViewModel @Inject constructor(
     }
 
     fun toggleShowFavouritesInChatList() {
-        // Guard against duplicate concurrent favourites-toggle requests from rapid taps.
-        if (_isLoading.value) return
-        _isLoading.value = true
         viewModelScope.launch {
+            if (!toggleShowFavouritesInChatListGuard.compareAndSet(false, true)) return@launch
+            _isLoading.value = true
             _error.value = null
             try {
                 val current = _showFavouritesInChatList.value
@@ -88,15 +94,16 @@ class FavouritesViewModel @Inject constructor(
                 _error.value = "Failed to update show favourites in chat list"
                 Log.e("FavouritesViewModel", "Failed to update show favourites in chat list", e)
                 _isLoading.value = false
+            } finally {
+                toggleShowFavouritesInChatListGuard.set(false)
             }
         }
     }
 
     fun toggleShowFavouriteBadge() {
-        // Guard against duplicate concurrent favourites-badge toggle requests from rapid taps.
-        if (_isLoading.value) return
-        _isLoading.value = true
         viewModelScope.launch {
+            if (!toggleShowFavouriteBadgeGuard.compareAndSet(false, true)) return@launch
+            _isLoading.value = true
             _error.value = null
             try {
                 val current = _showFavouriteBadge.value
@@ -107,6 +114,8 @@ class FavouritesViewModel @Inject constructor(
                 _error.value = "Failed to update show favourite badge"
                 Log.e("FavouritesViewModel", "Failed to update show favourite badge", e)
                 _isLoading.value = false
+            } finally {
+                toggleShowFavouriteBadgeGuard.set(false)
             }
         }
     }
