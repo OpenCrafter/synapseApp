@@ -77,6 +77,11 @@ class AuthViewModel @Inject constructor(
     // attempts. compareAndSet closes the TOCTOU window.
     private val isResettingPassword = AtomicBoolean(false)
 
+    // Atomic in-flight guard for Google ID token sign-in requests, preventing rapid-tap duplicate
+    // sign-in attempts. compareAndSet closes the TOCTOU window where two rapid taps both observe
+    // the flag as false before either one sets it.
+    private val isHandlingGoogleIdToken = AtomicBoolean(false)
+
     fun onEmailChanged(email: String) {
         val isValid = validateEmailUseCase(email) is ValidationResult.Valid
         _uiState.value = AuthInputHelper.handleEmailChanged(_uiState.value, email, isValid)
@@ -361,20 +366,27 @@ class AuthViewModel @Inject constructor(
     }
 
     fun handleGoogleIdToken(idToken: String) {
+        // Atomic guard against duplicate concurrent Google ID token sign-in requests from rapid taps.
+        if (!isHandlingGoogleIdToken.compareAndSet(false, true)) return
+
         viewModelScope.launch {
-            _uiState.value = AuthInputHelper.handleGoogleIdTokenLoading(_uiState.value)
-            
-            signInWithGoogleIdTokenUseCase(idToken).fold(
-                onSuccess = {
-                    _navigationEvent.emit(AuthNavigationEvent.NavigateToMain)
-                },
-                onFailure = { error ->
-                    _uiState.value = AuthInputHelper.handleGoogleIdTokenFailure(
-                        _uiState.value,
-                        error.message ?: "Google Sign-In failed"
-                    )
-                }
-            )
+            try {
+                _uiState.value = AuthInputHelper.handleGoogleIdTokenLoading(_uiState.value)
+                
+                signInWithGoogleIdTokenUseCase(idToken).fold(
+                    onSuccess = {
+                        _navigationEvent.emit(AuthNavigationEvent.NavigateToMain)
+                    },
+                    onFailure = { error ->
+                        _uiState.value = AuthInputHelper.handleGoogleIdTokenFailure(
+                            _uiState.value,
+                            error.message ?: "Google Sign-In failed"
+                        )
+                    }
+                )
+            } finally {
+                isHandlingGoogleIdToken.set(false)
+            }
         }
     }
     
