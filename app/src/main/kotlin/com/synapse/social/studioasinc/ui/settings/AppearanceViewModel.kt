@@ -70,6 +70,11 @@ class AppearanceViewModel @Inject constructor(
     }
 
     fun setThemeMode(mode: ThemeMode) {
+        // Guard against redundant same-state theme-mode writes.
+        // Only apply once settings have been loaded to avoid dropping
+        // user intent during the initialization window.
+        if (settingsLoaded && _appearanceSettings.value.themeMode == mode) return
+
         // Guard against duplicate concurrent theme-mode writes from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
