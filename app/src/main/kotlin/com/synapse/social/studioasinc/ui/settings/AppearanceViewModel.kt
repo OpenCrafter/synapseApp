@@ -183,6 +183,11 @@ class AppearanceViewModel @Inject constructor(
     fun getFontScalePreviewText(scale: FontScale): String = scale.displayName()
 
     fun setPostViewStyle(style: PostViewStyle) {
+        // Guard against redundant same-state post-view-style writes.
+        // Only apply once settings have been loaded to avoid dropping
+        // user intent during the initialization window.
+        if (settingsLoaded && _appearanceSettings.value.postViewStyle == style) return
+
         // Guard against duplicate concurrent post-view-style writes from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
