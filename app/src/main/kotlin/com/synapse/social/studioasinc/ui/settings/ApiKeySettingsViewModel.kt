@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 
 sealed class AddApiKeyStatus {
@@ -32,6 +34,21 @@ class ApiKeySettingsViewModel @Inject constructor(
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
+    // Per-method atomic in-flight guards: independent API-key operations are never blocked by
+    // each other, and each guard is released even if viewModelScope is cancelled before the
+    // coroutine body runs (which would otherwise leak the guard at true).
+    private val addApiKeyGuard = AtomicBoolean(false)
+    private val deleteApiKeyGuard = AtomicBoolean(false)
+    private val updatePreferredProviderGuard = AtomicBoolean(false)
+    private val updateFallbackSettingGuard = AtomicBoolean(false)
+    private val updateCustomModelGuard = AtomicBoolean(false)
+
+    // Reference counter tracking how many API-key write operations are in flight. _isLoading
+    // reflects whether ANY operation is in flight and is only cleared once the counter reaches
+    // zero, so one method's finally cannot prematurely clear the loading state while another
+    // operation is still running.
+    private val inFlightCount = AtomicInteger(0)
 
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
@@ -60,6 +77,17 @@ class ApiKeySettingsViewModel @Inject constructor(
         }
     }
 
+    private fun enterWrite(guard: AtomicBoolean): Boolean {
+        return guard.compareAndSet(false, true).also { if (it) inFlightCount.incrementAndGet() }
+    }
+
+    private fun exitWrite(guard: AtomicBoolean) {
+        if (inFlightCount.decrementAndGet() == 0) {
+            _isLoading.value = false
+        }
+        guard.set(false)
+    }
+
     fun addApiKey(provider: String, keyName: String?, apiKey: String, usageLimit: Int?) {
         if (apiKey.isBlank()) {
             _error.value = "API Key cannot be empty"
@@ -73,13 +101,14 @@ class ApiKeySettingsViewModel @Inject constructor(
             return
         }
 
-        if (_isLoading.value) return
-        _isLoading.value = true
-        _error.value = null
-        _addApiKeyStatus.value = AddApiKeyStatus.Adding
-
         viewModelScope.launch {
+            // Guard against duplicate concurrent add-api-key requests from rapid taps.
+            if (!enterWrite(addApiKeyGuard)) return@launch
             try {
+                _isLoading.value = true
+                _error.value = null
+                _addApiKeyStatus.value = AddApiKeyStatus.Adding
+
                 val result = apiKeySettingsService.storeApiKey(provider, apiKey, keyName, usageLimit)
                 if (result.isSuccess) {
                     _apiKeys.value = apiKeySettingsService.getUserApiKeys()
@@ -94,7 +123,7 @@ class ApiKeySettingsViewModel @Inject constructor(
                 _error.value = msg
                 _addApiKeyStatus.value = AddApiKeyStatus.Failure(msg)
             } finally {
-                _isLoading.value = false
+                exitWrite(addApiKeyGuard)
             }
         }
     }
@@ -106,15 +135,15 @@ class ApiKeySettingsViewModel @Inject constructor(
     fun deleteApiKey(keyId: String, onResult: (Boolean) -> Unit) {
         // Guard against concurrent invocations (e.g. rapid double-tap): multiple in-flight
         // deletes would each refresh _apiKeys and could leave it in an inconsistent state.
-        if (_isLoading.value) {
-            onResult(false)
-            return
-        }
-        _isLoading.value = true
-        _error.value = null
-
         viewModelScope.launch {
+            if (!enterWrite(deleteApiKeyGuard)) {
+                onResult(false)
+                return@launch
+            }
             try {
+                _isLoading.value = true
+                _error.value = null
+
                 val result = apiKeySettingsService.deleteApiKey(keyId)
                 if (result.isSuccess) {
                     _apiKeys.value = apiKeySettingsService.getUserApiKeys()
@@ -127,58 +156,58 @@ class ApiKeySettingsViewModel @Inject constructor(
                 _error.value = "An error occurred while deleting API key"
                 onResult(false)
             } finally {
-                _isLoading.value = false
+                exitWrite(deleteApiKeyGuard)
             }
         }
     }
 
     fun updatePreferredProvider(provider: String) {
-        if (_isLoading.value) return
-        _isLoading.value = true
-        _error.value = null
-
         viewModelScope.launch {
+            if (!enterWrite(updatePreferredProviderGuard)) return@launch
             try {
+                _isLoading.value = true
+                _error.value = null
+
                 apiKeySettingsService.updatePreferredProvider(provider)
                 _providerSettings.value = apiKeySettingsService.getProviderSettings()
             } catch (e: Exception) {
                  _error.value = "Failed to update preferred provider"
             } finally {
-                _isLoading.value = false
+                exitWrite(updatePreferredProviderGuard)
             }
         }
     }
 
     fun updateFallbackSetting(fallbackToPlatform: Boolean) {
-        if (_isLoading.value) return
-        _isLoading.value = true
-        _error.value = null
-
         viewModelScope.launch {
+            if (!enterWrite(updateFallbackSettingGuard)) return@launch
             try {
+                _isLoading.value = true
+                _error.value = null
+
                 apiKeySettingsService.updateFallbackSetting(fallbackToPlatform)
                 _providerSettings.value = apiKeySettingsService.getProviderSettings()
-             } catch (e: Exception) {
+            } catch (e: Exception) {
                  _error.value = "Failed to update fallback setting"
-             } finally {
-                 _isLoading.value = false
-             }
+            } finally {
+                exitWrite(updateFallbackSettingGuard)
+            }
         }
     }
 
     fun updateCustomModel(model: String?) {
-        if (_isLoading.value) return
-        _isLoading.value = true
-        _error.value = null
-
         viewModelScope.launch {
+            if (!enterWrite(updateCustomModelGuard)) return@launch
             try {
+                _isLoading.value = true
+                _error.value = null
+
                 apiKeySettingsService.updateCustomModel(model)
                 _providerSettings.value = apiKeySettingsService.getProviderSettings()
             } catch (e: Exception) {
-                _error.value = "Failed to update custom model"
+                 _error.value = "Failed to update custom model"
             } finally {
-                _isLoading.value = false
+                exitWrite(updateCustomModelGuard)
             }
         }
     }
