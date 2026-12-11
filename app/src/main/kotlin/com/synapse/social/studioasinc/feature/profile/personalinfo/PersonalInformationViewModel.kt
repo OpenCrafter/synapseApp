@@ -18,6 +18,7 @@ import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 @HiltViewModel
@@ -30,6 +31,9 @@ class PersonalInformationViewModel @Inject constructor(
 
     private val _navigationEvents = MutableSharedFlow<PersonalInformationNavigation>()
     val navigationEvents: SharedFlow<PersonalInformationNavigation> = _navigationEvents.asSharedFlow()
+
+    // Atomic in-flight guard preventing rapid-tap duplicate profile save requests (TOCTOU).
+    private val _isSavingGuard = AtomicBoolean(false)
 
     init {
         loadProfile()
@@ -113,16 +117,17 @@ class PersonalInformationViewModel @Inject constructor(
 
     private fun saveProfile() {
         val state = _uiState.value
-        if (!state.hasChanges || state.isSaving) return
+        if (!state.hasChanges || !_isSavingGuard.compareAndSet(false, true)) return
 
         // Mark saving synchronously before launching so a near-simultaneous second tap cannot
-        // pass the guard before the flag is raised (TOCTOU).
+        // pass the guard before the flag is raised (atomic TOCTOU).
         _uiState.update { it.copy(isSaving = true, error = null) }
 
         viewModelScope.launch {
             val userId = repository.getCurrentUserId()
             if (userId == null) {
                 _uiState.update { it.copy(isSaving = false, error = "User not logged in") }
+                _isSavingGuard.set(false)
                 return@launch
             }
 
@@ -152,10 +157,12 @@ class PersonalInformationViewModel @Inject constructor(
             result.fold(
                 onSuccess = {
                     _uiState.update { it.copy(isSaving = false, hasChanges = false, saveSuccess = true) }
+                    _isSavingGuard.set(false)
                     _navigationEvents.emit(PersonalInformationNavigation.NavigateBack)
                 },
                 onFailure = { error ->
                     _uiState.update { it.copy(isSaving = false, error = error.message ?: "Failed to save personal information") }
+                    _isSavingGuard.set(false)
                 }
             )
         }
