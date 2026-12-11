@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 data class LockProfileUiState(
@@ -43,6 +44,8 @@ class LockProfileViewModel @Inject constructor(
 
     private var currentUserId: String? = null
     private var persistedIsPrivate: Boolean = false
+    private val respondToRequestGuard = AtomicBoolean(false)
+    private val saveGuard = AtomicBoolean(false)
 
     init {
         loadCurrentProfile()
@@ -82,19 +85,26 @@ class LockProfileViewModel @Inject constructor(
     }
 
     fun respondToRequest(requesterUid: String, accept: Boolean) {
-        if (_uiState.value.respondingToRequestId != null) return
+        // Guard against duplicate concurrent respond-to-request calls from rapid taps.
+        // Atomically check-and-set the in-flight flag to prevent a TOCTOU race where two
+        // rapid taps both pass a separate check before either sets the flag.
+        if (!respondToRequestGuard.compareAndSet(false, true)) return
         _uiState.value = _uiState.value.copy(respondingToRequestId = requesterUid, requestsError = null)
 
         viewModelScope.launch {
-            respondToFollowRequestUseCase(requesterUid, accept).onSuccess {
-                _uiState.update { state ->
-                    state.copy(
-                        followRequests = state.followRequests.filterNot { it.requesterId == requesterUid },
-                        respondingToRequestId = null
-                    )
+            try {
+                respondToFollowRequestUseCase(requesterUid, accept).onSuccess {
+                    _uiState.update { state ->
+                        state.copy(
+                            followRequests = state.followRequests.filterNot { it.requesterId == requesterUid },
+                            respondingToRequestId = null
+                        )
+                    }
+                }.onFailure { error ->
+                    _uiState.update { it.copy(respondingToRequestId = null, requestsError = error.message) }
                 }
-            }.onFailure { error ->
-                _uiState.update { it.copy(respondingToRequestId = null, requestsError = error.message) }
+            } finally {
+                respondToRequestGuard.set(false)
             }
         }
     }
@@ -110,18 +120,25 @@ class LockProfileViewModel @Inject constructor(
             _uiState.update { it.copy(error = "User not logged in") }
             return
         }
-        if (_uiState.value.isLoading) return
+        // Guard against duplicate concurrent save calls from rapid taps.
+        // Atomically check-and-set the in-flight flag to prevent a TOCTOU race where two
+        // rapid taps both pass a separate check before either sets the flag.
+        if (!saveGuard.compareAndSet(false, true)) return
         val isLocked = _uiState.value.isPrivate
         _uiState.value = _uiState.value.copy(isLoading = true)
 
         viewModelScope.launch {
-            lockProfileUseCase(userId, isLocked).collect { result ->
-                result.onSuccess {
-                    persistedIsPrivate = isLocked
-                    _uiState.update { it.copy(isLoading = false, isSaved = true) }
-                }.onFailure { error ->
-                    _uiState.update { it.copy(isPrivate = persistedIsPrivate, isLoading = false, error = error.message) }
+            try {
+                lockProfileUseCase(userId, isLocked).collect { result ->
+                    result.onSuccess {
+                        persistedIsPrivate = isLocked
+                        _uiState.update { it.copy(isLoading = false, isSaved = true) }
+                    }.onFailure { error ->
+                        _uiState.update { it.copy(isPrivate = persistedIsPrivate, isLoading = false, error = error.message) }
+                    }
                 }
+            } finally {
+                saveGuard.set(false)
             }
         }
     }
