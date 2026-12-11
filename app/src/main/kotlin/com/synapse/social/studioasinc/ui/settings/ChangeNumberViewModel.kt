@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 @HiltViewModel
@@ -26,6 +27,11 @@ class ChangeNumberViewModel @Inject constructor(
 
     private val _isSuccess = MutableStateFlow(false)
     val isSuccess: StateFlow<Boolean> = _isSuccess.asStateFlow()
+
+    // Atomic in-flight guard for updatePhoneNumber(): closes the TOCTOU window where two rapid taps
+    // both observe _isLoading == false before the flag is raised, and guarantees the guard is always
+    // released (even on coroutine cancellation) so it never sticks permanently.
+    private val updatePhoneNumberGuard = AtomicBoolean(false)
 
     fun updatePhoneNumberInput(input: String) {
         _phoneNumber.value = input
@@ -47,20 +53,24 @@ class ChangeNumberViewModel @Inject constructor(
             return
         }
         if (_isLoading.value) return
+        if (!updatePhoneNumberGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         _error.value = null
         _isSuccess.value = false
 
         viewModelScope.launch {
-            val result = authRepository.updatePhoneNumber(phone)
+            try {
+                val result = authRepository.updatePhoneNumber(phone)
 
-            if (result.isSuccess) {
-                _isSuccess.value = true
-            } else {
-                _error.value = result.exceptionOrNull()?.message ?: "Failed to update phone number"
+                if (result.isSuccess) {
+                    _isSuccess.value = true
+                } else {
+                    _error.value = result.exceptionOrNull()?.message ?: "Failed to update phone number"
+                }
+            } finally {
+                _isLoading.value = false
+                updatePhoneNumberGuard.set(false)
             }
-
-            _isLoading.value = false
         }
     }
 }
