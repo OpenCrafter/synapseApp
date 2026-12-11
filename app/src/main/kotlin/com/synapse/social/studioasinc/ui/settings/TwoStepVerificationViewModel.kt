@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * View model for the Two-Step Verification placeholder screen.
@@ -31,6 +32,10 @@ class TwoStepVerificationViewModel @Inject constructor(
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
+    // Atomic in-flight guard so rapid taps cannot launch duplicate two-factor setup requests.
+    // Released in finally across all success, error, and early-return paths.
+    private val setupTwoFactorGuard = AtomicBoolean(false)
 
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
@@ -53,11 +58,11 @@ class TwoStepVerificationViewModel @Inject constructor(
     }
 
     fun setupTwoFactor() {
-        if (_isLoading.value) return
-        _isLoading.value = true
         _error.value = null
         viewModelScope.launch {
+            if (!setupTwoFactorGuard.compareAndSet(false, true)) return@launch
             try {
+                _isLoading.value = true
                 settingsRepository.setTwoFactorEnabled(true)
                 Log.d("TwoStepVerificationViewModel", "Two-factor authentication enabled")
             } catch (e: Exception) {
@@ -65,6 +70,7 @@ class TwoStepVerificationViewModel @Inject constructor(
                 _error.value = "Failed to enable two-factor authentication"
             } finally {
                 _isLoading.value = false
+                setupTwoFactorGuard.set(false)
             }
         }
     }
