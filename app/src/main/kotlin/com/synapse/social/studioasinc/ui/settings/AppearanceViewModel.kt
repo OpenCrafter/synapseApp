@@ -142,6 +142,11 @@ class AppearanceViewModel @Inject constructor(
     }
 
     fun setFontScale(scale: FontScale) {
+        // Guard against redundant same-state font-scale writes.
+        // Only apply once settings have been loaded to avoid dropping
+        // user intent during the initialization window.
+        if (settingsLoaded && _appearanceSettings.value.fontScale == scale) return
+
         // Guard against duplicate concurrent font-scale writes from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
