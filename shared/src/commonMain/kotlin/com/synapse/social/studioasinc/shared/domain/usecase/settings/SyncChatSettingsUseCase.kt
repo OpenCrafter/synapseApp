@@ -4,6 +4,7 @@ import com.synapse.social.studioasinc.shared.domain.repository.SettingsRepositor
 import com.synapse.social.studioasinc.shared.domain.model.settings.ChatListLayout
 import com.synapse.social.studioasinc.shared.domain.model.settings.ChatSwipeGesture
 import com.synapse.social.studioasinc.shared.domain.model.settings.ChatThemePreset
+import com.synapse.social.studioasinc.shared.domain.model.settings.ThemeMode
 import com.synapse.social.studioasinc.shared.domain.model.settings.WallpaperType
 import com.synapse.social.studioasinc.shared.domain.repository.AuthRepository
 import com.synapse.social.studioasinc.shared.domain.repository.UserPreferencesRepository
@@ -52,6 +53,11 @@ class SyncChatSettingsUseCase constructor(
     suspend fun updateSwipeGesture(gesture: ChatSwipeGesture): Result<Unit> {
         settingsRepository.setChatSwipeGesture(gesture)
         return syncToRemote { it.copy(chatSwipeGesture = gesture.name) }
+    }
+
+    suspend fun updateThemeMode(mode: ThemeMode): Result<Unit> {
+        settingsRepository.setThemeMode(mode)
+        return syncToRemote { it.copy(themeMode = mode.name) }
     }
 
     private suspend fun syncToRemote(update: (com.synapse.social.studioasinc.shared.domain.model.UserPreferences) -> com.synapse.social.studioasinc.shared.domain.model.UserPreferences): Result<Unit> {
