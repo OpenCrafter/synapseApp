@@ -123,6 +123,9 @@ class ManageStorageViewModel @Inject constructor(
     }
 
     fun setKeepMediaDays(days: Int) {
+        // Skip redundant repository write when already in requested state
+        // and no error is pending (so a failed write can always be retried).
+        if (_error.value == null && _keepMediaDays.value == days) return
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
@@ -139,6 +142,9 @@ class ManageStorageViewModel @Inject constructor(
     }
 
     fun setMaxCacheSizeGB(gb: Int) {
+        // Skip redundant repository write when already in requested state
+        // and no error is pending (so a failed write can always be retried).
+        if (_error.value == null && _maxCacheSizeGB.value == gb) return
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
