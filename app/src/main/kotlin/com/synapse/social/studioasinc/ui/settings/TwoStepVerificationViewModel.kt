@@ -10,6 +10,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -58,6 +59,9 @@ class TwoStepVerificationViewModel @Inject constructor(
         _error.value = null
         viewModelScope.launch {
             try {
+                // Skip redundant repository write when two-factor is already enabled.
+                val current = settingsRepository.twoFactorEnabled.first()
+                if (current) return@launch
                 settingsRepository.setTwoFactorEnabled(true)
                 Log.d("TwoStepVerificationViewModel", "Two-factor authentication enabled")
             } catch (e: Exception) {
