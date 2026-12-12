@@ -134,6 +134,9 @@ class ChatSettingsViewModel @Inject constructor(
         )
 
     fun updateChatFontScale(scale: Float) {
+        // Skip redundant repository write when the font scale is already applied.
+        // Use epsilon comparison for Float to avoid slider/serialization rounding mismatches.
+        if (_error.value == null && abs(chatFontScale.value - scale) < 1e-6f) return
         if (_isUpdatingFontScale.value) return
         _isUpdatingFontScale.value = true
         viewModelScope.launch {
@@ -154,6 +157,8 @@ class ChatSettingsViewModel @Inject constructor(
     }
 
     fun updateChatMessageCornerRadius(radius: Int) {
+        // Skip redundant repository write when the corner radius is already applied.
+        if (_error.value == null && chatMessageCornerRadius.value == radius) return
         if (_isUpdatingMessageCornerRadius.value) return
         _isUpdatingMessageCornerRadius.value = true
         viewModelScope.launch {
@@ -174,6 +179,8 @@ class ChatSettingsViewModel @Inject constructor(
     }
 
     fun updateChatThemePreset(preset: ChatThemePreset) {
+        // Skip redundant repository write when the theme preset is already applied.
+        if (_error.value == null && chatThemePreset.value == preset) return
         if (_isUpdatingThemePreset.value) return
         _isUpdatingThemePreset.value = true
         viewModelScope.launch {
@@ -194,6 +201,8 @@ class ChatSettingsViewModel @Inject constructor(
     }
 
     fun updateChatWallpaperType(type: WallpaperType) {
+        // Skip redundant repository write when the wallpaper type is already applied.
+        if (_error.value == null && chatWallpaperType.value == type) return
         if (_isUpdatingWallpaperType.value) return
         _isUpdatingWallpaperType.value = true
         viewModelScope.launch {
@@ -215,6 +224,8 @@ class ChatSettingsViewModel @Inject constructor(
 
 
     fun updateChatWallpaperValue(value: String?) {
+        // Skip redundant repository write when the wallpaper value is already applied.
+        if (_error.value == null && chatWallpaperValue.value == value) return
         if (_isUpdatingWallpaperValue.value) return
         _isUpdatingWallpaperValue.value = true
         viewModelScope.launch {
@@ -235,6 +246,9 @@ class ChatSettingsViewModel @Inject constructor(
     }
 
     fun updateChatWallpaperBlur(blur: Float) {
+        // Skip redundant repository write when the wallpaper blur is already applied.
+        // Use epsilon comparison for Float to avoid slider rounding mismatches.
+        if (_error.value == null && abs(chatWallpaperBlur.value - blur) < 1e-6f) return
         if (_isUpdatingWallpaperBlur.value) return
         _isUpdatingWallpaperBlur.value = true
         viewModelScope.launch {
@@ -255,6 +269,8 @@ class ChatSettingsViewModel @Inject constructor(
     }
 
     fun updateChatListLayout(layout: ChatListLayout) {
+        // Skip redundant repository write when the list layout is already applied.
+        if (_error.value == null && chatListLayout.value == layout) return
         if (_isUpdatingListLayout.value) return
         _isUpdatingListLayout.value = true
         viewModelScope.launch {
@@ -275,6 +291,8 @@ class ChatSettingsViewModel @Inject constructor(
     }
 
     fun updateChatSwipeGesture(gesture: ChatSwipeGesture) {
+        // Skip redundant repository write when the swipe gesture is already applied.
+        if (_error.value == null && chatSwipeGesture.value == gesture) return
         if (_isUpdatingSwipeGesture.value) return
         _isUpdatingSwipeGesture.value = true
         viewModelScope.launch {
@@ -295,12 +313,18 @@ class ChatSettingsViewModel @Inject constructor(
     }
 
     fun updateThemeMode(mode: ThemeMode) {
+        // Skip redundant repository write when the theme mode is already applied.
+        if (_error.value == null && themeMode.value == mode) return
         if (_isUpdatingThemeMode.value) return
         _isUpdatingThemeMode.value = true
         viewModelScope.launch {
             _error.value = null
             try {
-                observeChatSettingsUseCase.updateThemeMode(mode)
+                val result = syncChatSettingsUseCase.updateThemeMode(mode)
+                result.onFailure { error ->
+                    _error.value = "Failed to update theme mode"
+                    Log.e("ChatSettingsViewModel", "updateThemeMode failed", error)
+                }
             } catch (e: Exception) {
                 _error.value = "Failed to update theme mode"
                 Log.e("ChatSettingsViewModel", "updateThemeMode failed", e)
