@@ -11,6 +11,7 @@ import com.synapse.social.studioasinc.shared.domain.usecase.settings.ObserveChat
 import com.synapse.social.studioasinc.shared.domain.usecase.settings.SyncChatSettingsUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import com.synapse.social.studioasinc.shared.domain.model.settings.ThemeMode
+import kotlin.math.abs
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow

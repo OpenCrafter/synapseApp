@@ -57,7 +57,7 @@ class SyncChatSettingsUseCase constructor(
 
     suspend fun updateThemeMode(mode: ThemeMode): Result<Unit> {
         settingsRepository.setThemeMode(mode)
-        return syncToRemote { it.copy(themeMode = mode.name) }
+        return Result.success(Unit)
     }
 
     private suspend fun syncToRemote(update: (com.synapse.social.studioasinc.shared.domain.model.UserPreferences) -> com.synapse.social.studioasinc.shared.domain.model.UserPreferences): Result<Unit> {
