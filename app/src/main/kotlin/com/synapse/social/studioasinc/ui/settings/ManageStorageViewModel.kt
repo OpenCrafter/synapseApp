@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 @HiltViewModel
@@ -45,6 +46,10 @@ class ManageStorageViewModel @Inject constructor(
     // Tracks whether the repository has emitted at least once, so same-value guards
     // only skip after authoritative data is loaded (not against hardcoded defaults).
     private var _repositorySynced = false
+
+    // Per-method atomic in-flight guards preventing rapid-tap duplicate storage writes.
+    private val setKeepMediaDaysGuard = AtomicBoolean(false)
+    private val setMaxCacheSizeGBGuard = AtomicBoolean(false)
 
     fun clearError() {
         _error.value = null
@@ -132,16 +137,16 @@ class ManageStorageViewModel @Inject constructor(
         // Only skip after the repository has synced at least once, to avoid
         // dropping legitimate writes against hardcoded in-memory defaults.
         if (_error.value == null && _repositorySynced && _keepMediaDays.value == days) return
-        // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
-        _isLoading.value = true
         viewModelScope.launch {
+            if (!setKeepMediaDaysGuard.compareAndSet(false, true)) return@launch
             try {
+                _isLoading.value = true
                 settingsRepository.setKeepMediaDays(days)
             } catch (e: Exception) {
                 android.util.Log.e("ManageStorageViewModel", "Error setting keep media days", e)
                 _error.value = e.message ?: "Failed to set keep media days"
             } finally {
+                setKeepMediaDaysGuard.set(false)
                 _isLoading.value = false
             }
         }
@@ -153,16 +158,16 @@ class ManageStorageViewModel @Inject constructor(
         // Only skip after the repository has synced at least once, to avoid
         // dropping legitimate writes against hardcoded in-memory defaults.
         if (_error.value == null && _repositorySynced && _maxCacheSizeGB.value == gb) return
-        // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
-        _isLoading.value = true
         viewModelScope.launch {
+            if (!setMaxCacheSizeGBGuard.compareAndSet(false, true)) return@launch
             try {
+                _isLoading.value = true
                 settingsRepository.setMaxCacheSizeGB(gb)
             } catch (e: Exception) {
                 android.util.Log.e("ManageStorageViewModel", "Error setting max cache size", e)
                 _error.value = e.message ?: "Failed to set max cache size"
             } finally {
+                setMaxCacheSizeGBGuard.set(false)
                 _isLoading.value = false
             }
         }
