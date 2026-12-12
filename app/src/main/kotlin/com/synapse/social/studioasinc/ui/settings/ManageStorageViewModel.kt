@@ -45,7 +45,8 @@ class ManageStorageViewModel @Inject constructor(
 
     // Tracks whether the repository has emitted at least once, so same-value guards
     // only skip after authoritative data is loaded (not against hardcoded defaults).
-    private var _repositorySynced = false
+    // @Volatile ensures visibility across coroutine and main threads.
+    private @Volatile var _repositorySynced = false
 
     // Per-method atomic in-flight guards preventing rapid-tap duplicate storage writes.
     private val setKeepMediaDaysGuard = AtomicBoolean(false)
@@ -137,10 +138,13 @@ class ManageStorageViewModel @Inject constructor(
         // Only skip after the repository has synced at least once, to avoid
         // dropping legitimate writes against hardcoded in-memory defaults.
         if (_error.value == null && _repositorySynced && _keepMediaDays.value == days) return
+        _isLoading.value = true
         viewModelScope.launch {
-            if (!setKeepMediaDaysGuard.compareAndSet(false, true)) return@launch
+            if (!setKeepMediaDaysGuard.compareAndSet(false, true)) {
+                _isLoading.value = false
+                return@launch
+            }
             try {
-                _isLoading.value = true
                 settingsRepository.setKeepMediaDays(days)
             } catch (e: Exception) {
                 android.util.Log.e("ManageStorageViewModel", "Error setting keep media days", e)
@@ -158,10 +162,13 @@ class ManageStorageViewModel @Inject constructor(
         // Only skip after the repository has synced at least once, to avoid
         // dropping legitimate writes against hardcoded in-memory defaults.
         if (_error.value == null && _repositorySynced && _maxCacheSizeGB.value == gb) return
+        _isLoading.value = true
         viewModelScope.launch {
-            if (!setMaxCacheSizeGBGuard.compareAndSet(false, true)) return@launch
+            if (!setMaxCacheSizeGBGuard.compareAndSet(false, true)) {
+                _isLoading.value = false
+                return@launch
+            }
             try {
-                _isLoading.value = true
                 settingsRepository.setMaxCacheSizeGB(gb)
             } catch (e: Exception) {
                 android.util.Log.e("ManageStorageViewModel", "Error setting max cache size", e)
