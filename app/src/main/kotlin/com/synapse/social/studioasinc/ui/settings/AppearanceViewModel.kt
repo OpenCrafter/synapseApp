@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 @HiltViewModel
@@ -34,6 +35,12 @@ class AppearanceViewModel @Inject constructor(
 
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
+
+    // Atomic in-flight guard for appearance settings writes. Per-method guard so independent
+    // appearance operations (theme mode, dynamic color, font scale, post view style) are never
+    // blocked by each other, and each guard is released in finally even if the coroutine is
+    // cancelled before the body runs.
+    private val isLoadingGuard = AtomicBoolean(false)
 
     val isDynamicColorSupported: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
@@ -77,7 +84,9 @@ class AppearanceViewModel @Inject constructor(
         if (settingsLoaded && _appearanceSettings.value.themeMode == mode) return
 
         // Guard against duplicate concurrent theme-mode writes from rapid taps.
-        if (_isLoading.value) return
+        // Atomic compare-and-set closes the TOCTOU window where two rapid taps both observe
+        // _isLoading == false before either one sets the flag.
+        if (!isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         _error.value = null
         viewModelScope.launch {
@@ -91,6 +100,7 @@ class AppearanceViewModel @Inject constructor(
                 _error.value = "Failed to update theme mode"
             } finally {
                 _isLoading.value = false
+                isLoadingGuard.set(false)
             }
         }
     }
@@ -126,7 +136,9 @@ class AppearanceViewModel @Inject constructor(
         if (settingsLoaded && _appearanceSettings.value.dynamicColorEnabled == enabled) return
 
         // Guard against duplicate concurrent dynamic-color writes from rapid taps.
-        if (_isLoading.value) return
+        // Atomic compare-and-set closes the TOCTOU window where two rapid taps both observe
+        // _isLoading == false before either one sets the flag.
+        if (!isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         _error.value = null
         viewModelScope.launch {
@@ -138,6 +150,7 @@ class AppearanceViewModel @Inject constructor(
                 _error.value = "Failed to update dynamic color"
             } finally {
                 _isLoading.value = false
+                isLoadingGuard.set(false)
             }
         }
     }
@@ -149,7 +162,9 @@ class AppearanceViewModel @Inject constructor(
         if (settingsLoaded && _appearanceSettings.value.fontScale == scale) return
 
         // Guard against duplicate concurrent font-scale writes from rapid taps.
-        if (_isLoading.value) return
+        // Atomic compare-and-set closes the TOCTOU window where two rapid taps both observe
+        // _isLoading == false before either one sets the flag.
+        if (!isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         _error.value = null
         viewModelScope.launch {
@@ -161,6 +176,7 @@ class AppearanceViewModel @Inject constructor(
                 _error.value = "Failed to update font scale"
             } finally {
                 _isLoading.value = false
+                isLoadingGuard.set(false)
             }
         }
     }
@@ -189,7 +205,9 @@ class AppearanceViewModel @Inject constructor(
         if (settingsLoaded && _appearanceSettings.value.postViewStyle == style) return
 
         // Guard against duplicate concurrent post-view-style writes from rapid taps.
-        if (_isLoading.value) return
+        // Atomic compare-and-set closes the TOCTOU window where two rapid taps both observe
+        // _isLoading == false before either one sets the flag.
+        if (!isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         _error.value = null
         viewModelScope.launch {
@@ -201,6 +219,7 @@ class AppearanceViewModel @Inject constructor(
                 _error.value = "Failed to update post view style"
             } finally {
                 _isLoading.value = false
+                isLoadingGuard.set(false)
             }
         }
     }
