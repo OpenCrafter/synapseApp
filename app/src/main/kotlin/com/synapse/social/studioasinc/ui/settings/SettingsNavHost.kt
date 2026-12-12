@@ -596,14 +596,12 @@ fun SettingsNavHost(
                 editProfileRepository?.let { repo ->
                     val userId = repo.getCurrentUserId()
                     if (userId != null) {
-                        repo.getUserProfile(userId).collect { result ->
-                            result.fold(
-                                onSuccess = { profile ->
-                                    currentRegion = profile.region ?: ""
-                                },
-                                onFailure = { }
-                            )
-                        }
+                        repo.getUserProfile(userId).first().fold(
+                            onSuccess = { profile ->
+                                currentRegion = profile.region ?: ""
+                            },
+                            onFailure = { }
+                        )
                     }
                 }
             }
