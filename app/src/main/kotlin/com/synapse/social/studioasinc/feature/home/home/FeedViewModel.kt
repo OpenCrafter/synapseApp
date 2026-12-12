@@ -513,11 +513,19 @@ class FeedViewModel @Inject constructor(
             updateState { it.copy(summaryError = "No text content to summarize.") }
             return
         }
+        // Mark summarizing synchronously before launching to prevent TOCTOU race: a rapid second tap
+        // could otherwise pass the guard before the coroutine sets the marker.
+        updateState { it.copy(isSummarizing = true, postSummary = null, summaryError = null) }
         viewModelScope.launch {
-            updateState { it.copy(isSummarizing = true, postSummary = null, summaryError = null) }
-            summarizePostUseCase(content, emptyList())
-                .onSuccess { summary -> updateState { it.copy(isSummarizing = false, postSummary = summary) } }
-                .onFailure { e -> updateState { it.copy(isSummarizing = false, summaryError = e.message ?: "Failed to summarize post.") } }
+            try {
+                summarizePostUseCase(content, emptyList())
+                    .onSuccess { summary -> updateState { it.copy(isSummarizing = false, postSummary = summary) } }
+                    .onFailure { e -> updateState { it.copy(isSummarizing = false, summaryError = e.message ?: "Failed to summarize post.") } }
+            } finally {
+                // Always reset the flag so the summarize button is not permanently disabled
+                // if the use case throws an uncaught exception.
+                updateState { it.copy(isSummarizing = false) }
+            }
         }
     }
 
