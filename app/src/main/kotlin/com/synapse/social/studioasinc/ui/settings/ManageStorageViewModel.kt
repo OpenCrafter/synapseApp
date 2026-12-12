@@ -9,6 +9,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.launch
@@ -136,7 +137,12 @@ class ManageStorageViewModel @Inject constructor(
             if (!setKeepMediaDaysGuard.compareAndSet(false, true)) return@launch
             try {
                 _isLoading.value = true
-                settingsRepository.setKeepMediaDays(days)
+                // Skip redundant repository write when the value is already current.
+                val current = settingsRepository.keepMediaDays.first()
+                if (current != days) {
+                    settingsRepository.setKeepMediaDays(days)
+                    android.util.Log.d("ManageStorageViewModel", "Keep media days set to: $days")
+                }
             } catch (e: Exception) {
                 android.util.Log.e("ManageStorageViewModel", "Error setting keep media days", e)
                 _error.value = e.message ?: "Failed to set keep media days"
@@ -152,7 +158,12 @@ class ManageStorageViewModel @Inject constructor(
             if (!setMaxCacheSizeGBGuard.compareAndSet(false, true)) return@launch
             try {
                 _isLoading.value = true
-                settingsRepository.setMaxCacheSizeGB(gb)
+                // Skip redundant repository write when the value is already current.
+                val current = settingsRepository.maxCacheSizeGB.first()
+                if (current != gb) {
+                    settingsRepository.setMaxCacheSizeGB(gb)
+                    android.util.Log.d("ManageStorageViewModel", "Max cache size set to: $gb GB")
+                }
             } catch (e: Exception) {
                 android.util.Log.e("ManageStorageViewModel", "Error setting max cache size", e)
                 _error.value = e.message ?: "Failed to set max cache size"
