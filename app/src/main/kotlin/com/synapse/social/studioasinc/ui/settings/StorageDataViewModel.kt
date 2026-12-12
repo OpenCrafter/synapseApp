@@ -69,7 +69,7 @@ class StorageDataViewModel(
         // Atomically check-and-set the in-flight flag to prevent a TOCTOU race where two
         // rapid taps both pass a separate check before either sets the flag.
         if (!mediaUploadQualityGuard.compareAndSet(false, true)) return
-        viewModelScope.launch {
+        val job = viewModelScope.launch {
             try {
                 settingsRepository.setMediaUploadQuality(quality)
             } catch (e: Exception) {
@@ -79,6 +79,8 @@ class StorageDataViewModel(
                 mediaUploadQualityGuard.set(false)
             }
         }
+        // Ensure the guard is released even if the coroutine is cancelled before its body runs.
+        job.invokeOnCompletion { mediaUploadQualityGuard.set(false) }
     }
 
     fun openMediaQualitySheet() {
@@ -94,7 +96,7 @@ class StorageDataViewModel(
         // Atomically check-and-set the in-flight flag to prevent a TOCTOU race where two
         // rapid taps both pass a separate check before either sets the flag.
         if (!useLessDataCallsGuard.compareAndSet(false, true)) return
-        viewModelScope.launch {
+        val job = viewModelScope.launch {
             clearError()
             try {
                 settingsRepository.setUseLessDataCalls(enabled)
@@ -104,6 +106,8 @@ class StorageDataViewModel(
                 useLessDataCallsGuard.set(false)
             }
         }
+        // Ensure the guard is released even if the coroutine is cancelled before its body runs.
+        job.invokeOnCompletion { useLessDataCallsGuard.set(false) }
     }
 
     fun setAutoDownloadRule(networkType: String, mediaTypes: Set<MediaType>) {
