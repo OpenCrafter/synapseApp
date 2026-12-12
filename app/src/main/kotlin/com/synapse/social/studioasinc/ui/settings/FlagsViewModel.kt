@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 @HiltViewModel
@@ -53,22 +54,29 @@ class FlagsViewModel @Inject constructor(
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
 
+    // Per-method atomic in-flight guards preventing rapid-tap duplicate settings writes.
+    // Each guard is checked inside viewModelScope.launch so a cancelled scope never leaks a guard.
+    private val navigationPlacementGuard = AtomicBoolean(false)
+    private val messageSuggestionGuard = AtomicBoolean(false)
+    private val chatAvatarDisabledGuard = AtomicBoolean(false)
+    private val chatMessagePaginationLimitGuard = AtomicBoolean(false)
+
     fun setNavigationPlacement(placement: NavigationPlacement) {
         // Skip redundant repository write when the placement is already applied
         // and no error is pending (so a failed write can always be retried).
         if (_error.value == null && navigationPlacement.value == placement) return
-        // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
-        _isLoading.value = true
-        _error.value = null
         viewModelScope.launch {
+            if (!navigationPlacementGuard.compareAndSet(false, true)) return@launch
             try {
+                _isLoading.value = true
+                _error.value = null
                 settingsRepository.setNavigationPlacement(placement)
             } catch (e: Exception) {
                 Log.e("FlagsViewModel", "Failed to update navigation placement", e)
                 _error.value = "Failed to update navigation placement"
             } finally {
                 _isLoading.value = false
+                navigationPlacementGuard.set(false)
             }
         }
     }
@@ -77,18 +85,18 @@ class FlagsViewModel @Inject constructor(
         // Skip redundant repository write when the suggestion setting is already applied
         // and no error is pending (so a failed write can always be retried).
         if (_error.value == null && messageSuggestionEnabled.value == enabled) return
-        // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
-        _isLoading.value = true
-        _error.value = null
         viewModelScope.launch {
+            if (!messageSuggestionGuard.compareAndSet(false, true)) return@launch
             try {
+                _isLoading.value = true
+                _error.value = null
                 settingsRepository.setMessageSuggestionEnabled(enabled)
             } catch (e: Exception) {
                 Log.e("FlagsViewModel", "Failed to update message suggestions", e)
                 _error.value = "Failed to update message suggestions"
             } finally {
                 _isLoading.value = false
+                messageSuggestionGuard.set(false)
             }
         }
     }
@@ -97,18 +105,18 @@ class FlagsViewModel @Inject constructor(
         // Skip redundant repository write when the avatar setting is already applied
         // and no error is pending (so a failed write can always be retried).
         if (_error.value == null && chatAvatarDisabled.value == disabled) return
-        // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
-        _isLoading.value = true
-        _error.value = null
         viewModelScope.launch {
+            if (!chatAvatarDisabledGuard.compareAndSet(false, true)) return@launch
             try {
+                _isLoading.value = true
+                _error.value = null
                 settingsRepository.setChatAvatarDisabled(disabled)
             } catch (e: Exception) {
                 Log.e("FlagsViewModel", "Failed to update chat avatar setting", e)
                 _error.value = "Failed to update chat avatar setting"
             } finally {
                 _isLoading.value = false
+                chatAvatarDisabledGuard.set(false)
             }
         }
     }
@@ -117,18 +125,18 @@ class FlagsViewModel @Inject constructor(
         // Skip redundant repository write when the pagination limit is already applied
         // and no error is pending (so a failed write can always be retried).
         if (_error.value == null && chatMessagePaginationLimit.value == limit) return
-        // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
-        _isLoading.value = true
-        _error.value = null
         viewModelScope.launch {
+            if (!chatMessagePaginationLimitGuard.compareAndSet(false, true)) return@launch
             try {
+                _isLoading.value = true
+                _error.value = null
                 settingsRepository.setChatMessagePaginationLimit(limit)
             } catch (e: Exception) {
                 Log.e("FlagsViewModel", "Failed to update message pagination limit", e)
                 _error.value = "Failed to update message pagination limit"
             } finally {
                 _isLoading.value = false
+                chatMessagePaginationLimitGuard.set(false)
             }
         }
     }
