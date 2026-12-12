@@ -126,6 +126,8 @@ class ProfileMediaViewModel @Inject constructor(
     }
 
     private fun handleAvatarCropped(uri: Uri) {
+        // Guard against rapid-tap duplicate avatar uploads: ignore a second tap while an avatar upload is in flight.
+        if (_uiState.value.avatarUploadState is UploadState.Uploading) return
         lastAvatarUri = uri
         _uiState.update { it.copy(pendingAvatarUri = uri, avatarUploadState = UploadState.Uploading()) }
 
@@ -218,6 +220,8 @@ class ProfileMediaViewModel @Inject constructor(
     }
 
     private fun handleCoverCropped(uri: Uri) {
+        // Guard against rapid-tap duplicate cover uploads: ignore a second tap while a cover upload is in flight.
+        if (_uiState.value.coverUploadState is UploadState.Uploading) return
         lastCoverUri = uri
         _uiState.update { it.copy(pendingCoverUri = uri, coverUploadState = UploadState.Uploading()) }
 
