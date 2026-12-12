@@ -40,7 +40,7 @@ sealed interface AppDestination {
     @Serializable
     data object Location : AppDestination
     @Serializable
-    data object RegionSelection : AppDestination
+    data class RegionSelection(val currentRegion: String = "") : AppDestination
     @Serializable
     data class PhotoHistory(val type: String) : AppDestination
     @Serializable

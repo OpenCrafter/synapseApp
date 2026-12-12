@@ -36,6 +36,7 @@ import java.util.Locale
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RegionSelectionScreen(
+    currentRegion: String = "",
     onBackClick: () -> Unit,
     onRegionSelected: (String) -> Unit
 ) {
@@ -124,7 +125,7 @@ fun RegionSelectionScreen(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(horizontal = Spacing.space16, vertical = Spacing.space8)
                     ) {
-                        regionListItems(filteredCountries, onRegionSelected)
+                        regionListItems(filteredCountries, currentRegion, onRegionSelected)
                     }
                 }
             } else {
@@ -132,7 +133,7 @@ fun RegionSelectionScreen(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(horizontal = Spacing.space16, vertical = Spacing.space8)
                 ) {
-                    regionListItems(filteredCountries, onRegionSelected)
+                    regionListItems(filteredCountries, currentRegion, onRegionSelected)
                 }
             }
         }
@@ -141,13 +142,14 @@ fun RegionSelectionScreen(
 
 private fun LazyListScope.regionListItems(
     countries: List<String>,
+    currentRegion: String,
     onRegionSelected: (String) -> Unit
 ) {
     itemsIndexed(countries) { index, country ->
         val shape = getRegionShapeForItem(index, countries.size)
         RegionItem(
             region = country,
-            isSelected = false,
+            isSelected = country == currentRegion,
             onRegionSelected = onRegionSelected,
             shape = shape
         )
