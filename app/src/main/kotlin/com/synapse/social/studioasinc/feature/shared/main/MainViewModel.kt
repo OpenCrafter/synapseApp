@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 @HiltViewModel
@@ -45,6 +46,9 @@ class MainViewModel @Inject constructor(
     val startDestination = _startDestination.asStateFlow()
 
     private val _sessionDismissedSuggestion = MutableStateFlow(false)
+
+    // Atomic in-flight guard preventing rapid-tap duplicate profile-pic-suggestion hide writes.
+    private val hideProfilePicSuggestionGuard = AtomicBoolean(false)
 
     val showProfilePicSuggestion: StateFlow<Boolean> = combine(
         shouldShowProfilePicSuggestionUseCase(),
@@ -71,7 +75,15 @@ class MainViewModel @Inject constructor(
         _sessionDismissedSuggestion.value = true
         if (hideAgain) {
             viewModelScope.launch {
-                settingsRepository.setHideProfilePicSuggestion(true)
+                if (!hideProfilePicSuggestionGuard.compareAndSet(false, true)) return@launch
+                try {
+                    // Skip redundant repository write when already hidden.
+                    val current = settingsRepository.hideProfilePicSuggestion.first()
+                    if (current) return@launch
+                    settingsRepository.setHideProfilePicSuggestion(true)
+                } finally {
+                    hideProfilePicSuggestionGuard.set(false)
+                }
             }
         }
     }
