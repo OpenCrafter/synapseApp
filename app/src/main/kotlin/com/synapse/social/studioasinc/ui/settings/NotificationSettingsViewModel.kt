@@ -104,6 +104,8 @@ class NotificationSettingsViewModel @Inject constructor(
     }
 
     fun toggleSoundEffects(enabled: Boolean) {
+        // Same-value early return: skip redundant DataStore write when value is already current.
+        if (soundPreferences.value.masterEnabled == enabled) return
         // Guard against duplicate concurrent sound-effects requests from rapid taps.
         if (!isSoundEffectsBusy.compareAndSet(false, true)) return
         viewModelScope.launch {
@@ -121,6 +123,8 @@ class NotificationSettingsViewModel @Inject constructor(
     }
 
     fun toggleMessageTones(enabled: Boolean) {
+        // Same-value early return: skip redundant DataStore write when value is already current.
+        if (soundPreferences.value.messageTonesEnabled == enabled) return
         // Guard against duplicate concurrent message-tones requests from rapid taps.
         if (!isMessageTonesBusy.compareAndSet(false, true)) return
         viewModelScope.launch {
@@ -138,6 +142,8 @@ class NotificationSettingsViewModel @Inject constructor(
     }
 
     fun toggleCallTones(enabled: Boolean) {
+        // Same-value early return: skip redundant DataStore write when value is already current.
+        if (soundPreferences.value.callTonesEnabled == enabled) return
         // Guard against duplicate concurrent call-tones requests from rapid taps.
         if (!isCallTonesBusy.compareAndSet(false, true)) return
         viewModelScope.launch {
@@ -155,6 +161,8 @@ class NotificationSettingsViewModel @Inject constructor(
     }
 
     fun toggleConversationTones(enabled: Boolean) {
+        // Same-value early return: skip redundant DataStore write when value is already current.
+        if (soundPreferences.value.conversationTonesEnabled == enabled) return
         // Guard against duplicate concurrent conversation-tones requests from rapid taps.
         if (!isConversationTonesBusy.compareAndSet(false, true)) return
         viewModelScope.launch {
