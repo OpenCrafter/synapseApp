@@ -207,9 +207,11 @@ class FeedViewModel @Inject constructor(
         // Guard against rapid-tap duplicate requests: ignore a second tap on the same post while its
         // reaction toggle is in flight. Other posts remain tappable.
         if (currentState.inFlightReactionIds.contains(post.id)) return
+        // Mark in flight synchronously before launching to prevent TOCTOU race: a rapid second tap
+        // could otherwise pass the guard before the coroutine sets the marker.
+        updateState { it.copy(inFlightReactionIds = it.inFlightReactionIds + post.id) }
         viewModelScope.launch {
             try {
-                updateState { it.copy(inFlightReactionIds = it.inFlightReactionIds + post.id) }
                 reactToPostUseCase(post, reactionType).collect { result ->
                     result.onSuccess { updatedPost ->
                         cacheModifiedPost(updatedPost)
