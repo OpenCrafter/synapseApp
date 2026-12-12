@@ -33,6 +33,10 @@ class PrivacyCheckupCategoryViewModel @Inject constructor(
     val isSaving: StateFlow<Boolean> = _isSaving.asStateFlow()
 
     fun setSilenceUnknownCallers(enabled: Boolean) {
+        // Skip redundant repository write when the silence-unknown-callers value is already
+        // applied. The live state flow reflects the current persisted value, so a same-value tap
+        // can be short-circuited before the in-flight guard.
+        if (silenceUnknownCallers.value == enabled) return
         // Guard against duplicate concurrent silence-unknown-callers write requests from rapid taps.
         if (_isSaving.value) return
         _isSaving.value = true
