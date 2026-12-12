@@ -136,7 +136,11 @@ class ManageStorageViewModel @Inject constructor(
             if (!setKeepMediaDaysGuard.compareAndSet(false, true)) return@launch
             try {
                 _isLoading.value = true
+                // Skip redundant repository write when the value is already current.
+                val current = settingsRepository.keepMediaDays.first()
+                if (current == days) return@launch
                 settingsRepository.setKeepMediaDays(days)
+                android.util.Log.d("ManageStorageViewModel", "Keep media days set to: $days")
             } catch (e: Exception) {
                 android.util.Log.e("ManageStorageViewModel", "Error setting keep media days", e)
                 _error.value = e.message ?: "Failed to set keep media days"
@@ -152,7 +156,11 @@ class ManageStorageViewModel @Inject constructor(
             if (!setMaxCacheSizeGBGuard.compareAndSet(false, true)) return@launch
             try {
                 _isLoading.value = true
+                // Skip redundant repository write when the value is already current.
+                val current = settingsRepository.maxCacheSizeGB.first()
+                if (current == gb) return@launch
                 settingsRepository.setMaxCacheSizeGB(gb)
+                android.util.Log.d("ManageStorageViewModel", "Max cache size set to: $gb GB")
             } catch (e: Exception) {
                 android.util.Log.e("ManageStorageViewModel", "Error setting max cache size", e)
                 _error.value = e.message ?: "Failed to set max cache size"
