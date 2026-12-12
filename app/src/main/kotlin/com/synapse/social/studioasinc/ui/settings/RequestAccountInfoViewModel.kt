@@ -56,8 +56,6 @@ class RequestAccountInfoViewModel @Inject constructor(application: Application) 
 
     /** Guards against duplicate concurrent report requests from rapid taps. */
     private val isRequestingReport = AtomicBoolean(false)
-    /** Guards against duplicate concurrent auto-report toggle requests from rapid taps. */
-    private val isTogglingAutoReport = AtomicBoolean(false)
 
     init {
         loadSettings()
@@ -107,7 +105,6 @@ class RequestAccountInfoViewModel @Inject constructor(application: Application) 
                 settingsDataStore.setChannelsReportsAutoCreate(enabled)
             } finally {
                 _uiState.value = _uiState.value.copy(isAutoReportToggling = false)
-                isTogglingAutoReport.set(false)
             }
         }
     }
