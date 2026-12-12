@@ -1,6 +1,7 @@
 package com.synapse.social.studioasinc.ui.settings
 import androidx.compose.ui.res.stringResource
 import com.synapse.social.studioasinc.R
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 import androidx.compose.animation.EnterTransition
@@ -596,12 +597,9 @@ fun SettingsNavHost(
                 editProfileRepository?.let { repo ->
                     val userId = repo.getCurrentUserId()
                     if (userId != null) {
-                        repo.getUserProfile(userId).first().fold(
-                            onSuccess = { profile ->
-                                currentRegion = profile.region ?: ""
-                            },
-                            onFailure = { }
-                        )
+                        repo.getUserProfile(userId).first().getOrNull()?.let { profile ->
+                            currentRegion = profile.region ?: ""
+                        }
                     }
                 }
             }
