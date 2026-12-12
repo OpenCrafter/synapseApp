@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
+import java.util.concurrent.atomic.AtomicBoolean
 
 sealed class AutoDownloadRuleStatus {
     object Idle : AutoDownloadRuleStatus()
@@ -33,6 +34,10 @@ class StorageDataViewModel(
     val isSavingAutoDownloadRule: StateFlow<Boolean> = _isSavingAutoDownloadRule.asStateFlow()
 
     private val _isClearingCache = MutableStateFlow(false)
+
+    // Per-method atomic in-flight guards to prevent TOCTOU races from rapid taps.
+    private val mediaUploadQualityGuard = AtomicBoolean(false)
+    private val useLessDataCallsGuard = AtomicBoolean(false)
 
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
@@ -61,18 +66,21 @@ class StorageDataViewModel(
 
     fun setMediaUploadQuality(quality: MediaUploadQuality) {
         // Guard against duplicate concurrent media-quality write requests from rapid taps.
-        if (_isLoading.value) return
-        _isLoading.value = true
-        viewModelScope.launch {
+        // Atomically check-and-set the in-flight flag to prevent a TOCTOU race where two
+        // rapid taps both pass a separate check before either sets the flag.
+        if (!mediaUploadQualityGuard.compareAndSet(false, true)) return
+        val job = viewModelScope.launch {
             try {
                 settingsRepository.setMediaUploadQuality(quality)
             } catch (e: Exception) {
                 _error.value = e.message ?: "Failed to set media upload quality"
             } finally {
                 _showMediaQualitySheet.value = false
-                _isLoading.value = false
+                mediaUploadQualityGuard.set(false)
             }
         }
+        // Ensure the guard is released even if the coroutine is cancelled before its body runs.
+        job.invokeOnCompletion { mediaUploadQualityGuard.set(false) }
     }
 
     fun openMediaQualitySheet() {
@@ -85,20 +93,21 @@ class StorageDataViewModel(
 
     fun setUseLessDataCalls(enabled: Boolean) {
         // Guard against duplicate concurrent data-saver write requests from rapid taps.
-        if (_isLoading.value) return
-        // Mark saving synchronously before launching to prevent TOCTOU race where two rapid
-        // taps both pass the guard before either sets the flag.
-        _isLoading.value = true
-        viewModelScope.launch {
+        // Atomically check-and-set the in-flight flag to prevent a TOCTOU race where two
+        // rapid taps both pass a separate check before either sets the flag.
+        if (!useLessDataCallsGuard.compareAndSet(false, true)) return
+        val job = viewModelScope.launch {
             clearError()
             try {
                 settingsRepository.setUseLessDataCalls(enabled)
             } catch (e: Exception) {
                 _error.value = e.message ?: "Failed to update data saver setting"
             } finally {
-                _isLoading.value = false
+                useLessDataCallsGuard.set(false)
             }
         }
+        // Ensure the guard is released even if the coroutine is cancelled before its body runs.
+        job.invokeOnCompletion { useLessDataCallsGuard.set(false) }
     }
 
     fun setAutoDownloadRule(networkType: String, mediaTypes: Set<MediaType>) {
