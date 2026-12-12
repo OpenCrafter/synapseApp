@@ -800,13 +800,15 @@ fun NavGraphBuilder.profileGraph(
                 com.synapse.social.studioasinc.feature.profile.editprofile.location.LocationScreen(
                     viewModel = viewModel,
                     onNavigateBack = { navController.popBackStack() },
-                    onNavigateToRegionSelection = {
-                        navController.navigate(AppDestination.RegionSelection)
+                    onNavigateToRegionSelection = { currentRegion ->
+                        navController.navigate(AppDestination.RegionSelection(currentRegion))
                     }
                 )
             }
-            composable<AppDestination.RegionSelection> {
+            composable<AppDestination.RegionSelection> { backStackEntry ->
+                val args = backStackEntry.toRoute<AppDestination.RegionSelection>()
                 RegionSelectionScreen(
+                    currentRegion = args.currentRegion,
                     onBackClick = { navController.popBackStack() },
                     onRegionSelected = { region ->
                         navController.previousBackStackEntry?.savedStateHandle?.set("selected_region", region)
