@@ -704,8 +704,8 @@ fun NavGraphBuilder.profileGraph(
                 EditProfileScreen(
                     viewModel = viewModel,
                     onNavigateBack = { navController.popBackStack() },
-                    onNavigateToRegionSelection = { _ ->
-                        navController.navigate(AppDestination.Location)
+                    onNavigateToRegionSelection = { currentRegion ->
+                        navController.navigate(AppDestination.RegionSelection(currentRegion))
                     },
                     onNavigateToProfileMedia = {
                         navController.navigate(AppDestination.ProfileMedia)
