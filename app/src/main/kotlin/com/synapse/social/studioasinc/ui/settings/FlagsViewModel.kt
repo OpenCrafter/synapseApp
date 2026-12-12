@@ -59,6 +59,9 @@ class FlagsViewModel @Inject constructor(
         _error.value = null
         viewModelScope.launch {
             try {
+                // Skip redundant repository write when the value is already current.
+                val current = settingsRepository.navigationPlacement.first()
+                if (current == placement) return@launch
                 settingsRepository.setNavigationPlacement(placement)
             } catch (e: Exception) {
                 Log.e("FlagsViewModel", "Failed to update navigation placement", e)
@@ -75,6 +78,9 @@ class FlagsViewModel @Inject constructor(
         _error.value = null
         viewModelScope.launch {
             try {
+                // Skip redundant repository write when the value is already current.
+                val current = settingsRepository.messageSuggestionEnabled.first()
+                if (current == enabled) return@launch
                 settingsRepository.setMessageSuggestionEnabled(enabled)
             } catch (e: Exception) {
                 Log.e("FlagsViewModel", "Failed to update message suggestions", e)
@@ -91,6 +97,9 @@ class FlagsViewModel @Inject constructor(
         _error.value = null
         viewModelScope.launch {
             try {
+                // Skip redundant repository write when the value is already current.
+                val current = settingsRepository.chatAvatarDisabled.first()
+                if (current == disabled) return@launch
                 settingsRepository.setChatAvatarDisabled(disabled)
             } catch (e: Exception) {
                 Log.e("FlagsViewModel", "Failed to update chat avatar setting", e)
@@ -107,6 +116,9 @@ class FlagsViewModel @Inject constructor(
         _error.value = null
         viewModelScope.launch {
             try {
+                // Skip redundant repository write when the value is already current.
+                val current = settingsRepository.chatMessagePaginationLimit.first()
+                if (current == limit) return@launch
                 settingsRepository.setChatMessagePaginationLimit(limit)
             } catch (e: Exception) {
                 Log.e("FlagsViewModel", "Failed to update message pagination limit", e)
