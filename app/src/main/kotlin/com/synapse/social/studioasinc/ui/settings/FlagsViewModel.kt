@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.synapse.social.studioasinc.data.local.database.settings.SettingsConstants
 import com.synapse.social.studioasinc.data.repository.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -14,6 +15,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 
 @HiltViewModel
@@ -49,108 +51,111 @@ class FlagsViewModel @Inject constructor(
             initialValue = SettingsConstants.DEFAULT_CHAT_MESSAGE_PAGINATION_LIMIT
         )
 
-    // AtomicInteger counter tracks in-flight operations across all setters so the
-    // loading state is only cleared when the last concurrent operation completes,
-    // avoiding the shared-boolean race where one setter resets loading mid-operation.
     private val _inFlightCount = AtomicInteger(0)
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
-    private val _error = MutableStateFlow<String?>(null)
-    val error: StateFlow<String?> = _error.asStateFlow()
+    private val _navigationPlacementError = MutableStateFlow<String?>(null)
+    private val _messageSuggestionError = MutableStateFlow<String?>(null)
+    private val _chatAvatarDisabledError = MutableStateFlow<String?>(null)
+    private val _chatMessagePaginationLimitError = MutableStateFlow<String?>(null)
 
-    // Per-method atomic in-flight guards preventing rapid-tap duplicate settings writes.
-    // Each guard is checked inside viewModelScope.launch so a cancelled scope never leaks a guard.
+    private val _pendingNavigationPlacement = AtomicReference<NavigationPlacement?>(null)
+    private val _pendingMessageSuggestion = AtomicReference<Boolean?>(null)
+    private val _pendingChatAvatarDisabled = AtomicReference<Boolean?>(null)
+    private val _pendingChatMessagePaginationLimit = AtomicReference<Int?>(null)
+
     private val navigationPlacementGuard = AtomicBoolean(false)
     private val messageSuggestionGuard = AtomicBoolean(false)
     private val chatAvatarDisabledGuard = AtomicBoolean(false)
     private val chatMessagePaginationLimitGuard = AtomicBoolean(false)
 
     fun setNavigationPlacement(placement: NavigationPlacement) {
-        // Skip redundant repository write when the placement is already applied
-        // and no error is pending (so a failed write can always be retried).
-        if (_error.value == null && navigationPlacement.value == placement) return
-        viewModelScope.launch {
-            try {
-                if (!navigationPlacementGuard.compareAndSet(false, true)) return@launch
-                _inFlightCount.incrementAndGet()
-                _isLoading.value = true
-                _error.value = null
-                settingsRepository.setNavigationPlacement(placement)
-            } catch (e: Exception) {
-                Log.e("FlagsViewModel", "Failed to update navigation placement", e)
-                _error.value = "Failed to update navigation placement"
-            } finally {
-                navigationPlacementGuard.set(false)
-                if (_inFlightCount.decrementAndGet() == 0) {
-                    _isLoading.value = false
-                }
-            }
+        if (_navigationPlacementError.value == null && navigationPlacement.value == placement) return
+        _pendingNavigationPlacement.set(placement)
+        runGuarded(
+            guard = navigationPlacementGuard,
+            pending = _pendingNavigationPlacement,
+            retry = ::setNavigationPlacement,
+            error = _navigationPlacementError,
+            tag = "FlagsViewModel",
+            errorMsg = "Failed to update navigation placement"
+        ) {
+            settingsRepository.setNavigationPlacement(placement)
         }
     }
 
     fun setMessageSuggestionEnabled(enabled: Boolean) {
-        // Skip redundant repository write when the suggestion setting is already applied
-        // and no error is pending (so a failed write can always be retried).
-        if (_error.value == null && messageSuggestionEnabled.value == enabled) return
-        viewModelScope.launch {
-            try {
-                if (!messageSuggestionGuard.compareAndSet(false, true)) return@launch
-                _inFlightCount.incrementAndGet()
-                _isLoading.value = true
-                _error.value = null
-                settingsRepository.setMessageSuggestionEnabled(enabled)
-            } catch (e: Exception) {
-                Log.e("FlagsViewModel", "Failed to update message suggestions", e)
-                _error.value = "Failed to update message suggestions"
-            } finally {
-                messageSuggestionGuard.set(false)
-                if (_inFlightCount.decrementAndGet() == 0) {
-                    _isLoading.value = false
-                }
-            }
+        if (_messageSuggestionError.value == null && messageSuggestionEnabled.value == enabled) return
+        _pendingMessageSuggestion.set(enabled)
+        runGuarded(
+            guard = messageSuggestionGuard,
+            pending = _pendingMessageSuggestion,
+            retry = ::setMessageSuggestionEnabled,
+            error = _messageSuggestionError,
+            tag = "FlagsViewModel",
+            errorMsg = "Failed to update message suggestions"
+        ) {
+            settingsRepository.setMessageSuggestionEnabled(enabled)
         }
     }
 
     fun setChatAvatarDisabled(disabled: Boolean) {
-        // Skip redundant repository write when the avatar setting is already applied
-        // and no error is pending (so a failed write can always be retried).
-        if (_error.value == null && chatAvatarDisabled.value == disabled) return
-        viewModelScope.launch {
-            try {
-                if (!chatAvatarDisabledGuard.compareAndSet(false, true)) return@launch
-                _inFlightCount.incrementAndGet()
-                _isLoading.value = true
-                _error.value = null
-                settingsRepository.setChatAvatarDisabled(disabled)
-            } catch (e: Exception) {
-                Log.e("FlagsViewModel", "Failed to update chat avatar setting", e)
-                _error.value = "Failed to update chat avatar setting"
-            } finally {
-                chatAvatarDisabledGuard.set(false)
-                if (_inFlightCount.decrementAndGet() == 0) {
-                    _isLoading.value = false
-                }
-            }
+        if (_chatAvatarDisabledError.value == null && chatAvatarDisabled.value == disabled) return
+        _pendingChatAvatarDisabled.set(disabled)
+        runGuarded(
+            guard = chatAvatarDisabledGuard,
+            pending = _pendingChatAvatarDisabled,
+            retry = ::setChatAvatarDisabled,
+            error = _chatAvatarDisabledError,
+            tag = "FlagsViewModel",
+            errorMsg = "Failed to update chat avatar setting"
+        ) {
+            settingsRepository.setChatAvatarDisabled(disabled)
         }
     }
 
     fun setChatMessagePaginationLimit(limit: Int) {
-        // Skip redundant repository write when the pagination limit is already applied
-        // and no error is pending (so a failed write can always be retried).
-        if (_error.value == null && chatMessagePaginationLimit.value == limit) return
+        if (_chatMessagePaginationLimitError.value == null && chatMessagePaginationLimit.value == limit) return
+        _pendingChatMessagePaginationLimit.set(limit)
+        runGuarded(
+            guard = chatMessagePaginationLimitGuard,
+            pending = _pendingChatMessagePaginationLimit,
+            retry = ::setChatMessagePaginationLimit,
+            error = _chatMessagePaginationLimitError,
+            tag = "FlagsViewModel",
+            errorMsg = "Failed to update message pagination limit"
+        ) {
+            settingsRepository.setChatMessagePaginationLimit(limit)
+        }
+    }
+
+    private fun <T> runGuarded(
+        guard: AtomicBoolean,
+        pending: AtomicReference<T?>,
+        retry: (T) -> Unit,
+        error: MutableStateFlow<String?>,
+        tag: String,
+        errorMsg: String,
+        action: suspend () -> Unit
+    ) {
         viewModelScope.launch {
+            val acquired = guard.compareAndSet(false, true)
+            if (!acquired) {
+                pending.getAndSet(null)?.let { retry(it) }
+                return@launch
+            }
             try {
-                if (!chatMessagePaginationLimitGuard.compareAndSet(false, true)) return@launch
                 _inFlightCount.incrementAndGet()
                 _isLoading.value = true
-                _error.value = null
-                settingsRepository.setChatMessagePaginationLimit(limit)
+                action()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                Log.e("FlagsViewModel", "Failed to update message pagination limit", e)
-                _error.value = "Failed to update message pagination limit"
+                Log.e(tag, errorMsg, e)
+                error.value = errorMsg
             } finally {
-                chatMessagePaginationLimitGuard.set(false)
+                guard.set(false)
                 if (_inFlightCount.decrementAndGet() == 0) {
                     _isLoading.value = false
                 }
@@ -159,6 +164,9 @@ class FlagsViewModel @Inject constructor(
     }
 
     fun clearError() {
-        _error.value = null
+        _navigationPlacementError.value = null
+        _messageSuggestionError.value = null
+        _chatAvatarDisabledError.value = null
+        _chatMessagePaginationLimitError.value = null
     }
 }
