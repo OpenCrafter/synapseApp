@@ -65,6 +65,9 @@ class StorageDataViewModel(
         _isLoading.value = true
         viewModelScope.launch {
             try {
+                // Skip redundant repository write when the media upload quality is already applied.
+                val current = settingsRepository.mediaUploadQuality.first()
+                if (current == quality) return@launch
                 settingsRepository.setMediaUploadQuality(quality)
             } catch (e: Exception) {
                 _error.value = e.message ?: "Failed to set media upload quality"
