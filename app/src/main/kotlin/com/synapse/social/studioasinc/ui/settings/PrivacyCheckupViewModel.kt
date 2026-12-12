@@ -57,12 +57,16 @@ class PrivacyCheckupViewModel @Inject constructor(
     }
 
     fun setSilenceUnknownCallers(enabled: Boolean) {
+        // Skip redundant repository write when the silence-unknown-callers value is already applied
+        // and no error is pending (so a failed write can always be retried).
+        if (_error.value == null && _silenceUnknownCallers.value == enabled) return
         if (_isLoading.value) return
         _isLoading.value = true
         _error.value = null
         viewModelScope.launch {
             try {
                 settingsRepository.setSilenceUnknownCallers(enabled)
+                _silenceUnknownCallers.value = enabled
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
