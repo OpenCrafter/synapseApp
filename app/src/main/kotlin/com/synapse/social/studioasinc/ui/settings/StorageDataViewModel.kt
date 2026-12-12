@@ -38,6 +38,7 @@ class StorageDataViewModel(
     // Per-method atomic in-flight guards to prevent TOCTOU races from rapid taps.
     private val mediaUploadQualityGuard = AtomicBoolean(false)
     private val useLessDataCallsGuard = AtomicBoolean(false)
+    private val setAutoDownloadRuleGuard = AtomicBoolean(false)
 
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
@@ -112,9 +113,12 @@ class StorageDataViewModel(
 
     fun setAutoDownloadRule(networkType: String, mediaTypes: Set<MediaType>) {
         // Guard against duplicate concurrent auto-download rule writes from rapid taps.
-        if (_autoDownloadRuleStatus.value == AutoDownloadRuleStatus.Saving) return
+        // Atomically check-and-set the in-flight flag to prevent a TOCTOU race where two
+        // rapid taps both pass a separate check before either sets the flag.
+        if (!setAutoDownloadRuleGuard.compareAndSet(false, true)) return
+        _isSavingAutoDownloadRule.value = true
         _autoDownloadRuleStatus.value = AutoDownloadRuleStatus.Saving
-        viewModelScope.launch {
+        val job = viewModelScope.launch {
             try {
                 settingsRepository.setAutoDownloadRule(networkType, mediaTypes)
                 _autoDownloadRuleStatus.value = AutoDownloadRuleStatus.Success(networkType)
@@ -127,8 +131,11 @@ class StorageDataViewModel(
                 if (_autoDownloadRuleStatus.value is AutoDownloadRuleStatus.Saving) {
                     _autoDownloadRuleStatus.value = AutoDownloadRuleStatus.Idle
                 }
+                setAutoDownloadRuleGuard.set(false)
             }
         }
+        // Ensure the guard is released even if the coroutine is cancelled before its body runs.
+        job.invokeOnCompletion { setAutoDownloadRuleGuard.set(false) }
     }
 
     fun clearAutoDownloadRuleStatus() {
