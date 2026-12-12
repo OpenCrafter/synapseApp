@@ -42,6 +42,10 @@ class ManageStorageViewModel @Inject constructor(
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
 
+    // Tracks whether the repository has emitted at least once, so same-value guards
+    // only skip after authoritative data is loaded (not against hardcoded defaults).
+    private var _repositorySynced = false
+
     fun clearError() {
         _error.value = null
     }
@@ -49,10 +53,10 @@ class ManageStorageViewModel @Inject constructor(
     init {
         loadData()
         settingsRepository.keepMediaDays
-            .onEach { _keepMediaDays.value = it }
+            .onEach { _keepMediaDays.value = it; _repositorySynced = true }
             .launchIn(viewModelScope)
         settingsRepository.maxCacheSizeGB
-            .onEach { _maxCacheSizeGB.value = it }
+            .onEach { _maxCacheSizeGB.value = it; _repositorySynced = true }
             .launchIn(viewModelScope)
     }
 
@@ -125,7 +129,9 @@ class ManageStorageViewModel @Inject constructor(
     fun setKeepMediaDays(days: Int) {
         // Skip redundant repository write when already in requested state
         // and no error is pending (so a failed write can always be retried).
-        if (_error.value == null && _keepMediaDays.value == days) return
+        // Only skip after the repository has synced at least once, to avoid
+        // dropping legitimate writes against hardcoded in-memory defaults.
+        if (_error.value == null && _repositorySynced && _keepMediaDays.value == days) return
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
@@ -144,7 +150,9 @@ class ManageStorageViewModel @Inject constructor(
     fun setMaxCacheSizeGB(gb: Int) {
         // Skip redundant repository write when already in requested state
         // and no error is pending (so a failed write can always be retried).
-        if (_error.value == null && _maxCacheSizeGB.value == gb) return
+        // Only skip after the repository has synced at least once, to avoid
+        // dropping legitimate writes against hardcoded in-memory defaults.
+        if (_error.value == null && _repositorySynced && _maxCacheSizeGB.value == gb) return
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
