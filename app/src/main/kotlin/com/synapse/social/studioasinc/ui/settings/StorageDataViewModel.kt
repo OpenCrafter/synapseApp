@@ -92,6 +92,9 @@ class StorageDataViewModel(
         viewModelScope.launch {
             clearError()
             try {
+                // Skip redundant repository write when the data saver setting is already applied.
+                val current = settingsRepository.useLessDataCalls.first()
+                if (current == enabled) return@launch
                 settingsRepository.setUseLessDataCalls(enabled)
             } catch (e: Exception) {
                 _error.value = e.message ?: "Failed to update data saver setting"
