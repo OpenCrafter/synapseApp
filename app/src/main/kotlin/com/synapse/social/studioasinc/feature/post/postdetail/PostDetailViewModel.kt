@@ -552,8 +552,11 @@ class PostDetailViewModel @Inject constructor(
         // first report is in flight.
         if (_uiState.value.isReporting) return
 
+        // Mark in flight synchronously before launching so a near-simultaneous second tap cannot
+        // pass the guard before the coroutine sets the flag (TOCTOU). Mirrors deletePost()/blockUser().
+        _uiState.update { it.copy(reportPostSuccess = false, reportPostError = null, isReporting = true) }
+
         viewModelScope.launch {
-            _uiState.update { it.copy(reportPostSuccess = false, reportPostError = null, isReporting = true) }
             val result = reportRepository.createReport(postId, reason, null)
             if (result.isSuccess) {
                 _uiState.update { it.copy(reportPostSuccess = true) }
