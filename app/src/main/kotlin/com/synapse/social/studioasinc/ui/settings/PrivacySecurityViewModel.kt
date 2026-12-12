@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 @HiltViewModel
@@ -36,6 +37,13 @@ class PrivacySecurityViewModel @Inject constructor(
 
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
+
+    // Atomic in-flight guard for privacy/security settings writes. Guards against rapid-tap
+    // duplicate requests by atomically checking and setting the in-flight flag before launching
+    // the coroutine, closing the TOCTOU window where two rapid taps both observe _isLoading ==
+    // false before either one sets the flag. Released in finally across all success, error, and
+    // early-return paths.
+    private val isLoadingGuard = AtomicBoolean(false)
 
     private val _show2FASetupDialog = MutableStateFlow(false)
 
@@ -95,7 +103,9 @@ class PrivacySecurityViewModel @Inject constructor(
 
     fun setLastSeenVisibility(visibility: LastSeenVisibility) {
         // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
+        // Atomic compare-and-set closes the TOCTOU window where two rapid taps both observe
+        // _isLoading == false before either one sets the flag.
+        if (!isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         viewModelScope.launch {
             _error.value = null
@@ -107,13 +117,16 @@ class PrivacySecurityViewModel @Inject constructor(
                 _error.value = "Failed to update last seen visibility"
             } finally {
                 _isLoading.value = false
+                isLoadingGuard.set(false)
             }
         }
     }
 
     fun setProfilePhotoVisibility(visibility: ProfilePhotoVisibility) {
         // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
+        // Atomic compare-and-set closes the TOCTOU window where two rapid taps both observe
+        // _isLoading == false before either one sets the flag.
+        if (!isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         viewModelScope.launch {
             _error.value = null
@@ -125,13 +138,16 @@ class PrivacySecurityViewModel @Inject constructor(
                 _error.value = "Failed to update profile photo visibility"
             } finally {
                 _isLoading.value = false
+                isLoadingGuard.set(false)
             }
         }
     }
 
     fun setAboutVisibility(visibility: AboutVisibility) {
         // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
+        // Atomic compare-and-set closes the TOCTOU window where two rapid taps both observe
+        // _isLoading == false before either one sets the flag.
+        if (!isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         viewModelScope.launch {
             _error.value = null
@@ -143,13 +159,16 @@ class PrivacySecurityViewModel @Inject constructor(
                 _error.value = "Failed to update about visibility"
             } finally {
                 _isLoading.value = false
+                isLoadingGuard.set(false)
             }
         }
     }
 
     fun setStatusVisibility(visibility: StatusVisibility) {
         // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
+        // Atomic compare-and-set closes the TOCTOU window where two rapid taps both observe
+        // _isLoading == false before either one sets the flag.
+        if (!isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         viewModelScope.launch {
             _error.value = null
@@ -161,13 +180,16 @@ class PrivacySecurityViewModel @Inject constructor(
                 _error.value = "Failed to update status visibility"
             } finally {
                 _isLoading.value = false
+                isLoadingGuard.set(false)
             }
         }
     }
 
     fun setProfileVisibility(visibility: ProfileVisibility) {
         // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
+        // Atomic compare-and-set closes the TOCTOU window where two rapid taps both observe
+        // _isLoading == false before either one sets the flag.
+        if (!isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         viewModelScope.launch {
             _error.value = null
@@ -179,13 +201,16 @@ class PrivacySecurityViewModel @Inject constructor(
                 _error.value = "Failed to update profile visibility"
             } finally {
                 _isLoading.value = false
+                isLoadingGuard.set(false)
             }
         }
     }
 
     fun setContentVisibility(visibility: ContentVisibility) {
         // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
+        // Atomic compare-and-set closes the TOCTOU window where two rapid taps both observe
+        // _isLoading == false before either one sets the flag.
+        if (!isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         viewModelScope.launch {
             _error.value = null
@@ -197,13 +222,16 @@ class PrivacySecurityViewModel @Inject constructor(
                 _error.value = "Failed to update content visibility"
             } finally {
                 _isLoading.value = false
+                isLoadingGuard.set(false)
             }
         }
     }
 
     fun setGroupPrivacy(privacy: GroupPrivacy) {
         // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
+        // Atomic compare-and-set closes the TOCTOU window where two rapid taps both observe
+        // _isLoading == false before either one sets the flag.
+        if (!isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         viewModelScope.launch {
             _error.value = null
@@ -215,13 +243,16 @@ class PrivacySecurityViewModel @Inject constructor(
                 _error.value = "Failed to update group privacy"
             } finally {
                 _isLoading.value = false
+                isLoadingGuard.set(false)
             }
         }
     }
 
     fun setDisappearingMessagesTimer(timer: String) {
         // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
+        // Atomic compare-and-set closes the TOCTOU window where two rapid taps both observe
+        // _isLoading == false before either one sets the flag.
+        if (!isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         viewModelScope.launch {
             _error.value = null
@@ -234,13 +265,16 @@ class PrivacySecurityViewModel @Inject constructor(
                 _error.value = "Failed to update disappearing messages timer"
             } finally {
                 _isLoading.value = false
+                isLoadingGuard.set(false)
             }
         }
     }
 
     fun setTwoFactorEnabled(enabled: Boolean) {
         // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
+        // Atomic compare-and-set closes the TOCTOU window where two rapid taps both observe
+        // _isLoading == false before either one sets the flag.
+        if (!isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         viewModelScope.launch {
             _error.value = null
@@ -257,13 +291,16 @@ class PrivacySecurityViewModel @Inject constructor(
                 _error.value = "Failed to update two-factor authentication"
             } finally {
                 _isLoading.value = false
+                isLoadingGuard.set(false)
             }
         }
     }
 
     fun setBiometricLockEnabled(enabled: Boolean) {
         // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
+        // Atomic compare-and-set closes the TOCTOU window where two rapid taps both observe
+        // _isLoading == false before either one sets the flag.
+        if (!isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         viewModelScope.launch {
             _error.value = null
@@ -279,13 +316,16 @@ class PrivacySecurityViewModel @Inject constructor(
                 _error.value = "Failed to update biometric lock"
             } finally {
                 _isLoading.value = false
+                isLoadingGuard.set(false)
             }
         }
     }
 
     fun setReadReceiptsEnabled(enabled: Boolean) {
         // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
+        // Atomic compare-and-set closes the TOCTOU window where two rapid taps both observe
+        // _isLoading == false before either one sets the flag.
+        if (!isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         viewModelScope.launch {
             _error.value = null
@@ -297,13 +337,16 @@ class PrivacySecurityViewModel @Inject constructor(
                 _error.value = "Failed to update read receipts"
             } finally {
                 _isLoading.value = false
+                isLoadingGuard.set(false)
             }
         }
     }
 
     fun setAppLockEnabled(enabled: Boolean) {
         // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
+        // Atomic compare-and-set closes the TOCTOU window where two rapid taps both observe
+        // _isLoading == false before either one sets the flag.
+        if (!isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         viewModelScope.launch {
             _error.value = null
@@ -318,13 +361,16 @@ class PrivacySecurityViewModel @Inject constructor(
                 _error.value = "Failed to update app lock"
             } finally {
                 _isLoading.value = false
+                isLoadingGuard.set(false)
             }
         }
     }
 
     fun setChatLockEnabled(enabled: Boolean) {
         // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
+        // Atomic compare-and-set closes the TOCTOU window where two rapid taps both observe
+        // _isLoading == false before either one sets the flag.
+        if (!isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         viewModelScope.launch {
             _error.value = null
@@ -339,6 +385,7 @@ class PrivacySecurityViewModel @Inject constructor(
                 _error.value = "Failed to update chat lock"
             } finally {
                 _isLoading.value = false
+                isLoadingGuard.set(false)
             }
         }
     }
