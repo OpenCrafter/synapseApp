@@ -54,6 +54,10 @@ class FlagsViewModel @Inject constructor(
     val error: StateFlow<String?> = _error.asStateFlow()
 
     fun setNavigationPlacement(placement: NavigationPlacement) {
+        // Skip redundant repository write when the placement is already applied
+        // and no error is pending (so a failed write can always be retried).
+        if (_error.value == null && navigationPlacement.value == placement) return
+        // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
         _error.value = null
@@ -70,6 +74,10 @@ class FlagsViewModel @Inject constructor(
     }
 
     fun setMessageSuggestionEnabled(enabled: Boolean) {
+        // Skip redundant repository write when the suggestion setting is already applied
+        // and no error is pending (so a failed write can always be retried).
+        if (_error.value == null && messageSuggestionEnabled.value == enabled) return
+        // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
         _error.value = null
@@ -86,6 +94,10 @@ class FlagsViewModel @Inject constructor(
     }
 
     fun setChatAvatarDisabled(disabled: Boolean) {
+        // Skip redundant repository write when the avatar setting is already applied
+        // and no error is pending (so a failed write can always be retried).
+        if (_error.value == null && chatAvatarDisabled.value == disabled) return
+        // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
         _error.value = null
@@ -102,6 +114,10 @@ class FlagsViewModel @Inject constructor(
     }
 
     fun setChatMessagePaginationLimit(limit: Int) {
+        // Skip redundant repository write when the pagination limit is already applied
+        // and no error is pending (so a failed write can always be retried).
+        if (_error.value == null && chatMessagePaginationLimit.value == limit) return
+        // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
         _error.value = null
