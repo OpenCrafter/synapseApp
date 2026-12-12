@@ -36,7 +36,7 @@ import java.util.Locale
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RegionSelectionScreen(
-    currentRegion: String = "",
+    currentRegion: String,
     onBackClick: () -> Unit,
     onRegionSelected: (String) -> Unit
 ) {
