@@ -55,6 +55,7 @@ class GroupInviteViewModel @Inject constructor(
                     _state.value = _state.value.copy(isJoining = false, error = true)
                 }
             } finally {
+                // Always reset isJoining, even on cancellation (neither callback runs), so join requests are not bricked.
                 if (_state.value.isJoining) {
                     _state.value = _state.value.copy(isJoining = false)
                 }
