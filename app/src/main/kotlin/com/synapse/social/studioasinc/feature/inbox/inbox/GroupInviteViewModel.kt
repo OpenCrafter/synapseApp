@@ -48,10 +48,17 @@ class GroupInviteViewModel @Inject constructor(
         // second tap could otherwise pass the guard before the flag is raised.
         _state.value = _state.value.copy(isJoining = true, error = false)
         viewModelScope.launch {
-            groupCreationRepository.requestGroupJoinByInvite(code).onSuccess { outcome ->
-                _state.value = _state.value.copy(isJoining = false, outcome = outcome)
-            }.onFailure {
-                _state.value = _state.value.copy(isJoining = false, error = true)
+            try {
+                groupCreationRepository.requestGroupJoinByInvite(code).onSuccess { outcome ->
+                    _state.value = _state.value.copy(isJoining = false, outcome = outcome)
+                }.onFailure {
+                    _state.value = _state.value.copy(isJoining = false, error = true)
+                }
+            } finally {
+                // Always reset isJoining, even on cancellation (neither callback runs), so join requests are not bricked.
+                if (_state.value.isJoining) {
+                    _state.value = _state.value.copy(isJoining = false)
+                }
             }
         }
     }
