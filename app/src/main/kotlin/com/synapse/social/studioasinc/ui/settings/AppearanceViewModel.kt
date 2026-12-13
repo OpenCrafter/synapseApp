@@ -68,6 +68,9 @@ class AppearanceViewModel @Inject constructor(
     }
 
     fun setThemeMode(mode: ThemeMode) {
+        // Skip redundant repository write and theme reapplication when already in requested state
+        // and no error is pending (so a failed write can always be retried).
+        if (_error.value == null && _appearanceSettings.value.themeMode == mode) return
         // Guard against duplicate concurrent theme-mode writes from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
