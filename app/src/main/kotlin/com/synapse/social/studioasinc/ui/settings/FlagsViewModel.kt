@@ -60,6 +60,11 @@ class FlagsViewModel @Inject constructor(
     private val _chatAvatarDisabledError = MutableStateFlow<String?>(null)
     private val _chatMessagePaginationLimitError = MutableStateFlow<String?>(null)
 
+    // Combined error exposed to the UI for snackbar display. Set by any failing setter;
+    // cleared only by clearError() so one setter's failure is not erased by another's start.
+    private val _combinedError = MutableStateFlow<String?>(null)
+    val error: StateFlow<String?> = _combinedError.asStateFlow()
+
     private val _pendingNavigationPlacement = AtomicReference<NavigationPlacement?>(null)
     private val _pendingMessageSuggestion = AtomicReference<Boolean?>(null)
     private val _pendingChatAvatarDisabled = AtomicReference<Boolean?>(null)
@@ -154,6 +159,7 @@ class FlagsViewModel @Inject constructor(
             } catch (e: Exception) {
                 Log.e(tag, errorMsg, e)
                 error.value = errorMsg
+                _combinedError.value = errorMsg
             } finally {
                 guard.set(false)
                 if (_inFlightCount.decrementAndGet() == 0) {
@@ -168,5 +174,6 @@ class FlagsViewModel @Inject constructor(
         _messageSuggestionError.value = null
         _chatAvatarDisabledError.value = null
         _chatMessagePaginationLimitError.value = null
+        _combinedError.value = null
     }
 }
