@@ -197,14 +197,27 @@ class NotificationSettingsViewModel @Inject constructor(
             return
         }
 
-        val newPreferences = updateBlock(_notificationPreferences.value)
-        _notificationPreferences.value = newPreferences
-        val requestVersion = latestPreferenceUpdateVersion.incrementAndGet()
+        val currentPreferences = _notificationPreferences.value
+        val newPreferences = updateBlock(currentPreferences)
+
+        // Same-value early return: skip repository write when the requested value already
+        // matches the current UI value, avoiding redundant DataStore writes on redundant tap.
+        if (newPreferences == currentPreferences) {
+            onCompleted(true)
+            return
+        }
 
         // Guard against rapid-tap duplicate requests: ignore a second tap while a preference
         // update is already in flight. Mirrors the convention used by AccountSettingsViewModel
         // and other settings ViewModels (guard checked before launch, flag set inside).
         if (_isLoading.value) return
+        // Mark loading synchronously before launching so a near-simultaneous second tap cannot
+        // pass the guard before the flag is raised (TOCTOU).
+        _isLoading.value = true
+
+        _notificationPreferences.value = newPreferences
+        val requestVersion = latestPreferenceUpdateVersion.incrementAndGet()
+
         viewModelScope.launch {
             try {
                 val userId = authRepository.getCurrentUserId()
