@@ -94,11 +94,13 @@ class PrivacySecurityViewModel @Inject constructor(
     }
 
     fun setLastSeenVisibility(visibility: LastSeenVisibility) {
+        // Skip redundant repository write when already in requested state and no error is pending.
+        if (_error.value == null && _privacySettings.value.lastSeenVisibility == visibility) return
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
+        _error.value = null
         viewModelScope.launch {
-            _error.value = null
             try {
                 settingsRepository.setLastSeenVisibility(visibility)
                 android.util.Log.d("PrivacySecurityViewModel", "Last seen visibility set to: $visibility")
@@ -112,11 +114,13 @@ class PrivacySecurityViewModel @Inject constructor(
     }
 
     fun setProfilePhotoVisibility(visibility: ProfilePhotoVisibility) {
+        // Skip redundant repository write when already in requested state and no error is pending.
+        if (_error.value == null && _privacySettings.value.profilePhotoVisibility == visibility) return
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
+        _error.value = null
         viewModelScope.launch {
-            _error.value = null
             try {
                 settingsRepository.setProfilePhotoVisibility(visibility)
                 android.util.Log.d("PrivacySecurityViewModel", "Profile photo visibility set to: $visibility")
@@ -130,11 +134,13 @@ class PrivacySecurityViewModel @Inject constructor(
     }
 
     fun setAboutVisibility(visibility: AboutVisibility) {
+        // Skip redundant repository write when already in requested state and no error is pending.
+        if (_error.value == null && _privacySettings.value.aboutVisibility == visibility) return
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
+        _error.value = null
         viewModelScope.launch {
-            _error.value = null
             try {
                 settingsRepository.setAboutVisibility(visibility)
                 android.util.Log.d("PrivacySecurityViewModel", "About visibility set to: $visibility")
@@ -148,11 +154,13 @@ class PrivacySecurityViewModel @Inject constructor(
     }
 
     fun setStatusVisibility(visibility: StatusVisibility) {
+        // Skip redundant repository write when already in requested state and no error is pending.
+        if (_error.value == null && _privacySettings.value.statusVisibility == visibility) return
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
+        _error.value = null
         viewModelScope.launch {
-            _error.value = null
             try {
                 settingsRepository.setStatusVisibility(visibility)
                 android.util.Log.d("PrivacySecurityViewModel", "Status visibility set to: $visibility")
@@ -166,11 +174,13 @@ class PrivacySecurityViewModel @Inject constructor(
     }
 
     fun setProfileVisibility(visibility: ProfileVisibility) {
+        // Skip redundant repository write when already in requested state and no error is pending.
+        if (_error.value == null && _privacySettings.value.profileVisibility == visibility) return
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
+        _error.value = null
         viewModelScope.launch {
-            _error.value = null
             try {
                 settingsRepository.setProfileVisibility(visibility)
                 android.util.Log.d("PrivacySecurityViewModel", "Profile visibility set to: $visibility")
@@ -184,11 +194,13 @@ class PrivacySecurityViewModel @Inject constructor(
     }
 
     fun setContentVisibility(visibility: ContentVisibility) {
+        // Skip redundant repository write when already in requested state and no error is pending.
+        if (_error.value == null && _privacySettings.value.contentVisibility == visibility) return
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
+        _error.value = null
         viewModelScope.launch {
-            _error.value = null
             try {
                 settingsRepository.setContentVisibility(visibility)
                 android.util.Log.d("PrivacySecurityViewModel", "Content visibility set to: $visibility")
@@ -202,11 +214,13 @@ class PrivacySecurityViewModel @Inject constructor(
     }
 
     fun setGroupPrivacy(privacy: GroupPrivacy) {
+        // Skip redundant repository write when already in requested state and no error is pending.
+        if (_error.value == null && _privacySettings.value.groupPrivacy == privacy) return
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
+        _error.value = null
         viewModelScope.launch {
-            _error.value = null
             try {
                 settingsRepository.setGroupPrivacy(privacy)
                 android.util.Log.d("PrivacySecurityViewModel", "Group privacy set to: $privacy")
@@ -220,11 +234,13 @@ class PrivacySecurityViewModel @Inject constructor(
     }
 
     fun setDisappearingMessagesTimer(timer: String) {
+        // Skip redundant repository write when already in requested state and no error is pending.
+        if (_error.value == null && _disappearingMessagesTimer.value == timer) return
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
+        _error.value = null
         viewModelScope.launch {
-            _error.value = null
             try {
                 _disappearingMessagesTimer.value = timer
                 settingsRepository.setDisappearingMessagesTimer(timer)
@@ -239,11 +255,13 @@ class PrivacySecurityViewModel @Inject constructor(
     }
 
     fun setTwoFactorEnabled(enabled: Boolean) {
+        // Skip redundant repository write when already in requested state and no error is pending.
+        if (_error.value == null && _privacySettings.value.twoFactorEnabled == enabled) return
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
+        _error.value = null
         viewModelScope.launch {
-            _error.value = null
             try {
                 if (enabled) {
                     _show2FASetupDialog.value = true
@@ -262,11 +280,13 @@ class PrivacySecurityViewModel @Inject constructor(
     }
 
     fun setBiometricLockEnabled(enabled: Boolean) {
+        // Skip redundant repository write when already in requested state and no error is pending.
+        if (_error.value == null && _privacySettings.value.biometricLockEnabled == enabled) return
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
+        _error.value = null
         viewModelScope.launch {
-            _error.value = null
             try {
                 if (enabled && !canAuthenticateBiometrics()) {
                     return@launch
@@ -284,11 +304,13 @@ class PrivacySecurityViewModel @Inject constructor(
     }
 
     fun setReadReceiptsEnabled(enabled: Boolean) {
+        // Skip redundant repository write when already in requested state and no error is pending.
+        if (_error.value == null && _privacySettings.value.readReceiptsEnabled == enabled) return
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
+        _error.value = null
         viewModelScope.launch {
-            _error.value = null
             try {
                 settingsRepository.setReadReceiptsEnabled(enabled)
                 android.util.Log.d("PrivacySecurityViewModel", "Read receipts ${if (enabled) "enabled" else "disabled"}")
@@ -302,11 +324,13 @@ class PrivacySecurityViewModel @Inject constructor(
     }
 
     fun setAppLockEnabled(enabled: Boolean) {
+        // Skip redundant repository write when already in requested state and no error is pending.
+        if (_error.value == null && _privacySettings.value.appLockEnabled == enabled) return
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
+        _error.value = null
         viewModelScope.launch {
-            _error.value = null
             try {
                 if (enabled && !canAuthenticateBiometrics()) {
                     return@launch
@@ -323,11 +347,13 @@ class PrivacySecurityViewModel @Inject constructor(
     }
 
     fun setChatLockEnabled(enabled: Boolean) {
+        // Skip redundant repository write when already in requested state and no error is pending.
+        if (_error.value == null && _privacySettings.value.chatLockEnabled == enabled) return
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
+        _error.value = null
         viewModelScope.launch {
-            _error.value = null
             try {
                 if (enabled && !canAuthenticateBiometrics()) {
                     return@launch
