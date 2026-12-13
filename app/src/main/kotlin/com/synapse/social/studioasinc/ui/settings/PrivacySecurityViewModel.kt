@@ -242,8 +242,8 @@ class PrivacySecurityViewModel @Inject constructor(
         _error.value = null
         viewModelScope.launch {
             try {
-                _disappearingMessagesTimer.value = timer
                 settingsRepository.setDisappearingMessagesTimer(timer)
+                _disappearingMessagesTimer.value = timer
                 android.util.Log.d("PrivacySecurityViewModel", "Disappearing messages timer set to: $timer")
             } catch (e: Exception) {
                 android.util.Log.e("PrivacySecurityViewModel", "Failed to set disappearing messages timer", e)
