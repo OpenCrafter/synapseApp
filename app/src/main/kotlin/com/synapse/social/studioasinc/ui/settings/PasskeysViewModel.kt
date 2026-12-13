@@ -72,17 +72,22 @@ class PasskeysViewModel @Inject constructor(
         if (alreadyAdding) return
 
         val deviceName = deviceInfoProvider.getDeviceModel()
-        _uiState.update { it.copy(isAdding = true, error = null) }
         viewModelScope.launch {
-            addPasskeyUseCase(deviceName)
-                .onSuccess {
-                    _uiState.update { it.copy(isAdding = false) }
-                    loadPasskeys()
-                }
-                .onFailure { error ->
-                    Log.e(TAG, "Error adding passkey", error)
-                    _uiState.update { it.copy(isAdding = false, error = error.message) }
-                }
+            try {
+                addPasskeyUseCase(deviceName)
+                    .onSuccess {
+                        _uiState.update { it.copy(isAdding = false) }
+                        loadPasskeys()
+                    }
+                    .onFailure { error ->
+                        Log.e(TAG, "Error adding passkey", error)
+                        _uiState.update { it.copy(isAdding = false, error = error.message) }
+                    }
+            } finally {
+                // Guarantee isAdding is reset even if the coroutine is cancelled before
+                // onSuccess/onFailure runs, preventing a permanent UI lockout.
+                _uiState.update { it.copy(isAdding = false) }
+            }
         }
     }
 
