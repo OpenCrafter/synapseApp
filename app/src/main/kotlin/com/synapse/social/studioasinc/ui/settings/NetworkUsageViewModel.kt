@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import java.util.concurrent.atomic.AtomicBoolean
 
 import androidx.annotation.StringRes
 
@@ -36,6 +37,9 @@ class NetworkUsageViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val sharedPrefs: SharedPreferences = context.getSharedPreferences("network_stats_prefs", Context.MODE_PRIVATE)
+
+    /** Guards against duplicate concurrent reset operations from rapid taps. */
+    private val isResetting = AtomicBoolean(false)
 
     private val _uiState = MutableStateFlow(NetworkUsageUiState())
     val uiState: StateFlow<NetworkUsageUiState> = _uiState.asStateFlow()
@@ -80,7 +84,13 @@ class NetworkUsageViewModel @Inject constructor(
     }
 
     fun resetStats() {
-        sharedPrefs.edit().putLong("network_stats_reset_time", System.currentTimeMillis()).apply()
-        loadData()
+        // Atomic guard prevents duplicate concurrent reset operations from rapid taps.
+        if (!isResetting.compareAndSet(false, true)) return
+        try {
+            sharedPrefs.edit().putLong("network_stats_reset_time", System.currentTimeMillis()).apply()
+            loadData()
+        } finally {
+            isResetting.set(false)
+        }
     }
 }
