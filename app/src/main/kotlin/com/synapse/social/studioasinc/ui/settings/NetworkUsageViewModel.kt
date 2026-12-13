@@ -10,8 +10,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
+import java.util.concurrent.atomic.AtomicBoolean
 
 import androidx.annotation.StringRes
 
@@ -37,50 +40,61 @@ class NetworkUsageViewModel @Inject constructor(
 
     private val sharedPrefs: SharedPreferences = context.getSharedPreferences("network_stats_prefs", Context.MODE_PRIVATE)
 
+    /** Guards against duplicate concurrent reset operations from rapid taps. */
+    private val isResetting = AtomicBoolean(false)
+
     private val _uiState = MutableStateFlow(NetworkUsageUiState())
     val uiState: StateFlow<NetworkUsageUiState> = _uiState.asStateFlow()
 
     init {
-        loadData()
-    }
-
-    private fun loadData() {
-        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            _uiState.value = _uiState.value.copy(isLoading = true)
-
-            val totalTxBytes = android.net.TrafficStats.getTotalTxBytes()
-            val totalRxBytes = android.net.TrafficStats.getTotalRxBytes()
-
-            val mobileTxBytes = android.net.TrafficStats.getMobileTxBytes()
-            val mobileRxBytes = android.net.TrafficStats.getMobileRxBytes()
-
-            val wifiTxBytes = maxOf(0L, totalTxBytes - mobileTxBytes)
-            val wifiRxBytes = maxOf(0L, totalRxBytes - mobileRxBytes)
-
-            val myUid = android.os.Process.myUid()
-            val appTxBytes = android.net.TrafficStats.getUidTxBytes(myUid).let { if (it == android.net.TrafficStats.UNSUPPORTED.toLong()) 0L else it }
-            val appRxBytes = android.net.TrafficStats.getUidRxBytes(myUid).let { if (it == android.net.TrafficStats.UNSUPPORTED.toLong()) 0L else it }
-
-            val items = listOf(
-                NetworkUsageItem(com.synapse.social.studioasinc.R.string.network_usage_mobile_data, null, mobileTxBytes, mobileRxBytes),
-                NetworkUsageItem(com.synapse.social.studioasinc.R.string.network_usage_wifi, null, wifiTxBytes, wifiRxBytes),
-                NetworkUsageItem(com.synapse.social.studioasinc.R.string.network_usage_this_app, null, appTxBytes, appRxBytes)
-            )
-
-            val lastResetTime = sharedPrefs.getLong("network_stats_reset_time", 0L)
-
-            _uiState.value = _uiState.value.copy(
-                usageItems = items,
-                totalSent = totalTxBytes,
-                totalReceived = totalRxBytes,
-                isLoading = false,
-                lastResetTime = lastResetTime
-            )
+        viewModelScope.launch {
+            loadData()
         }
     }
 
+    private suspend fun loadData() = withContext(Dispatchers.IO) {
+        _uiState.value = _uiState.value.copy(isLoading = true)
+
+        val totalTxBytes = android.net.TrafficStats.getTotalTxBytes()
+        val totalRxBytes = android.net.TrafficStats.getTotalRxBytes()
+
+        val mobileTxBytes = android.net.TrafficStats.getMobileTxBytes()
+        val mobileRxBytes = android.net.TrafficStats.getMobileRxBytes()
+
+        val wifiTxBytes = maxOf(0L, totalTxBytes - mobileTxBytes)
+        val wifiRxBytes = maxOf(0L, totalRxBytes - mobileRxBytes)
+
+        val myUid = android.os.Process.myUid()
+        val appTxBytes = android.net.TrafficStats.getUidTxBytes(myUid).let { if (it == android.net.TrafficStats.UNSUPPORTED.toLong()) 0L else it }
+        val appRxBytes = android.net.TrafficStats.getUidRxBytes(myUid).let { if (it == android.net.TrafficStats.UNSUPPORTED.toLong()) 0L else it }
+
+        val items = listOf(
+            NetworkUsageItem(com.synapse.social.studioasinc.R.string.network_usage_mobile_data, null, mobileTxBytes, mobileRxBytes),
+            NetworkUsageItem(com.synapse.social.studioasinc.R.string.network_usage_wifi, null, wifiTxBytes, wifiRxBytes),
+            NetworkUsageItem(com.synapse.social.studioasinc.R.string.network_usage_this_app, null, appTxBytes, appRxBytes)
+        )
+
+        val lastResetTime = sharedPrefs.getLong("network_stats_reset_time", 0L)
+
+        _uiState.value = _uiState.value.copy(
+            usageItems = items,
+            totalSent = totalTxBytes,
+            totalReceived = totalRxBytes,
+            isLoading = false,
+            lastResetTime = lastResetTime
+        )
+    }
+
     fun resetStats() {
-        sharedPrefs.edit().putLong("network_stats_reset_time", System.currentTimeMillis()).apply()
-        loadData()
+        // Atomic guard prevents duplicate concurrent reset operations from rapid taps.
+        if (!isResetting.compareAndSet(false, true)) return
+        viewModelScope.launch {
+            try {
+                sharedPrefs.edit().putLong("network_stats_reset_time", System.currentTimeMillis()).apply()
+                loadData()
+            } finally {
+                isResetting.set(false)
+            }
+        }
     }
 }
