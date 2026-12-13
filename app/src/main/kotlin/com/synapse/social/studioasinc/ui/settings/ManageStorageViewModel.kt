@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.synapse.social.studioasinc.data.repository.SettingsRepository
 import com.synapse.social.studioasinc.core.util.MediaCache
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,6 +16,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 
 @HiltViewModel
@@ -42,9 +45,17 @@ class ManageStorageViewModel @Inject constructor(
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
 
-    // Tracks whether the repository has emitted at least once, so same-value guards
-    // only skip after authoritative data is loaded (not against hardcoded defaults).
     private var _repositorySynced = false
+
+    // Per-method atomic in-flight guards preventing rapid-tap duplicate storage operations.
+    private val clearEntireCacheGuard = AtomicBoolean(false)
+    private val deleteLargeFileGuard = AtomicBoolean(false)
+    private val setKeepMediaDaysGuard = AtomicBoolean(false)
+    private val setMaxCacheSizeGBGuard = AtomicBoolean(false)
+
+    // AtomicInteger counter tracks in-flight operations across all storage methods so the
+    // loading state is only cleared when the last concurrent operation completes.
+    private val _inFlightCount = AtomicInteger(0)
 
     fun clearError() {
         _error.value = null
@@ -82,88 +93,99 @@ class ManageStorageViewModel @Inject constructor(
     }
 
     fun clearEntireCache() {
-        // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
-        _isLoading.value = true
         viewModelScope.launch {
+            if (!clearEntireCacheGuard.compareAndSet(false, true)) return@launch
+            _inFlightCount.incrementAndGet()
+            _isLoading.value = true
             try {
                 settingsRepository.clearCache()
                 mediaCache.clear()
                 refreshStorageData()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 android.util.Log.e("ManageStorageViewModel", "Error clearing cache", e)
                 _error.value = e.message ?: "Failed to clear cache"
             } finally {
-                _isLoading.value = false
+                clearEntireCacheGuard.set(false)
+                if (_inFlightCount.decrementAndGet() == 0) {
+                    _isLoading.value = false
+                }
             }
         }
     }
 
     fun deleteLargeFile(fileId: String) {
-        // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
-        _isLoading.value = true
         viewModelScope.launch {
+            if (!deleteLargeFileGuard.compareAndSet(false, true)) return@launch
+            _inFlightCount.incrementAndGet()
+            _isLoading.value = true
             try {
                 withContext(Dispatchers.IO) {
-                    // Delete using direct File and clear from MediaCache if it matches
                     val file = File(fileId)
                     if (file.exists()) {
                         if (file.delete()) {
-                            mediaCache.remove(fileId) // Keep cache in sync
+                            mediaCache.remove(fileId)
                             withContext(Dispatchers.Main) {
                                 refreshStorageData()
                             }
                         }
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 android.util.Log.e("ManageStorageViewModel", "Error deleting large file", e)
                 _error.value = e.message ?: "Failed to delete file"
             } finally {
-                _isLoading.value = false
+                deleteLargeFileGuard.set(false)
+                if (_inFlightCount.decrementAndGet() == 0) {
+                    _isLoading.value = false
+                }
             }
         }
     }
 
     fun setKeepMediaDays(days: Int) {
-        // Skip redundant repository write when already in requested state
-        // and no error is pending (so a failed write can always be retried).
-        // Only skip after the repository has synced at least once, to avoid
-        // dropping legitimate writes against hardcoded in-memory defaults.
         if (_error.value == null && _repositorySynced && _keepMediaDays.value == days) return
-        // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
-        _isLoading.value = true
         viewModelScope.launch {
+            if (!setKeepMediaDaysGuard.compareAndSet(false, true)) return@launch
+            _inFlightCount.incrementAndGet()
+            _isLoading.value = true
             try {
                 settingsRepository.setKeepMediaDays(days)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 android.util.Log.e("ManageStorageViewModel", "Error setting keep media days", e)
                 _error.value = e.message ?: "Failed to set keep media days"
             } finally {
-                _isLoading.value = false
+                setKeepMediaDaysGuard.set(false)
+                if (_inFlightCount.decrementAndGet() == 0) {
+                    _isLoading.value = false
+                }
             }
         }
     }
 
     fun setMaxCacheSizeGB(gb: Int) {
-        // Skip redundant repository write when already in requested state
-        // and no error is pending (so a failed write can always be retried).
-        // Only skip after the repository has synced at least once, to avoid
-        // dropping legitimate writes against hardcoded in-memory defaults.
         if (_error.value == null && _repositorySynced && _maxCacheSizeGB.value == gb) return
-        // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
-        _isLoading.value = true
         viewModelScope.launch {
+            if (!setMaxCacheSizeGBGuard.compareAndSet(false, true)) return@launch
+            _inFlightCount.incrementAndGet()
+            _isLoading.value = true
             try {
                 settingsRepository.setMaxCacheSizeGB(gb)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 android.util.Log.e("ManageStorageViewModel", "Error setting max cache size", e)
                 _error.value = e.message ?: "Failed to set max cache size"
             } finally {
-                _isLoading.value = false
+                setMaxCacheSizeGBGuard.set(false)
+                if (_inFlightCount.decrementAndGet() == 0) {
+                    _isLoading.value = false
+                }
             }
         }
     }
