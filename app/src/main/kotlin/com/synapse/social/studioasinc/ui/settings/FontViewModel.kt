@@ -37,6 +37,9 @@ class FontViewModel @Inject constructor(
     private val _isSelectingFont = MutableStateFlow(false)
     val isSelectingFont: StateFlow<Boolean> = _isSelectingFont.asStateFlow()
 
+    /** Tracks the font ID whose last write failed, so a failed write can be retried even after clearError(). */
+    private val _fontWriteFailed = MutableStateFlow<String?>(null)
+
     init {
         loadFonts()
         viewModelScope.launch {
@@ -82,15 +85,17 @@ class FontViewModel @Inject constructor(
 
     fun selectFont(id: String) {
         // Skip redundant repository write when the same font is already selected
-        // and no error is pending (so a failed write can always be retried).
-        if (_uiState.value.error == null && _uiState.value.selectedFontId == id) return
+        // and there was no previous write failure for this font (so a failed write can be retried).
+        if (_uiState.value.selectedFontId == id && _fontWriteFailed.value != id) return
         // Guard against duplicate concurrent font-selection requests from rapid taps.
         if (_isSelectingFont.value) return
         _isSelectingFont.value = true
         viewModelScope.launch {
             try {
                 settingsRepository.setSelectedFontId(id)
+                _fontWriteFailed.value = null
             } catch (e: Exception) {
+                _fontWriteFailed.value = id
                 _uiState.update { it.copy(error = "Failed to select font") }
             } finally {
                 _isSelectingFont.value = false
@@ -131,6 +136,8 @@ class FontViewModel @Inject constructor(
 
     fun clearError() {
         _uiState.update { it.copy(error = null) }
+        // Do not clear _fontWriteFailed here: it must persist so the user can retry
+        // the same font after dismissing the error.
     }
 
     private fun getFileName(uri: Uri): String? {
