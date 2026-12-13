@@ -141,37 +141,43 @@ class InterestsSkillsViewModel @Inject constructor(
         if (!_uiState.value.hasChanges) return
         if (_uiState.value.isSaving) return
 
-        _uiState.update { it.copy(isSaving = true, error = null, successMessage = null) }
-
         viewModelScope.launch {
-            val userId = getInterestsSkillsUseCase.getCurrentUserId()
-            if (userId == null) {
-                _uiState.update { it.copy(isSaving = false, error = "User not logged in") }
-                return@launch
-            }
+            try {
+                _uiState.update { it.copy(isSaving = true, error = null, successMessage = null) }
 
-            val result = updateInterestsUseCase(userId, _uiState.value.interests)
-            result.fold(
-                onSuccess = {
-                    initialInterests = _uiState.value.interests
-                    _uiState.update { currentState ->
-                        currentState.copy(
-                            isSaving = false,
-                            hasChanges = false,
-                            successMessage = "Interests saved successfully"
-                        )
-                    }
-                    _navigationEvents.emit(InterestsSkillsNavigation.NavigateBack)
-                },
-                onFailure = { error ->
-                    _uiState.update { currentState ->
-                        currentState.copy(
-                            isSaving = false,
-                            error = error.message ?: "Failed to save interests"
-                        )
-                    }
+                val userId = getInterestsSkillsUseCase.getCurrentUserId()
+                if (userId == null) {
+                    _uiState.update { it.copy(isSaving = false, error = "User not logged in") }
+                    return@launch
                 }
-            )
+
+                val result = updateInterestsUseCase(userId, _uiState.value.interests)
+                result.fold(
+                    onSuccess = {
+                        initialInterests = _uiState.value.interests
+                        _uiState.update { currentState ->
+                            currentState.copy(
+                                isSaving = false,
+                                hasChanges = false,
+                                successMessage = "Interests saved successfully"
+                            )
+                        }
+                        _navigationEvents.emit(InterestsSkillsNavigation.NavigateBack)
+                    },
+                    onFailure = { error ->
+                        _uiState.update { currentState ->
+                            currentState.copy(
+                                isSaving = false,
+                                error = error.message ?: "Failed to save interests"
+                            )
+                        }
+                    }
+                )
+            } catch (e: Exception) {
+                _uiState.update { it.copy(isSaving = false, error = "Unexpected error: ${e.message}") }
+            } finally {
+                _uiState.update { if (it.isSaving) it.copy(isSaving = false) else it }
+            }
         }
     }
 }
