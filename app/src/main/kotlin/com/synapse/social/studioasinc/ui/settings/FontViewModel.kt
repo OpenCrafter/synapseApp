@@ -97,9 +97,11 @@ class FontViewModel @Inject constructor(
 
     fun importFont(uri: Uri) {
         // Guard against duplicate concurrent font-import requests from rapid taps.
+        // Mark importing synchronously before launching to prevent a TOCTOU race where two
+        // rapid taps both observe isImporting == false before either one sets the flag.
         if (_uiState.value.isImporting) return
+        _uiState.update { it.copy(isImporting = true, error = null) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isImporting = true, error = null) }
             try {
                 val fontsDir = File(context.filesDir, "fonts")
                 if (!fontsDir.exists()) {
