@@ -160,6 +160,7 @@ class LocationViewModel @Inject constructor(
                     }
                 )
             } finally {
+                _uiState.update { if (it.isSaving) it.copy(isSaving = false) else it }
                 isSaveInProgress.set(false)
             }
         }
