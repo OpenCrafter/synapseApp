@@ -565,37 +565,54 @@ class PostDetailViewModel @Inject constructor(
         val isCurrentlyReshared = currentPostDetail.hasReshared
 
         // Guard against duplicate concurrent reshare requests from rapid taps.
-        if (_uiState.value.isResharing) return
-        _uiState.update { it.copy(isResharing = true) }
+        // Atomically check-and-set to avoid a TOCTOU race where two rapid taps both pass
+        // the non-atomic check before either sets the flag.
+        var alreadyResharing = false
+        _uiState.update { state ->
+            if (state.isResharing) {
+                alreadyResharing = true
+                state
+            } else {
+                alreadyResharing = false
+                state.copy(isResharing = true)
+            }
+        }
+        if (alreadyResharing) return
 
         viewModelScope.launch {
-            // Optimistic update
-            val newResharesCount = if (isCurrentlyReshared) maxOf(0, currentPost.resharesCount - 1) else currentPost.resharesCount + 1
-            val optimisticPost = currentPost.copy(
-                isReshared = !isCurrentlyReshared,
-                resharesCount = newResharesCount
-            )
-            val optimisticPostDetail = currentPostDetail.copy(
-                post = optimisticPost,
-                hasReshared = !isCurrentlyReshared
-            )
-            _uiState.update { it.copy(post = optimisticPostDetail) }
-            com.synapse.social.studioasinc.feature.shared.components.post.PostEventBus.emit(com.synapse.social.studioasinc.feature.shared.components.post.PostEvent.Updated(optimisticPost))
+            try {
+                // Optimistic update
+                val newResharesCount = if (isCurrentlyReshared) maxOf(0, currentPost.resharesCount - 1) else currentPost.resharesCount + 1
+                val optimisticPost = currentPost.copy(
+                    isReshared = !isCurrentlyReshared,
+                    resharesCount = newResharesCount
+                )
+                val optimisticPostDetail = currentPostDetail.copy(
+                    post = optimisticPost,
+                    hasReshared = !isCurrentlyReshared
+                )
+                _uiState.update { it.copy(post = optimisticPostDetail) }
+                com.synapse.social.studioasinc.feature.shared.components.post.PostEventBus.emit(com.synapse.social.studioasinc.feature.shared.components.post.PostEvent.Updated(optimisticPost))
 
-            val result = if (isCurrentlyReshared) {
-                unrepostPostUseCase(postId)
-            } else {
-                repostPostUseCase(postId)
-            }
-
-            result.onSuccess {
-                postDetailRepository.getPostWithDetails(postId).onSuccess { updatedPostDetail ->
-                    _uiState.update { it.copy(post = updatedPostDetail, isResharing = false) }
+                val result = if (isCurrentlyReshared) {
+                    unrepostPostUseCase(postId)
+                } else {
+                    repostPostUseCase(postId)
                 }
-            }.onFailure {
-                // Revert on failure
-                _uiState.update { it.copy(post = currentPostDetail, isResharing = false) }
-                com.synapse.social.studioasinc.feature.shared.components.post.PostEventBus.emit(com.synapse.social.studioasinc.feature.shared.components.post.PostEvent.Updated(currentPost))
+
+                result.onSuccess {
+                    postDetailRepository.getPostWithDetails(postId).onSuccess { updatedPostDetail ->
+                        _uiState.update { it.copy(post = updatedPostDetail) }
+                    }
+                }.onFailure {
+                    // Revert on failure
+                    _uiState.update { it.copy(post = currentPostDetail) }
+                    com.synapse.social.studioasinc.feature.shared.components.post.PostEventBus.emit(com.synapse.social.studioasinc.feature.shared.components.post.PostEvent.Updated(currentPost))
+                }
+            } finally {
+                // Always clear the resharing flag so the user can retry after success,
+                // failure, or coroutine cancellation.
+                _uiState.update { it.copy(isResharing = false) }
             }
         }
     }
