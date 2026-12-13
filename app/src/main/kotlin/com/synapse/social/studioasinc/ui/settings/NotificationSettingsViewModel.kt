@@ -207,9 +207,6 @@ class NotificationSettingsViewModel @Inject constructor(
             return
         }
 
-        _notificationPreferences.value = newPreferences
-        val requestVersion = latestPreferenceUpdateVersion.incrementAndGet()
-
         // Guard against rapid-tap duplicate requests: ignore a second tap while a preference
         // update is already in flight. Mirrors the convention used by AccountSettingsViewModel
         // and other settings ViewModels (guard checked before launch, flag set inside).
@@ -217,6 +214,10 @@ class NotificationSettingsViewModel @Inject constructor(
         // Mark loading synchronously before launching so a near-simultaneous second tap cannot
         // pass the guard before the flag is raised (TOCTOU).
         _isLoading.value = true
+
+        _notificationPreferences.value = newPreferences
+        val requestVersion = latestPreferenceUpdateVersion.incrementAndGet()
+
         viewModelScope.launch {
             try {
                 val userId = authRepository.getCurrentUserId()
