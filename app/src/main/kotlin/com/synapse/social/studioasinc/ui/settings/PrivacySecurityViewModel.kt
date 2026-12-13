@@ -94,6 +94,8 @@ class PrivacySecurityViewModel @Inject constructor(
     }
 
     fun setLastSeenVisibility(visibility: LastSeenVisibility) {
+        // Skip redundant repository write when the value is already persisted and no error is pending.
+        if (_error.value == null && _privacySettings.value.lastSeenVisibility == visibility) return
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
@@ -112,6 +114,8 @@ class PrivacySecurityViewModel @Inject constructor(
     }
 
     fun setProfilePhotoVisibility(visibility: ProfilePhotoVisibility) {
+        // Skip redundant repository write when the value is already persisted and no error is pending.
+        if (_error.value == null && _privacySettings.value.profilePhotoVisibility == visibility) return
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
@@ -130,6 +134,8 @@ class PrivacySecurityViewModel @Inject constructor(
     }
 
     fun setAboutVisibility(visibility: AboutVisibility) {
+        // Skip redundant repository write when the value is already persisted and no error is pending.
+        if (_error.value == null && _privacySettings.value.aboutVisibility == visibility) return
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
@@ -148,6 +154,8 @@ class PrivacySecurityViewModel @Inject constructor(
     }
 
     fun setStatusVisibility(visibility: StatusVisibility) {
+        // Skip redundant repository write when the value is already persisted and no error is pending.
+        if (_error.value == null && _privacySettings.value.statusVisibility == visibility) return
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
@@ -166,6 +174,8 @@ class PrivacySecurityViewModel @Inject constructor(
     }
 
     fun setProfileVisibility(visibility: ProfileVisibility) {
+        // Skip redundant repository write when the value is already persisted and no error is pending.
+        if (_error.value == null && _privacySettings.value.profileVisibility == visibility) return
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
@@ -184,6 +194,8 @@ class PrivacySecurityViewModel @Inject constructor(
     }
 
     fun setContentVisibility(visibility: ContentVisibility) {
+        // Skip redundant repository write when the value is already persisted and no error is pending.
+        if (_error.value == null && _privacySettings.value.contentVisibility == visibility) return
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
@@ -202,6 +214,8 @@ class PrivacySecurityViewModel @Inject constructor(
     }
 
     fun setGroupPrivacy(privacy: GroupPrivacy) {
+        // Skip redundant repository write when the value is already persisted and no error is pending.
+        if (_error.value == null && _privacySettings.value.groupPrivacy == privacy) return
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
@@ -220,6 +234,8 @@ class PrivacySecurityViewModel @Inject constructor(
     }
 
     fun setDisappearingMessagesTimer(timer: String) {
+        // Skip redundant repository write when the value is already persisted and no error is pending.
+        if (_error.value == null && _disappearingMessagesTimer.value == timer) return
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
@@ -239,6 +255,8 @@ class PrivacySecurityViewModel @Inject constructor(
     }
 
     fun setTwoFactorEnabled(enabled: Boolean) {
+        // Skip redundant repository write when the value is already persisted and no error is pending.
+        if (_error.value == null && _privacySettings.value.twoFactorEnabled == enabled) return
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
@@ -262,6 +280,8 @@ class PrivacySecurityViewModel @Inject constructor(
     }
 
     fun setBiometricLockEnabled(enabled: Boolean) {
+        // Skip redundant repository write when the value is already persisted and no error is pending.
+        if (_error.value == null && _privacySettings.value.biometricLockEnabled == enabled) return
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
@@ -284,6 +304,8 @@ class PrivacySecurityViewModel @Inject constructor(
     }
 
     fun setReadReceiptsEnabled(enabled: Boolean) {
+        // Skip redundant repository write when the value is already persisted and no error is pending.
+        if (_error.value == null && _privacySettings.value.readReceiptsEnabled == enabled) return
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
@@ -302,6 +324,8 @@ class PrivacySecurityViewModel @Inject constructor(
     }
 
     fun setAppLockEnabled(enabled: Boolean) {
+        // Skip redundant repository write when the value is already persisted and no error is pending.
+        if (_error.value == null && _privacySettings.value.appLockEnabled == enabled) return
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
@@ -323,6 +347,8 @@ class PrivacySecurityViewModel @Inject constructor(
     }
 
     fun setChatLockEnabled(enabled: Boolean) {
+        // Skip redundant repository write when the value is already persisted and no error is pending.
+        if (_error.value == null && _privacySettings.value.chatLockEnabled == enabled) return
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
