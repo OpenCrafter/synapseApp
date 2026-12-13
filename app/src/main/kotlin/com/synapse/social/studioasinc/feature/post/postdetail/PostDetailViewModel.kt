@@ -560,9 +560,6 @@ class PostDetailViewModel @Inject constructor(
 
     fun toggleReshare() {
         val postId = currentPostId ?: return
-        val currentPostDetail = _uiState.value.post ?: return
-        val currentPost = currentPostDetail.post
-        val isCurrentlyReshared = currentPostDetail.hasReshared
 
         // Guard against duplicate concurrent reshare requests from rapid taps.
         // Atomically check-and-set to avoid a TOCTOU race where two rapid taps both pass
@@ -581,6 +578,15 @@ class PostDetailViewModel @Inject constructor(
 
         viewModelScope.launch {
             try {
+                // Read post state inside the coroutine (after the guard is acquired) so the
+                // optimistic update and revert are based on the latest state, not a stale snapshot
+                // taken before the guard. A concurrent refreshComments() could otherwise update
+                // _uiState between the snapshot and the guard set, causing incorrect resharesCount
+                // or hasReshared values.
+                val currentPostDetail = _uiState.value.post ?: return@launch
+                val currentPost = currentPostDetail.post
+                val isCurrentlyReshared = currentPostDetail.hasReshared
+
                 // Optimistic update
                 val newResharesCount = if (isCurrentlyReshared) maxOf(0, currentPost.resharesCount - 1) else currentPost.resharesCount + 1
                 val optimisticPost = currentPost.copy(
