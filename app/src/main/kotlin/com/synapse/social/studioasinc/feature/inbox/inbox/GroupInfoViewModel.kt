@@ -667,14 +667,22 @@ class GroupInfoViewModel @Inject constructor(
         if (_uiState.value.isProcessingMemberRole) return
         _uiState.value = _uiState.value.copy(isProcessingMemberRole = true)
         viewModelScope.launch {
-            chatRepository.promoteToAdmin(chatId, userId)
-                .onSuccess {
-                    _uiState.value = _uiState.value.copy(errorRes = null, isProcessingMemberRole = false)
-                    reloadMembers(chatId)
+            try {
+                chatRepository.promoteToAdmin(chatId, userId)
+                    .onSuccess {
+                        _uiState.value = _uiState.value.copy(errorRes = null, isProcessingMemberRole = false)
+                        reloadMembers(chatId)
+                    }
+                    .onFailure {
+                        _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_member_update, isProcessingMemberRole = false)
+                    }
+            } finally {
+                // Always reset isProcessingMemberRole, even if promoteToAdmin throws instead of
+                // returning Result.failure, so the promote button is not bricked.
+                if (_uiState.value.isProcessingMemberRole) {
+                    _uiState.value = _uiState.value.copy(isProcessingMemberRole = false)
                 }
-                .onFailure {
-                    _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_member_update, isProcessingMemberRole = false)
-                }
+            }
         }
     }
 
@@ -692,14 +700,22 @@ class GroupInfoViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(isProcessingMemberRole = true)
 
         viewModelScope.launch {
-            chatRepository.demoteAdmin(chatId, userId)
-                .onSuccess {
-                    _uiState.value = _uiState.value.copy(errorRes = null, isProcessingMemberRole = false)
-                    reloadMembers(chatId)
+            try {
+                chatRepository.demoteAdmin(chatId, userId)
+                    .onSuccess {
+                        _uiState.value = _uiState.value.copy(errorRes = null, isProcessingMemberRole = false)
+                        reloadMembers(chatId)
+                    }
+                    .onFailure {
+                        _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_member_update, isProcessingMemberRole = false)
+                    }
+            } finally {
+                // Always reset isProcessingMemberRole, even if demoteAdmin throws instead of
+                // returning Result.failure, so the demote button is not bricked.
+                if (_uiState.value.isProcessingMemberRole) {
+                    _uiState.value = _uiState.value.copy(isProcessingMemberRole = false)
                 }
-                .onFailure {
-                    _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_member_update, isProcessingMemberRole = false)
-                }
+            }
         }
     }
 
