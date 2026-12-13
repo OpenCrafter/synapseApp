@@ -81,19 +81,26 @@ class ResetPasswordViewModel @Inject constructor(
         _uiState.value = state.copy(isLoading = true, generalError = null)
 
         viewModelScope.launch {
-            resetPasswordUseCase(state.password, resetToken).fold(
-            onSuccess = {
-                _uiState.value = state.copy(isLoading = false)
-                resetToken = ""
-                _navigationEvent.emit(AuthNavigationEvent.NavigateToSignIn)
-            },
-                onFailure = { error ->
-                    _uiState.value = state.copy(
-                        isLoading = false,
-                        generalError = error.message ?: "Failed to reset password. Please try again."
-                    )
-                }
-            )
+            try {
+                resetPasswordUseCase(state.password, resetToken).fold(
+                onSuccess = {
+                    _uiState.value = state.copy(isLoading = false)
+                    resetToken = ""
+                    _navigationEvent.emit(AuthNavigationEvent.NavigateToSignIn)
+                },
+                    onFailure = { error ->
+                        _uiState.value = state.copy(
+                            isLoading = false,
+                            generalError = error.message ?: "Failed to reset password. Please try again."
+                        )
+                    }
+                )
+            } finally {
+                // Always reset the rapid-tap guard so the user can retry after success or failure.
+                // Without this, a failed (or successful) reset leaves isResettingPassword == true
+                // forever, permanently blocking any subsequent password-reset attempt.
+                isResettingPassword.set(false)
+            }
         }
     }
 

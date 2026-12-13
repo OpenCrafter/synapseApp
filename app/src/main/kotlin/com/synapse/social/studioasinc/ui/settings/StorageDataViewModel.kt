@@ -60,6 +60,9 @@ class StorageDataViewModel(
     }
 
     fun setMediaUploadQuality(quality: MediaUploadQuality) {
+        // Skip redundant repository write when the media upload quality is already applied
+        // and no error is pending (so a failed write can always be retried).
+        if (_error.value == null && mediaUploadQuality.value == quality) return
         // Guard against duplicate concurrent media-quality write requests from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
@@ -84,6 +87,9 @@ class StorageDataViewModel(
     }
 
     fun setUseLessDataCalls(enabled: Boolean) {
+        // Skip redundant repository write when the data saver setting is already applied
+        // and no error is pending (so a failed write can always be retried).
+        if (_error.value == null && useLessDataCalls.value == enabled) return
         // Guard against duplicate concurrent data-saver write requests from rapid taps.
         if (_isLoading.value) return
         // Mark saving synchronously before launching to prevent TOCTOU race where two rapid
