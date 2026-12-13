@@ -158,16 +158,18 @@ class SettingsHubViewModel @Inject constructor(
         // Guard against rapid-tap duplicate operations: ignore a second tap while an async
         // settings action is already in flight. Matches the guard pattern used by
         // AccountSettingsViewModel and other settings ViewModels (checked before launch).
+        // The flag is set synchronously before viewModelScope.launch to prevent a TOCTOU race
+        // where two rapid taps both pass the guard check before either sets the flag inside the
+        // launch block.
         if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
             when (action) {
                 is SettingsAction.Navigate -> {
+                    _isLoading.value = false
                     // Handled by UI navigation
                 }
                 else -> {
-                    // Guard against rapid-tap duplicate operations by disabling UI controls
-                    // via isLoading while the async settings action is in flight.
-                    _isLoading.value = true
                     try {
                         when (action) {
                             is SettingsAction.Toggle -> {
