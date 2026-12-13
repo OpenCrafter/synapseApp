@@ -284,24 +284,30 @@ class ChatInfoViewModel @Inject constructor(
         if (_uiState.value.isDisappearingModeUpdating) return
         _uiState.update { it.copy(isDisappearingModeUpdating = true) }
         viewModelScope.launch {
-            setDisappearingModeUseCase(chatId, mode)
-                .onSuccess {
-                    _uiState.update {
-                        it.copy(
-                            disappearingMode = mode,
-                            isDisappearingModeUpdating = false,
-                            userMessageRes = R.string.toast_disappearing_mode_updated
-                        )
+            try {
+                setDisappearingModeUseCase(chatId, mode)
+                    .onSuccess {
+                        _uiState.update {
+                            it.copy(
+                                disappearingMode = mode,
+                                isDisappearingModeUpdating = false,
+                                userMessageRes = R.string.toast_disappearing_mode_updated
+                            )
+                        }
                     }
-                }
-                .onFailure {
-                    _uiState.update {
-                        it.copy(
-                            isDisappearingModeUpdating = false,
-                            errorMessageRes = R.string.chat_info_error_update_disappearing_mode
-                        )
+                    .onFailure {
+                        _uiState.update {
+                            it.copy(
+                                isDisappearingModeUpdating = false,
+                                errorMessageRes = R.string.chat_info_error_update_disappearing_mode
+                            )
+                        }
                     }
-                }
+            } finally {
+                // Guarantee isDisappearingModeUpdating is reset even if the coroutine is
+                // cancelled before onSuccess/onFailure runs, preventing a permanent UI lockout.
+                _uiState.update { it.copy(isDisappearingModeUpdating = false) }
+            }
         }
     }
 
