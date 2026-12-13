@@ -528,14 +528,13 @@ class EditProfileViewModel @Inject constructor(
         _uiState.update { it.copy(isSaving = true, error = null) }
 
         viewModelScope.launch {
-            val userId = repository.getCurrentUserId()
-
-            if (userId == null) {
-                _uiState.update { it.copy(isSaving = false, error = "User not logged in") }
-                return@launch
-            }
-
             try {
+                val userId = repository.getCurrentUserId()
+
+                if (userId == null) {
+                    _uiState.update { it.copy(isSaving = false, error = "User not logged in") }
+                    return@launch
+                }
                 var finalState = state
                 if (state.pendingAvatarUri != null) {
                     _uiState.update { it.copy(avatarUploadState = UploadState.Uploading()) }
