@@ -135,17 +135,16 @@ class ChatSettingsViewModel @Inject constructor(
 
     fun updateChatFontScale(scale: Float) {
         if (_isUpdatingFontScale.value) return
+        // Skip redundant repository write when the font scale is already current.
+        if (chatFontScale.value == scale) return
         _isUpdatingFontScale.value = true
         viewModelScope.launch {
             _error.value = null
             try {
-                // Skip redundant repository write when the font scale is already current.
-                if (chatFontScale.value != scale) {
-                    val result = syncChatSettingsUseCase.updateFontScale(scale)
-                    result.onFailure { error ->
-                        _error.value = "Failed to save chat font scale"
-                        Log.e("ChatSettingsViewModel", "updateFontScale failed", error)
-                    }
+                val result = syncChatSettingsUseCase.updateFontScale(scale)
+                result.onFailure { error ->
+                    _error.value = "Failed to save chat font scale"
+                    Log.e("ChatSettingsViewModel", "updateFontScale failed", error)
                 }
             } catch (e: Exception) {
                 _error.value = "Failed to save chat font scale"
@@ -158,17 +157,16 @@ class ChatSettingsViewModel @Inject constructor(
 
     fun updateChatMessageCornerRadius(radius: Int) {
         if (_isUpdatingMessageCornerRadius.value) return
+        // Skip redundant repository write when the corner radius is already current.
+        if (chatMessageCornerRadius.value == radius) return
         _isUpdatingMessageCornerRadius.value = true
         viewModelScope.launch {
             _error.value = null
             try {
-                // Skip redundant repository write when the corner radius is already current.
-                if (chatMessageCornerRadius.value != radius) {
-                    val result = syncChatSettingsUseCase.updateMessageCornerRadius(radius)
-                    result.onFailure { error ->
-                        _error.value = "Failed to save chat message corner radius"
-                        Log.e("ChatSettingsViewModel", "updateMessageCornerRadius failed", error)
-                    }
+                val result = syncChatSettingsUseCase.updateMessageCornerRadius(radius)
+                result.onFailure { error ->
+                    _error.value = "Failed to save chat message corner radius"
+                    Log.e("ChatSettingsViewModel", "updateMessageCornerRadius failed", error)
                 }
             } catch (e: Exception) {
                 _error.value = "Failed to save chat message corner radius"
@@ -181,17 +179,16 @@ class ChatSettingsViewModel @Inject constructor(
 
     fun updateChatThemePreset(preset: ChatThemePreset) {
         if (_isUpdatingThemePreset.value) return
+        // Skip redundant repository write when the theme preset is already current.
+        if (chatThemePreset.value == preset) return
         _isUpdatingThemePreset.value = true
         viewModelScope.launch {
             _error.value = null
             try {
-                // Skip redundant repository write when the theme preset is already current.
-                if (chatThemePreset.value != preset) {
-                    val result = syncChatSettingsUseCase.updateThemePreset(preset)
-                    result.onFailure { error ->
-                        _error.value = "Failed to save chat theme preset"
-                        Log.e("ChatSettingsViewModel", "updateThemePreset failed", error)
-                    }
+                val result = syncChatSettingsUseCase.updateThemePreset(preset)
+                result.onFailure { error ->
+                    _error.value = "Failed to save chat theme preset"
+                    Log.e("ChatSettingsViewModel", "updateThemePreset failed", error)
                 }
             } catch (e: Exception) {
                 _error.value = "Failed to save chat theme preset"
@@ -204,17 +201,16 @@ class ChatSettingsViewModel @Inject constructor(
 
     fun updateChatWallpaperType(type: WallpaperType) {
         if (_isUpdatingWallpaperType.value) return
+        // Skip redundant repository write when the wallpaper type is already current.
+        if (chatWallpaperType.value == type) return
         _isUpdatingWallpaperType.value = true
         viewModelScope.launch {
             _error.value = null
             try {
-                // Skip redundant repository write when the wallpaper type is already current.
-                if (chatWallpaperType.value != type) {
-                    val result = syncChatSettingsUseCase.updateWallpaperType(type)
-                    result.onFailure { error ->
-                        _error.value = "Failed to save chat wallpaper type"
-                        Log.e("ChatSettingsViewModel", "updateWallpaperType failed", error)
-                    }
+                val result = syncChatSettingsUseCase.updateWallpaperType(type)
+                result.onFailure { error ->
+                    _error.value = "Failed to save chat wallpaper type"
+                    Log.e("ChatSettingsViewModel", "updateWallpaperType failed", error)
                 }
             } catch (e: Exception) {
                 _error.value = "Failed to save chat wallpaper type"
@@ -228,17 +224,16 @@ class ChatSettingsViewModel @Inject constructor(
 
     fun updateChatWallpaperValue(value: String?) {
         if (_isUpdatingWallpaperValue.value) return
+        // Skip redundant repository write when the wallpaper value is already current.
+        if (chatWallpaperValue.value == value) return
         _isUpdatingWallpaperValue.value = true
         viewModelScope.launch {
             _error.value = null
             try {
-                // Skip redundant repository write when the wallpaper value is already current.
-                if (chatWallpaperValue.value != value) {
-                    val result = syncChatSettingsUseCase.updateWallpaperValue(value)
-                    result.onFailure { error ->
-                        _error.value = "Failed to save chat wallpaper value"
-                        Log.e("ChatSettingsViewModel", "updateWallpaperValue failed", error)
-                    }
+                val result = syncChatSettingsUseCase.updateWallpaperValue(value)
+                result.onFailure { error ->
+                    _error.value = "Failed to save chat wallpaper value"
+                    Log.e("ChatSettingsViewModel", "updateWallpaperValue failed", error)
                 }
             } catch (e: Exception) {
                 _error.value = "Failed to save chat wallpaper value"
@@ -251,17 +246,16 @@ class ChatSettingsViewModel @Inject constructor(
 
     fun updateChatWallpaperBlur(blur: Float) {
         if (_isUpdatingWallpaperBlur.value) return
+        // Skip redundant repository write when the wallpaper blur is already current.
+        if (chatWallpaperBlur.value == blur) return
         _isUpdatingWallpaperBlur.value = true
         viewModelScope.launch {
             _error.value = null
             try {
-                // Skip redundant repository write when the wallpaper blur is already current.
-                if (chatWallpaperBlur.value != blur) {
-                    val result = syncChatSettingsUseCase.updateWallpaperBlur(blur)
-                    result.onFailure { error ->
-                        _error.value = "Failed to save chat wallpaper blur"
-                        Log.e("ChatSettingsViewModel", "updateWallpaperBlur failed", error)
-                    }
+                val result = syncChatSettingsUseCase.updateWallpaperBlur(blur)
+                result.onFailure { error ->
+                    _error.value = "Failed to save chat wallpaper blur"
+                    Log.e("ChatSettingsViewModel", "updateWallpaperBlur failed", error)
                 }
             } catch (e: Exception) {
                 _error.value = "Failed to save chat wallpaper blur"
@@ -274,17 +268,16 @@ class ChatSettingsViewModel @Inject constructor(
 
     fun updateChatListLayout(layout: ChatListLayout) {
         if (_isUpdatingListLayout.value) return
+        // Skip redundant repository write when the list layout is already current.
+        if (chatListLayout.value == layout) return
         _isUpdatingListLayout.value = true
         viewModelScope.launch {
             _error.value = null
             try {
-                // Skip redundant repository write when the list layout is already current.
-                if (chatListLayout.value != layout) {
-                    val result = syncChatSettingsUseCase.updateListLayout(layout)
-                    result.onFailure { error ->
-                        _error.value = "Failed to save chat list layout"
-                        Log.e("ChatSettingsViewModel", "updateListLayout failed", error)
-                    }
+                val result = syncChatSettingsUseCase.updateListLayout(layout)
+                result.onFailure { error ->
+                    _error.value = "Failed to save chat list layout"
+                    Log.e("ChatSettingsViewModel", "updateListLayout failed", error)
                 }
             } catch (e: Exception) {
                 _error.value = "Failed to save chat list layout"
@@ -297,17 +290,16 @@ class ChatSettingsViewModel @Inject constructor(
 
     fun updateChatSwipeGesture(gesture: ChatSwipeGesture) {
         if (_isUpdatingSwipeGesture.value) return
+        // Skip redundant repository write when the swipe gesture is already current.
+        if (chatSwipeGesture.value == gesture) return
         _isUpdatingSwipeGesture.value = true
         viewModelScope.launch {
             _error.value = null
             try {
-                // Skip redundant repository write when the swipe gesture is already current.
-                if (chatSwipeGesture.value != gesture) {
-                    val result = syncChatSettingsUseCase.updateSwipeGesture(gesture)
-                    result.onFailure { error ->
-                        _error.value = "Failed to save chat swipe gesture"
-                        Log.e("ChatSettingsViewModel", "updateSwipeGesture failed", error)
-                    }
+                val result = syncChatSettingsUseCase.updateSwipeGesture(gesture)
+                result.onFailure { error ->
+                    _error.value = "Failed to save chat swipe gesture"
+                    Log.e("ChatSettingsViewModel", "updateSwipeGesture failed", error)
                 }
             } catch (e: Exception) {
                 _error.value = "Failed to save chat swipe gesture"
@@ -320,14 +312,13 @@ class ChatSettingsViewModel @Inject constructor(
 
     fun updateThemeMode(mode: ThemeMode) {
         if (_isUpdatingThemeMode.value) return
+        // Skip redundant repository write when the theme mode is already current.
+        if (themeMode.value == mode) return
         _isUpdatingThemeMode.value = true
         viewModelScope.launch {
             _error.value = null
             try {
-                // Skip redundant repository write when the theme mode is already current.
-                if (themeMode.value != mode) {
-                    observeChatSettingsUseCase.updateThemeMode(mode)
-                }
+                observeChatSettingsUseCase.updateThemeMode(mode)
             } catch (e: Exception) {
                 _error.value = "Failed to update theme mode"
                 Log.e("ChatSettingsViewModel", "updateThemeMode failed", e)
