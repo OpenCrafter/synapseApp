@@ -242,8 +242,8 @@ class PrivacySecurityViewModel @Inject constructor(
         viewModelScope.launch {
             _error.value = null
             try {
-                _disappearingMessagesTimer.value = timer
                 settingsRepository.setDisappearingMessagesTimer(timer)
+                _disappearingMessagesTimer.value = timer
                 android.util.Log.d("PrivacySecurityViewModel", "Disappearing messages timer set to: $timer")
             } catch (e: Exception) {
                 android.util.Log.e("PrivacySecurityViewModel", "Failed to set disappearing messages timer", e)
@@ -255,8 +255,11 @@ class PrivacySecurityViewModel @Inject constructor(
     }
 
     fun setTwoFactorEnabled(enabled: Boolean) {
-        // Skip redundant repository write when the value is already persisted and no error is pending.
-        if (_error.value == null && _privacySettings.value.twoFactorEnabled == enabled) return
+        // Skip the redundant repository write only when disabling and already disabled.
+        // The enabling path opens the 2FA setup dialog (no repository write), so it must
+        // not be guarded away — a user who already has 2FA enabled must still be able to
+        // re-open the setup flow by tapping the toggle again.
+        if (!enabled && _error.value == null && _privacySettings.value.twoFactorEnabled == enabled) return
         // Guard against duplicate concurrent requests from rapid taps.
         if (_isLoading.value) return
         _isLoading.value = true
