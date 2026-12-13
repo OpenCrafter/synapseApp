@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 sealed interface AboutUpdateStatus {
@@ -47,6 +48,9 @@ class AboutSupportViewModel @Inject constructor(
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
+    /** Guards against duplicate concurrent update-check requests from rapid taps. */
+    private val isCheckingForUpdates = AtomicBoolean(false)
 
     init { loadAppInfo() }
 
@@ -80,7 +84,8 @@ class AboutSupportViewModel @Inject constructor(
     }
 
     fun checkForUpdates() {
-        if (_updateStatus.value == AboutUpdateStatus.Checking) return
+        // Atomic guard prevents duplicate concurrent update-check requests from rapid taps.
+        if (!isCheckingForUpdates.compareAndSet(false, true)) return
         _isLoading.value = true
         _updateStatus.value = AboutUpdateStatus.Checking
         viewModelScope.launch {
@@ -109,6 +114,7 @@ class AboutSupportViewModel @Inject constructor(
                 _updateStatus.value = AboutUpdateStatus.Unavailable
             } finally {
                 _isLoading.value = false
+                isCheckingForUpdates.set(false)
             }
         }
     }
