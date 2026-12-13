@@ -326,22 +326,25 @@ class InboxViewModel @Inject constructor(
         if (_isAssigningToFolder.value) return
         _isAssigningToFolder.value = true
         viewModelScope.launch {
-            val updated = chatFolders.value.map { folder ->
-                if (folder.id == folderId) {
-                    folder.copy(
-                        includedChatIds = (folder.includedChatIds + chatIds).distinct(),
-                        excludedChatIds = folder.excludedChatIds - chatIds
-                    )
-                } else {
-                    folder.copy(
-                        includedChatIds = folder.includedChatIds - chatIds,
-                        excludedChatIds = (folder.excludedChatIds + chatIds).distinct()
-                    )
+            try {
+                val updated = chatFolders.value.map { folder ->
+                    if (folder.id == folderId) {
+                        folder.copy(
+                            includedChatIds = (folder.includedChatIds + chatIds).distinct(),
+                            excludedChatIds = folder.excludedChatIds - chatIds
+                        )
+                    } else {
+                        folder.copy(
+                            includedChatIds = folder.includedChatIds - chatIds,
+                            excludedChatIds = (folder.excludedChatIds + chatIds).distinct()
+                        )
+                    }
                 }
+                val saved = persistFolders(updated)
+                onResult(saved)
+            } finally {
+                _isAssigningToFolder.value = false
             }
-            val saved = persistFolders(updated)
-            _isAssigningToFolder.value = false
-            onResult(saved)
         }
     }
 
@@ -364,15 +367,18 @@ class InboxViewModel @Inject constructor(
         _isCreatingFolder.value = true
 
         viewModelScope.launch {
-            val newFolder = ChatFolder(id = UUID.randomUUID().toString(), name = cleanName, includedChatIds = chatIds.toList())
-            val saved = persistFolders(chatFolders.value + newFolder)
-            _isCreatingFolder.value = false
-            if (saved) {
-                _selectedFolderId.value = newFolder.id
+            try {
+                val newFolder = ChatFolder(id = UUID.randomUUID().toString(), name = cleanName, includedChatIds = chatIds.toList())
+                val saved = persistFolders(chatFolders.value + newFolder)
+                if (saved) {
+                    _selectedFolderId.value = newFolder.id
+                }
+                // Gate the result on whether persistence succeeded so the caller can keep the
+                // confirmation dialog open on failure and let the user retry.
+                onResult(saved)
+            } finally {
+                _isCreatingFolder.value = false
             }
-            // Gate the result on whether persistence succeeded so the caller can keep the
-            // confirmation dialog open on failure and let the user retry.
-            onResult(saved)
         }
     }
 
