@@ -95,9 +95,11 @@ class RequestAccountInfoViewModel @Inject constructor(application: Application) 
 
     fun toggleAutoReport(enabled: Boolean) {
         // Guard against duplicate concurrent auto-report toggle requests from rapid taps.
+        // Mark toggling synchronously before launching to prevent a TOCTOU race where two
+        // rapid taps both observe isAutoReportToggling == false before either one sets the flag.
         if (_uiState.value.isAutoReportToggling) return
+        _uiState.value = _uiState.value.copy(isAutoReportToggling = true)
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isAutoReportToggling = true)
             try {
                 _uiState.value = _uiState.value.copy(isAutoReportEnabled = enabled)
 
