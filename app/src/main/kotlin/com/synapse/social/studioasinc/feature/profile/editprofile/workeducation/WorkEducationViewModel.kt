@@ -104,7 +104,7 @@ class WorkEducationViewModel @Inject constructor(
                 val userId = repository.getCurrentUserId()
 
                 if (userId == null) {
-                    _uiState.update { it.copy(isSaving = false, error = "User not logged in") }
+                    _uiState.update { it.copy(error = "User not logged in") }
                     return@launch
                 }
 
@@ -140,7 +140,6 @@ class WorkEducationViewModel @Inject constructor(
 
                         _uiState.update { currentState ->
                             currentState.copy(
-                                isSaving = false,
                                 occupation = occ,
                                 workplace = wp,
                                 education = edu,
@@ -152,7 +151,7 @@ class WorkEducationViewModel @Inject constructor(
                         _navigationEvents.emit(WorkEducationNavigation.NavigateBack)
                     },
                     onFailure = { error ->
-                        _uiState.update { it.copy(isSaving = false, error = error.message ?: "Failed to save profile") }
+                        _uiState.update { it.copy(error = error.message ?: "Failed to save profile") }
                     }
                 )
             } finally {
