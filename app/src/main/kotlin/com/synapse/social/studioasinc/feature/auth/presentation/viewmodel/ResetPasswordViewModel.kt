@@ -81,19 +81,23 @@ class ResetPasswordViewModel @Inject constructor(
         _uiState.value = state.copy(isLoading = true, generalError = null)
 
         viewModelScope.launch {
-            resetPasswordUseCase(state.password, resetToken).fold(
-            onSuccess = {
-                _uiState.value = state.copy(isLoading = false)
-                resetToken = ""
-                _navigationEvent.emit(AuthNavigationEvent.NavigateToSignIn)
-            },
-                onFailure = { error ->
-                    _uiState.value = state.copy(
-                        isLoading = false,
-                        generalError = error.message ?: "Failed to reset password. Please try again."
-                    )
-                }
-            )
+            try {
+                resetPasswordUseCase(state.password, resetToken).fold(
+                onSuccess = {
+                    _uiState.value = state.copy(isLoading = false)
+                    resetToken = ""
+                    _navigationEvent.emit(AuthNavigationEvent.NavigateToSignIn)
+                },
+                    onFailure = { error ->
+                        _uiState.value = state.copy(
+                            isLoading = false,
+                            generalError = error.message ?: "Failed to reset password. Please try again."
+                        )
+                    }
+                )
+            } finally {
+                isResettingPassword.set(false)
+            }
         }
     }
 
