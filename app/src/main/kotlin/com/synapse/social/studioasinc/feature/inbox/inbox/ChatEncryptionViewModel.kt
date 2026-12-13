@@ -53,11 +53,15 @@ class ChatEncryptionViewModel @Inject constructor(
         // arriving before the coroutine body runs would otherwise pass the guard.
         _uiState.update { it.copy(isActionInProgress = true, failure = null, feedback = ChatVerificationFeedback.NONE) }
         viewModelScope.launch {
-            setChatVerification(current, verified)
-                .onSuccess {
-                    _uiState.update { it.copy(isActionInProgress = false, info = current.copy(isVerified = verified), feedback = if (verified) ChatVerificationFeedback.MANUALLY_VERIFIED else ChatVerificationFeedback.VERIFICATION_CLEARED) }
-                }
-                .onFailure { error -> _uiState.update { it.copy(isActionInProgress = false, failure = (error as? ChatVerificationException)?.reason ?: ChatVerificationFailureReason.GENERAL) } }
+            try {
+                setChatVerification(current, verified)
+                    .onSuccess {
+                        _uiState.update { it.copy(isActionInProgress = false, info = current.copy(isVerified = verified), feedback = if (verified) ChatVerificationFeedback.MANUALLY_VERIFIED else ChatVerificationFeedback.VERIFICATION_CLEARED) }
+                    }
+                    .onFailure { error -> _uiState.update { it.copy(isActionInProgress = false, failure = (error as? ChatVerificationException)?.reason ?: ChatVerificationFailureReason.GENERAL) } }
+            } finally {
+                _uiState.update { it.copy(isActionInProgress = false) }
+            }
         }
     }
 
@@ -69,11 +73,15 @@ class ChatEncryptionViewModel @Inject constructor(
         // arriving before the coroutine body runs would otherwise pass the guard.
         _uiState.update { it.copy(isActionInProgress = true, failure = null, feedback = ChatVerificationFeedback.NONE) }
         viewModelScope.launch {
-            verifyScannedChatCode(current, code)
-                .onSuccess { matches ->
-                    _uiState.update { it.copy(isActionInProgress = false, info = if (matches) current.copy(isVerified = true) else current, feedback = if (matches) ChatVerificationFeedback.CODE_MATCHED else ChatVerificationFeedback.CODE_MISMATCH) }
-                }
-                .onFailure { error -> _uiState.update { it.copy(isActionInProgress = false, failure = (error as? ChatVerificationException)?.reason ?: ChatVerificationFailureReason.GENERAL) } }
+            try {
+                verifyScannedChatCode(current, code)
+                    .onSuccess { matches ->
+                        _uiState.update { it.copy(isActionInProgress = false, info = if (matches) current.copy(isVerified = true) else current, feedback = if (matches) ChatVerificationFeedback.CODE_MATCHED else ChatVerificationFeedback.CODE_MISMATCH) }
+                    }
+                    .onFailure { error -> _uiState.update { it.copy(isActionInProgress = false, failure = (error as? ChatVerificationException)?.reason ?: ChatVerificationFailureReason.GENERAL) } }
+            } finally {
+                _uiState.update { it.copy(isActionInProgress = false) }
+            }
         }
     }
 
