@@ -151,6 +151,8 @@ class ProfessionalProfileViewModel @Inject constructor(
                 )
             } catch (e: Exception) {
                 _uiState.update { it.copy(isSaving = false, error = "Unexpected error: ${e.message}") }
+            } finally {
+                _uiState.update { if (it.isSaving) it.copy(isSaving = false) else it }
             }
         }
     }
