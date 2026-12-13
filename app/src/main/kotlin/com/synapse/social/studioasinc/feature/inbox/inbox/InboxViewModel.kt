@@ -386,6 +386,8 @@ class InboxViewModel @Inject constructor(
         return try {
             settingsRepository.setChatFoldersJson(Json.encodeToString(folders))
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (throwable: Exception) {
             _error.value = "Failed to save folder: ${throwable.message.orEmpty()}"
             false
