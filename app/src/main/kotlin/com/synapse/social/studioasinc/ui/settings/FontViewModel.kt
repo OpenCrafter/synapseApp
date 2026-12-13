@@ -81,6 +81,9 @@ class FontViewModel @Inject constructor(
     }
 
     fun selectFont(id: String) {
+        // Skip redundant repository write when the same font is already selected
+        // and no error is pending (so a failed write can always be retried).
+        if (_uiState.value.error == null && _uiState.value.selectedFontId == id) return
         // Guard against duplicate concurrent font-selection requests from rapid taps.
         if (_isSelectingFont.value) return
         _isSelectingFont.value = true
