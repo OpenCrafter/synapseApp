@@ -355,6 +355,11 @@ class AuthViewModel @Inject constructor(
                   }
                   getOAuthUrlUseCase(provider, Constants.AUTH_REDIRECT_URL).fold(
                       onSuccess = { url ->
+                          when (val state = _uiState.value) {
+                              is AuthUiState.SignIn -> _uiState.value = state.copy(isLoading = false)
+                              is AuthUiState.SignUp -> _uiState.value = state.copy(isLoading = false)
+                              else -> {}
+                          }
                           _navigationEvent.emit(AuthNavigationEvent.OpenUrl(url))
                       },
                       onFailure = { e ->
