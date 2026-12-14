@@ -68,22 +68,30 @@ class WordEffectsViewModel @Inject constructor(
         _uiState.update { it.copy(isLoading = true, canRetry = false, errorMessageRes = null) }
 
         viewModelScope.launch {
-            getWordEffectsUseCase(chatId)
-                .onSuccess { effects ->
-                    _uiState.update {
-                        it.copy(isLoading = false, effects = effects, canRetry = false, errorMessageRes = null)
+            try {
+                getWordEffectsUseCase(chatId)
+                    .onSuccess { effects ->
+                        _uiState.update {
+                            it.copy(isLoading = false, effects = effects, canRetry = false, errorMessageRes = null)
+                        }
+                        resolvePreview()
                     }
-                    resolvePreview()
-                }
-                .onFailure {
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            canRetry = true,
-                            errorMessageRes = R.string.word_effects_error_load
-                        )
+                    .onFailure {
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                canRetry = true,
+                                errorMessageRes = R.string.word_effects_error_load
+                            )
+                        }
                     }
+            } finally {
+                // Guarantee isLoading is reset even if the coroutine is cancelled before
+                // onSuccess/onFailure runs, preventing a stuck loading indicator.
+                if (_uiState.value.isLoading) {
+                    _uiState.update { it.copy(isLoading = false) }
                 }
+            }
         }
     }
 
