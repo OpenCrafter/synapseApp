@@ -101,24 +101,32 @@ class PasskeysViewModel @Inject constructor(
                     .onSuccess {
                         _uiState.update { it.copy(removingIds = it.removingIds - id) }
                         loadPasskeys()
-                        onResult(true)
                         resultDelivered = true
+                        onResult(true)
                     }
                     .onFailure { error ->
                         Log.e(TAG, "Error removing passkey", error)
                         _uiState.update {
                             it.copy(removingIds = it.removingIds - id, error = error.message)
                         }
-                        onResult(false)
                         resultDelivered = true
+                        onResult(false)
                     }
             } finally {
                 // Guarantee removingIds is cleared even if viewModelScope is cancelled before
                 // onSuccess/onFailure runs, preventing a permanent removal block for this passkey.
-                _uiState.update { it.copy(removingIds = it.removingIds - id) }
+                // Only emit if the id is still tracked, avoiding a redundant StateFlow update
+                // when onSuccess/onFailure already cleared it.
+                _uiState.update { state ->
+                    if (state.removingIds.contains(id)) {
+                        state.copy(removingIds = state.removingIds - id)
+                    } else {
+                        state
+                    }
+                }
+                // Guarantee the caller's onResult callback is always invoked, even on
+                // coroutine cancellation, so loading states and retry buttons can recover.
                 if (!resultDelivered) {
-                    // Coroutine was cancelled before onSuccess/onFailure ran; notify the caller
-                    // so it can dismiss loading states and allow retry.
                     onResult(false)
                 }
             }
