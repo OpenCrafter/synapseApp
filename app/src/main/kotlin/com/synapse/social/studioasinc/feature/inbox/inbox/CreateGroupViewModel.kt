@@ -318,13 +318,19 @@ class CreateGroupViewModel @Inject constructor(
         val chatId = _createdChatId.value ?: return
         _isChangingRole.value = true
         viewModelScope.launch {
-            val result = if (makeAdmin) chatRepository.promoteToAdmin(chatId, userId)
-                else chatRepository.demoteAdmin(chatId, userId)
-            result.onSuccess {
-                loadGroupMembers(chatId)
-                _isChangingRole.value = false
-            }.onFailure {
-                _error.value = GroupCreationError.UPDATE_MEMBER_FAILED
+            try {
+                val result = if (makeAdmin) chatRepository.promoteToAdmin(chatId, userId)
+                    else chatRepository.demoteAdmin(chatId, userId)
+                result.onSuccess {
+                    loadGroupMembers(chatId)
+                    _isChangingRole.value = false
+                }.onFailure {
+                    _error.value = GroupCreationError.UPDATE_MEMBER_FAILED
+                    _isChangingRole.value = false
+                }
+            } finally {
+                // Always reset _isChangingRole, even if the coroutine is cancelled before
+                // onSuccess/onFailure runs, so promote/demote admin is not permanently blocked.
                 _isChangingRole.value = false
             }
         }
