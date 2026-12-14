@@ -45,29 +45,35 @@ class EchoLobbyViewModel @Inject constructor(
             _uiState.update {
                 it.copy(isLoading = !hadLoaded, isRefreshing = hadLoaded, error = null)
             }
-            loadLobby()
-                .onSuccess { rooms ->
-                    _uiState.update {
-                        it.copy(
-                            rooms = rooms,
-                            isLoading = false,
-                            isRefreshing = false,
-                            hasLoaded = true,
-                            error = null
-                        )
+            try {
+                loadLobby()
+                    .onSuccess { rooms ->
+                        _uiState.update {
+                            it.copy(
+                                rooms = rooms,
+                                isLoading = false,
+                                isRefreshing = false,
+                                hasLoaded = true,
+                                error = null
+                            )
+                        }
                     }
-                }
-                .onFailure { error ->
-                    Napier.w("Echo lobby load failed: ${error.message}", tag = TAG)
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            isRefreshing = false,
-                            hasLoaded = true,
-                            error = error.toEchoErrorKind()
-                        )
+                    .onFailure { error ->
+                        Napier.w("Echo lobby load failed: ${error.message}", tag = TAG)
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                isRefreshing = false,
+                                hasLoaded = true,
+                                error = error.toEchoErrorKind()
+                            )
+                        }
                     }
+            } finally {
+                _uiState.update {
+                    it.copy(isLoading = false, isRefreshing = false)
                 }
+            }
         }
     }
 
