@@ -40,25 +40,34 @@ class CallsViewModel @Inject constructor(
         refreshJob?.cancel()
         refreshJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
+            try {
+                // Healing first means a call that died with the process is already closed by the
+                // time it would appear in the list. A failure here is not a failure to show
+                // history — the read below decides whether the tab has anything to say.
+                resolveStaleSessions().onFailure {
+                    Napier.w("Stale call cleanup failed: ${it.message}", tag = TAG)
+                }
 
-            // Healing first means a call that died with the process is already closed by the
-            // time it would appear in the list. A failure here is not a failure to show
-            // history — the read below decides whether the tab has anything to say.
-            resolveStaleSessions().onFailure {
-                Napier.w("Stale call cleanup failed: ${it.message}", tag = TAG)
+                getCallHistory()
+                    .onSuccess { sessions ->
+                        _uiState.update {
+                            it.copy(history = sessions, isLoading = false, hasLoaded = true, error = null)
+                        }
+                    }
+                    .onFailure { error ->
+                        _uiState.update {
+                            it.copy(isLoading = false, hasLoaded = true, error = error.toErrorKind())
+                        }
+                    }
+            } finally {
+                // Reset isLoading when no success/failure callback already ran (e.g. coroutine
+                // cancelled), so the loading indicator is not stuck. Guarding with isLoading
+                // prevents a cancelled prior job's finally from clearing the replacement job's
+                // isLoading = true (cancel-and-restart pattern).
+                if (_uiState.value.isLoading) {
+                    _uiState.update { it.copy(isLoading = false) }
+                }
             }
-
-            getCallHistory()
-                .onSuccess { sessions ->
-                    _uiState.update {
-                        it.copy(history = sessions, isLoading = false, hasLoaded = true, error = null)
-                    }
-                }
-                .onFailure { error ->
-                    _uiState.update {
-                        it.copy(isLoading = false, hasLoaded = true, error = error.toErrorKind())
-                    }
-                }
         }
     }
 
