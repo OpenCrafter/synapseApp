@@ -24,6 +24,7 @@ import com.synapse.social.studioasinc.shared.domain.usecase.presence.ObserveUser
 import com.synapse.social.studioasinc.shared.domain.usecase.presence.ObserveUserPresenceDetailUseCase
 import com.synapse.social.studioasinc.shared.domain.usecase.user.GetUserProfileUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -93,6 +94,9 @@ class ChatInfoViewModel @Inject constructor(
     private var presenceJob: Job? = null
     private var initializedChatId: String? = null
     private var initializedUserId: String? = null
+
+    /** Atomic in-flight guard for toggleMuteNotifications(), preventing rapid-tap duplicate requests. */
+    private val isMuteUpdatingGuard = AtomicBoolean(false)
 
     fun retryLoadChatInfo(chatId: String, userId: String) {
         initializedChatId = null
@@ -329,25 +333,41 @@ class ChatInfoViewModel @Inject constructor(
     }
 
     fun toggleMuteNotifications(chatId: String) {
-        if (chatId.isBlank() || _uiState.value.isMuteUpdating) return
+        if (chatId.isBlank()) return
+        // Atomic guard: only one mute-toggle at a time. compareAndSet closes the TOCTOU window
+        // where two rapid taps both observe isMuteUpdating == false before either sets the flag.
+        if (!isMuteUpdatingGuard.compareAndSet(false, true)) return
         val newMutedState = !_uiState.value.isMuted
         _uiState.update { it.copy(isMuteUpdating = true) }
         viewModelScope.launch {
-            setConversationMuteStatusUseCase(chatId, newMutedState)
-                .onSuccess {
-                    _uiState.update {
-                        it.copy(
-                            isMuted = newMutedState,
-                            isMuteUpdating = false,
-                            userMessageRes = if (newMutedState) R.string.muted else R.string.unmuted
-                        )
+            try {
+                setConversationMuteStatusUseCase(chatId, newMutedState)
+                    .onSuccess {
+                        _uiState.update {
+                            it.copy(
+                                isMuted = newMutedState,
+                                isMuteUpdating = false,
+                                userMessageRes = if (newMutedState) R.string.muted else R.string.unmuted
+                            )
+                        }
+                    }
+                    .onFailure {
+                        _uiState.update {
+                            it.copy(isMuteUpdating = false, errorMessageRes = R.string.chat_info_error_update_mute)
+                        }
+                    }
+            } finally {
+                isMuteUpdatingGuard.set(false)
+                // Always reset isMuteUpdating even if the coroutine is cancelled before
+                // onSuccess/onFailure runs, so the mute toggle is not bricked and the user can retry.
+                _uiState.update { state ->
+                    if (state.isMuteUpdating) {
+                        state.copy(isMuteUpdating = false)
+                    } else {
+                        state
                     }
                 }
-                .onFailure {
-                    _uiState.update {
-                        it.copy(isMuteUpdating = false, errorMessageRes = R.string.chat_info_error_update_mute)
-                    }
-                }
+            }
         }
     }
 
