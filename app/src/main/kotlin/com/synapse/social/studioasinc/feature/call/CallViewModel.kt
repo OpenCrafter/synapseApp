@@ -141,15 +141,19 @@ class CallViewModel @Inject constructor(
         if (_uiState.value.isEndingCall || _uiState.value.isCallControlInFlight) return
         _uiState.update { it.copy(isEndingCall = true, endError = null) }
         viewModelScope.launch {
-            endCall(session).fold(
-                onSuccess = {
-                    _uiState.update { it.copy(isEndingCall = false, closeRequested = true) }
-                },
-                onFailure = { exception ->
-                    val kind = if (exception is CallBackendException) exception.kind else CallErrorKind.UNKNOWN
-                    _uiState.update { it.copy(isEndingCall = false, endError = kind) }
-                }
-            )
+            try {
+                endCall(session).fold(
+                    onSuccess = {
+                        _uiState.update { it.copy(isEndingCall = false, closeRequested = true) }
+                    },
+                    onFailure = { exception ->
+                        val kind = if (exception is CallBackendException) exception.kind else CallErrorKind.UNKNOWN
+                        _uiState.update { it.copy(isEndingCall = false, endError = kind) }
+                    }
+                )
+            } finally {
+                _uiState.update { it.copy(isEndingCall = false) }
+            }
         }
     }
 
