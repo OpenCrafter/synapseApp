@@ -165,23 +165,28 @@ class AuthViewModel @Inject constructor(
         }
 
         // Guard against duplicate concurrent sign-in requests from rapid taps.
-        if (state.isLoading) return
+        if (!isSigningIn.compareAndSet(false, true)) return
         _uiState.value = state.copy(isLoading = true, generalError = null, isErrorDismissed = false)
 
         viewModelScope.launch {
-            signInUseCase(state.email, state.password).fold(
-                onSuccess = {
-                    _uiState.value = state.copy(isLoading = false)
-                    _navigationEvent.emit(AuthNavigationEvent.NavigateToMain)
-                },
-                onFailure = { error ->
-                    _uiState.value = state.copy(
-                        isLoading = false,
-                        generalError = error.message ?: "Login failed",
-                        isErrorDismissed = false
-                    )
-                }
-            )
+            try {
+                signInUseCase(state.email, state.password).fold(
+                    onSuccess = {
+                        _uiState.value = state.copy(isLoading = false)
+                        _navigationEvent.emit(AuthNavigationEvent.NavigateToMain)
+                    },
+                    onFailure = { error ->
+                        _uiState.value = state.copy(
+                            isLoading = false,
+                            generalError = error.message ?: "Login failed",
+                            isErrorDismissed = false
+                        )
+                    }
+                )
+            } finally {
+                _uiState.value = _uiState.value.copy(isLoading = false)
+                isSigningIn.set(false)
+            }
         }
     }
 
