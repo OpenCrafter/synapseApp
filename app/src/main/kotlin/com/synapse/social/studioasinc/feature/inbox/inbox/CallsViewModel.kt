@@ -60,12 +60,13 @@ class CallsViewModel @Inject constructor(
                         }
                     }
             } finally {
-                // Only reset isLoading when this coroutine was cancelled (isActive == false).
-                // A normally-completing coroutine already resets it in onSuccess/onFailure.
-                // Guarding with !isActive prevents a cancelled prior job's finally from
-                // clearing the replacement job's isLoading = true (cancel-and-restart pattern).
-                if (!coroutineContext.isActive) return@launch
-                _uiState.update { it.copy(isLoading = false) }
+                // Reset isLoading when no success/failure callback already ran (e.g. coroutine
+                // cancelled), so the loading indicator is not stuck. Guarding with isLoading
+                // prevents a cancelled prior job's finally from clearing the replacement job's
+                // isLoading = true (cancel-and-restart pattern).
+                if (_uiState.value.isLoading) {
+                    _uiState.update { it.copy(isLoading = false) }
+                }
             }
         }
     }
