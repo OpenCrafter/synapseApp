@@ -90,6 +90,9 @@ class QuotePostViewModel @Inject constructor(
                         )
                     }
             } finally {
+                // Guarantee isLoading is reset even if viewModelScope is cancelled before
+                // onSuccess/onFailure runs, preventing a perpetual loading spinner.
+                _uiState.value = _uiState.value.copy(isLoading = false)
                 isQuoting.set(false)
             }
         }
