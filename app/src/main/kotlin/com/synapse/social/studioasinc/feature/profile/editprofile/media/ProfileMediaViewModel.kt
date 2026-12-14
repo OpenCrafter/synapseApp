@@ -126,6 +126,8 @@ class ProfileMediaViewModel @Inject constructor(
     }
 
     private fun handleAvatarCropped(uri: Uri) {
+        val state = _uiState.value
+        if (state.avatarUploadState is UploadState.Uploading) return
         lastAvatarUri = uri
         _uiState.update { it.copy(pendingAvatarUri = uri, avatarUploadState = UploadState.Uploading()) }
 
@@ -218,6 +220,8 @@ class ProfileMediaViewModel @Inject constructor(
     }
 
     private fun handleCoverCropped(uri: Uri) {
+        val state = _uiState.value
+        if (state.coverUploadState is UploadState.Uploading) return
         lastCoverUri = uri
         _uiState.update { it.copy(pendingCoverUri = uri, coverUploadState = UploadState.Uploading()) }
 
