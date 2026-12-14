@@ -184,7 +184,6 @@ class AuthViewModel @Inject constructor(
                     }
                 )
             } finally {
-                _uiState.value = _uiState.value.copy(isLoading = false)
                 isSigningIn.set(false)
             }
         }
