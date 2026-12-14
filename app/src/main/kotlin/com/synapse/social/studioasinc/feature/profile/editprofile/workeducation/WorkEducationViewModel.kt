@@ -100,60 +100,66 @@ class WorkEducationViewModel @Inject constructor(
         _uiState.update { it.copy(isSaving = true, error = null) }
 
         viewModelScope.launch {
-            val userId = repository.getCurrentUserId()
+            try {
+                val userId = repository.getCurrentUserId()
 
-            if (userId == null) {
-                _uiState.update { it.copy(isSaving = false, error = "User not logged in") }
-                return@launch
-            }
-
-            val updateData = mutableMapOf<String, Any?>()
-
-            if (state.occupation.isNotBlank()) {
-                updateData["occupation"] = state.occupation.trim()
-            } else {
-                updateData["occupation"] = null
-            }
-
-            if (state.workplace.isNotBlank()) {
-                updateData["workplace"] = state.workplace.trim()
-            } else {
-                updateData["workplace"] = null
-            }
-
-            val rawEducationList = state.education.split(",").map { it.trim() }.filter { it.isNotBlank() }
-            val educationList = EducationSanitizer.sanitizeEducationList(rawEducationList)
-            if (educationList.isNotEmpty()) {
-                updateData["education"] = educationList
-            } else {
-                updateData["education"] = emptyList<String>()
-            }
-
-            val result = repository.updateProfile(userId, updateData)
-
-            result.fold(
-                onSuccess = {
-                    val occ = if (state.occupation.isNotBlank()) state.occupation.trim() else ""
-                    val wp = if (state.workplace.isNotBlank()) state.workplace.trim() else ""
-                    val edu = EducationSanitizer.sanitizeEducationString(educationList.joinToString(", ")) ?: ""
-
-                    _uiState.update { currentState ->
-                        currentState.copy(
-                            isSaving = false,
-                            occupation = occ,
-                            workplace = wp,
-                            education = edu,
-                            initialOccupation = occ,
-                            initialWorkplace = wp,
-                            initialEducation = edu
-                        )
-                    }
-                    _navigationEvents.emit(WorkEducationNavigation.NavigateBack)
-                },
-                onFailure = { error ->
-                    _uiState.update { it.copy(isSaving = false, error = error.message ?: "Failed to save profile") }
+                if (userId == null) {
+                    _uiState.update { it.copy(isSaving = false, error = "User not logged in") }
+                    return@launch
                 }
-            )
+
+                val updateData = mutableMapOf<String, Any?>()
+
+                if (state.occupation.isNotBlank()) {
+                    updateData["occupation"] = state.occupation.trim()
+                } else {
+                    updateData["occupation"] = null
+                }
+
+                if (state.workplace.isNotBlank()) {
+                    updateData["workplace"] = state.workplace.trim()
+                } else {
+                    updateData["workplace"] = null
+                }
+
+                val rawEducationList = state.education.split(",").map { it.trim() }.filter { it.isNotBlank() }
+                val educationList = EducationSanitizer.sanitizeEducationList(rawEducationList)
+                if (educationList.isNotEmpty()) {
+                    updateData["education"] = educationList
+                } else {
+                    updateData["education"] = emptyList<String>()
+                }
+
+                val result = repository.updateProfile(userId, updateData)
+
+                result.fold(
+                    onSuccess = {
+                        val occ = if (state.occupation.isNotBlank()) state.occupation.trim() else ""
+                        val wp = if (state.workplace.isNotBlank()) state.workplace.trim() else ""
+                        val edu = EducationSanitizer.sanitizeEducationString(educationList.joinToString(", ")) ?: ""
+
+                        _uiState.update { currentState ->
+                            currentState.copy(
+                                isSaving = false,
+                                occupation = occ,
+                                workplace = wp,
+                                education = edu,
+                                initialOccupation = occ,
+                                initialWorkplace = wp,
+                                initialEducation = edu
+                            )
+                        }
+                        _navigationEvents.emit(WorkEducationNavigation.NavigateBack)
+                    },
+                    onFailure = { error ->
+                        _uiState.update { it.copy(isSaving = false, error = error.message ?: "Failed to save profile") }
+                    }
+                )
+            } finally {
+                // Always release the in-flight guard so the user can retry after success,
+                // failure, or coroutine cancellation. Matches the established convention.
+                _uiState.update { if (it.isSaving) it.copy(isSaving = false) else it }
+            }
         }
     }
 }
