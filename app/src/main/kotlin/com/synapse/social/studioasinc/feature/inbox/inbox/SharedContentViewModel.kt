@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 data class SharedContentUiState(
@@ -55,6 +56,8 @@ class SharedContentViewModel @Inject constructor(
     val uiState: StateFlow<SharedContentUiState> = _uiState.asStateFlow()
 
     private var currentChatId: String? = null
+
+    private val isLoadingMoreGuard = AtomicBoolean(false)
 
     fun loadContent(chatId: String, initialTab: Int = 0) {
         if (currentChatId == chatId && _uiState.value.mediaItems.isNotEmpty()) {
@@ -155,67 +158,76 @@ class SharedContentViewModel @Inject constructor(
     }
 
     fun loadMoreContent() {
-        // Guard against concurrent load-more requests: ignore a second call while the first is in flight.
-        if (_uiState.value.isLoadingMore) return
+        // Atomic guard against concurrent load-more requests: ignore a second call while the first
+        // is in flight. compareAndSet closes the TOCTOU window where two rapid taps both observe
+        // isLoadingMore == false before either sets the flag.
+        if (!isLoadingMoreGuard.compareAndSet(false, true)) return
         val chatId = currentChatId ?: return
         val currentTab = _uiState.value.currentTab
 
         _uiState.update { it.copy(isLoadingMore = true) }
 
         viewModelScope.launch {
-            val contentType = when (currentTab) {
-                0 -> ContentType.MEDIA
-                1 -> ContentType.LINKS
-                2 -> ContentType.FILES
-                else -> ContentType.MEDIA
-            }
-
-            val beforeTimestamp = when (contentType) {
-                ContentType.MEDIA -> _uiState.value.lastMediaTimestamp
-                ContentType.LINKS -> _uiState.value.lastLinkTimestamp
-                ContentType.FILES -> _uiState.value.lastFileTimestamp
-            }
-
-            val beforeId = when (contentType) {
-                ContentType.MEDIA -> _uiState.value.lastMediaId
-                ContentType.LINKS -> _uiState.value.lastLinkId
-                ContentType.FILES -> _uiState.value.lastFileId
-            }
-
-            getSharedContentUseCase(
-                chatId = chatId,
-                contentType = contentType,
-                limit = 25,
-                beforeTimestamp = beforeTimestamp,
-                beforeId = beforeId
-            ).onSuccess { content ->
-                _uiState.update { state ->
-                    when (contentType) {
-                        ContentType.MEDIA -> state.copy(
-                            mediaItems = state.mediaItems + content.mediaItems,
-                            hasMoreMedia = content.hasMoreMedia,
-                            lastMediaTimestamp = content.mediaItems.lastOrNull()?.timestamp,
-                            lastMediaId = content.mediaItems.lastOrNull()?.messageId
-                        )
-                        ContentType.LINKS -> state.copy(
-                            linkItems = state.linkItems + content.linkItems,
-                            hasMoreLinks = content.hasMoreLinks,
-                            lastLinkTimestamp = content.linkItems.lastOrNull()?.timestamp,
-                            lastLinkId = content.linkItems.lastOrNull()?.messageId
-                        )
-                        ContentType.FILES -> state.copy(
-                            fileItems = state.fileItems + content.fileItems,
-                            hasMoreFiles = content.hasMoreFiles,
-                            lastFileTimestamp = content.fileItems.lastOrNull()?.timestamp,
-                            lastFileId = content.fileItems.lastOrNull()?.messageId
-                        )
-                    }
+            try {
+                val contentType = when (currentTab) {
+                    0 -> ContentType.MEDIA
+                    1 -> ContentType.LINKS
+                    2 -> ContentType.FILES
+                    else -> ContentType.MEDIA
                 }
-            }.onFailure {
-                _uiState.update { it.copy(errorMessageRes = R.string.chat_info_error_load_shared_content) }
-            }
 
-            _uiState.update { it.copy(isLoadingMore = false) }
+                val beforeTimestamp = when (contentType) {
+                    ContentType.MEDIA -> _uiState.value.lastMediaTimestamp
+                    ContentType.LINKS -> _uiState.value.lastLinkTimestamp
+                    ContentType.FILES -> _uiState.value.lastFileTimestamp
+                }
+
+                val beforeId = when (contentType) {
+                    ContentType.MEDIA -> _uiState.value.lastMediaId
+                    ContentType.LINKS -> _uiState.value.lastLinkId
+                    ContentType.FILES -> _uiState.value.lastFileId
+                }
+
+                getSharedContentUseCase(
+                    chatId = chatId,
+                    contentType = contentType,
+                    limit = 25,
+                    beforeTimestamp = beforeTimestamp,
+                    beforeId = beforeId
+                ).onSuccess { content ->
+                    _uiState.update { state ->
+                        when (contentType) {
+                            ContentType.MEDIA -> state.copy(
+                                mediaItems = state.mediaItems + content.mediaItems,
+                                hasMoreMedia = content.hasMoreMedia,
+                                lastMediaTimestamp = content.mediaItems.lastOrNull()?.timestamp,
+                                lastMediaId = content.mediaItems.lastOrNull()?.messageId
+                            )
+                            ContentType.LINKS -> state.copy(
+                                linkItems = state.linkItems + content.linkItems,
+                                hasMoreLinks = content.hasMoreLinks,
+                                lastLinkTimestamp = content.linkItems.lastOrNull()?.timestamp,
+                                lastLinkId = content.linkItems.lastOrNull()?.messageId
+                            )
+                            ContentType.FILES -> state.copy(
+                                fileItems = state.fileItems + content.fileItems,
+                                hasMoreFiles = content.hasMoreFiles,
+                                lastFileTimestamp = content.fileItems.lastOrNull()?.timestamp,
+                                lastFileId = content.fileItems.lastOrNull()?.messageId
+                            )
+                        }
+                    }
+                }.onFailure {
+                    _uiState.update { it.copy(errorMessageRes = R.string.chat_info_error_load_shared_content) }
+                }
+            } finally {
+                isLoadingMoreGuard.set(false)
+                // Always reset isLoadingMore even if the coroutine is cancelled before
+                // completion, so the load-more button is not bricked and the user can retry.
+                if (_uiState.value.isLoadingMore) {
+                    _uiState.update { it.copy(isLoadingMore = false) }
+                }
+            }
         }
     }
 
