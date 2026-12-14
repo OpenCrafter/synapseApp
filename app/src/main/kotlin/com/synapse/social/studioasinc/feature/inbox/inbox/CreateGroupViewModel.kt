@@ -275,16 +275,19 @@ class CreateGroupViewModel @Inject constructor(
         if (_isUpdatingInvite.value) return
         _isUpdatingInvite.value = true
         viewModelScope.launch {
-            _saveStatus.value = GroupHubSaveStatus.Saving
-            _error.value = null
-            groupCreationRepository.rotateGroupInviteCode(chatId).onSuccess {
-                _inviteCode.value = it
-                _saveStatus.value = GroupHubSaveStatus.Success()
-            }.onFailure { error ->
-                _error.value = GroupCreationError.INVITE_UNAVAILABLE
-                _saveStatus.value = GroupHubSaveStatus.Failure(error.message ?: "Failed to rotate invite code")
+            try {
+                _saveStatus.value = GroupHubSaveStatus.Saving
+                _error.value = null
+                groupCreationRepository.rotateGroupInviteCode(chatId).onSuccess {
+                    _inviteCode.value = it
+                    _saveStatus.value = GroupHubSaveStatus.Success()
+                }.onFailure { error ->
+                    _error.value = GroupCreationError.INVITE_UNAVAILABLE
+                    _saveStatus.value = GroupHubSaveStatus.Failure(error.message ?: "Failed to rotate invite code")
+                }
+            } finally {
+                _isUpdatingInvite.value = false
             }
-            _isUpdatingInvite.value = false
         }
     }
 
