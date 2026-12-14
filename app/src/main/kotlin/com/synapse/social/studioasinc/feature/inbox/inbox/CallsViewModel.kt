@@ -60,7 +60,12 @@ class CallsViewModel @Inject constructor(
                         }
                     }
             } finally {
-                _uiState.value = _uiState.value.copy(isLoading = false)
+                // Only reset isLoading when this coroutine was cancelled (isActive == false).
+                // A normally-completing coroutine already resets it in onSuccess/onFailure.
+                // Guarding with !isActive prevents a cancelled prior job's finally from
+                // clearing the replacement job's isLoading = true (cancel-and-restart pattern).
+                if (!isActive) return@launch
+                _uiState.update { it.copy(isLoading = false) }
             }
         }
     }
