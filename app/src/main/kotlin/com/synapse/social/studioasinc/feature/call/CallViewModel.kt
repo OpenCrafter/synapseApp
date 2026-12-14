@@ -141,15 +141,23 @@ class CallViewModel @Inject constructor(
         if (_uiState.value.isEndingCall || _uiState.value.isCallControlInFlight) return
         _uiState.update { it.copy(isEndingCall = true, endError = null) }
         viewModelScope.launch {
-            endCall(session).fold(
-                onSuccess = {
-                    _uiState.update { it.copy(isEndingCall = false, closeRequested = true) }
-                },
-                onFailure = { exception ->
-                    val kind = if (exception is CallBackendException) exception.kind else CallErrorKind.UNKNOWN
-                    _uiState.update { it.copy(isEndingCall = false, endError = kind) }
+            try {
+                endCall(session).fold(
+                    onSuccess = {
+                        _uiState.update { it.copy(isEndingCall = false, closeRequested = true) }
+                    },
+                    onFailure = { exception ->
+                        val kind = if (exception is CallBackendException) exception.kind else CallErrorKind.UNKNOWN
+                        _uiState.update { it.copy(isEndingCall = false, endError = kind) }
+                    }
+                )
+            } finally {
+                // Always reset isEndingCall, even if the coroutine is cancelled before onSuccess/onFailure
+                // runs, so the End Call button is not bricked and the user can retry.
+                if (_uiState.value.isEndingCall) {
+                    _uiState.update { it.copy(isEndingCall = false) }
                 }
-            )
+            }
         }
     }
 
