@@ -189,23 +189,29 @@ class AuthViewModel @Inject constructor(
         val state = _uiState.value as? AuthUiState.SignIn ?: return
 
         // Guard against duplicate concurrent passkey sign-in requests from rapid taps.
-        if (state.isLoading) return
+        // compareAndSet closes the TOCTOU window where two rapid taps both observe isLoading == false.
+        if (!isSigningIn.compareAndSet(false, true)) return
         _uiState.value = state.copy(isLoading = true, generalError = null, isErrorDismissed = false)
 
         viewModelScope.launch {
-            signInWithPasskeyUseCase().fold(
-                onSuccess = {
-                    _uiState.value = state.copy(isLoading = false)
-                    _navigationEvent.emit(AuthNavigationEvent.NavigateToMain)
-                },
-                onFailure = { error ->
-                    _uiState.value = state.copy(
-                        isLoading = false,
-                        generalError = error.message ?: "Passkey sign-in failed",
-                        isErrorDismissed = false
-                    )
-                }
-            )
+            try {
+                signInWithPasskeyUseCase().fold(
+                    onSuccess = {
+                        _uiState.value = state.copy(isLoading = false)
+                        _navigationEvent.emit(AuthNavigationEvent.NavigateToMain)
+                    },
+                    onFailure = { error ->
+                        _uiState.value = state.copy(
+                            isLoading = false,
+                            generalError = error.message ?: "Passkey sign-in failed",
+                            isErrorDismissed = false
+                        )
+                    }
+                )
+            } finally {
+                _uiState.value = state.copy(isLoading = false)
+                isSigningIn.set(false)
+            }
         }
     }
 
