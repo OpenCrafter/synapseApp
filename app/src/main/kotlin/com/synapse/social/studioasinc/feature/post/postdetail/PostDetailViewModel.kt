@@ -487,12 +487,16 @@ class PostDetailViewModel @Inject constructor(
         }
         if (alreadyVoting) return
         viewModelScope.launch {
-            pollRepository.submitVote(postId, optionIndex).onSuccess {
-                postDetailRepository.getPostWithDetails(postId).onSuccess { updatedPost ->
-                    _uiState.update { it.copy(post = updatedPost, voteError = null, lastVoteOptionIndex = null, isVoting = false) }
+            try {
+                pollRepository.submitVote(postId, optionIndex).onSuccess {
+                    postDetailRepository.getPostWithDetails(postId).onSuccess { updatedPost ->
+                        _uiState.update { it.copy(post = updatedPost, voteError = null, lastVoteOptionIndex = null, isVoting = false) }
+                    }
+                }.onFailure { e ->
+                    _uiState.update { it.copy(voteError = e.message ?: "Failed to vote", isVoting = false) }
                 }
-            }.onFailure { e ->
-                _uiState.update { it.copy(voteError = e.message ?: "Failed to vote", isVoting = false) }
+            } finally {
+                _uiState.update { it.copy(isVoting = false) }
             }
         }
     }
