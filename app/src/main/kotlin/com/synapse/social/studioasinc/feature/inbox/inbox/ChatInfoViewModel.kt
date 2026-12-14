@@ -333,21 +333,27 @@ class ChatInfoViewModel @Inject constructor(
         val newMutedState = !_uiState.value.isMuted
         _uiState.update { it.copy(isMuteUpdating = true) }
         viewModelScope.launch {
-            setConversationMuteStatusUseCase(chatId, newMutedState)
-                .onSuccess {
-                    _uiState.update {
-                        it.copy(
-                            isMuted = newMutedState,
-                            isMuteUpdating = false,
-                            userMessageRes = if (newMutedState) R.string.muted else R.string.unmuted
-                        )
+            try {
+                setConversationMuteStatusUseCase(chatId, newMutedState)
+                    .onSuccess {
+                        _uiState.update {
+                            it.copy(
+                                isMuted = newMutedState,
+                                isMuteUpdating = false,
+                                userMessageRes = if (newMutedState) R.string.muted else R.string.unmuted
+                            )
+                        }
                     }
-                }
-                .onFailure {
-                    _uiState.update {
-                        it.copy(isMuteUpdating = false, errorMessageRes = R.string.chat_info_error_update_mute)
+                    .onFailure {
+                        _uiState.update {
+                            it.copy(isMuteUpdating = false, errorMessageRes = R.string.chat_info_error_update_mute)
+                        }
                     }
-                }
+            } finally {
+                // Always reset isMuteUpdating, even if the coroutine is cancelled before
+                // onSuccess/onFailure runs, so mute/unmute is not permanently blocked.
+                _uiState.update { it.copy(isMuteUpdating = false) }
+            }
         }
     }
 
