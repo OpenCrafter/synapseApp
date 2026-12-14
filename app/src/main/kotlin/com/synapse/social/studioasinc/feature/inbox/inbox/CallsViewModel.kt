@@ -64,7 +64,7 @@ class CallsViewModel @Inject constructor(
                 // A normally-completing coroutine already resets it in onSuccess/onFailure.
                 // Guarding with !isActive prevents a cancelled prior job's finally from
                 // clearing the replacement job's isLoading = true (cancel-and-restart pattern).
-                if (!isActive) return@launch
+                if (!coroutineContext.isActive) return@launch
                 _uiState.update { it.copy(isLoading = false) }
             }
         }
