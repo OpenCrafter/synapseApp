@@ -128,6 +128,9 @@ class AvatarViewModel @Inject constructor(
                     )
                 } finally {
                     tempFile.delete()
+                    // Always reset the in-flight flag so a cancelled or failed upload cannot
+                    // leave `isUploading` stuck and permanently block future uploads.
+                    _uiState.value = _uiState.value.copy(isUploading = false)
                 }
             }
         }
@@ -182,6 +185,9 @@ class AvatarViewModel @Inject constructor(
                     )
                 } finally {
                     tempFile.delete()
+                    // Always reset the in-flight flag so a cancelled or failed upload cannot
+                    // leave `isUploading` stuck and permanently block future uploads.
+                    _uiState.value = _uiState.value.copy(isUploading = false)
                 }
             }
         }
