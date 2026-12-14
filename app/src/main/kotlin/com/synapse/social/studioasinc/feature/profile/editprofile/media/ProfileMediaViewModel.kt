@@ -342,34 +342,38 @@ class ProfileMediaViewModel @Inject constructor(
         if (_uiState.value.removingCover) return
         _uiState.update { it.copy(removingCover = true, error = null) }
         viewModelScope.launch {
-            val userId = repository.getCurrentUserId() ?: run {
-                _uiState.update {
-                    it.copy(removingCover = false, error = "Failed to remove cover photo: user not signed in")
+            try {
+                val userId = repository.getCurrentUserId() ?: run {
+                    _uiState.update {
+                        it.copy(removingCover = false, error = "Failed to remove cover photo: user not signed in")
+                    }
+                    return@launch
                 }
-                return@launch
+                val updateData = mapOf<String, Any?>("profile_cover_image" to null)
+                val result = repository.updateProfile(userId, updateData)
+                result.fold(
+                    onSuccess = {
+                        _uiState.update {
+                            it.copy(
+                                showRemoveCoverDialog = false,
+                                removingCover = false,
+                                coverUrl = null,
+                                coverUploadState = UploadState.Idle
+                            )
+                        }
+                    },
+                    onFailure = { error ->
+                        _uiState.update {
+                            it.copy(
+                                removingCover = false,
+                                error = "Failed to remove cover photo: ${error.message}"
+                            )
+                        }
+                    }
+                )
+            } finally {
+                _uiState.update { it.copy(removingCover = false) }
             }
-            val updateData = mapOf<String, Any?>("profile_cover_image" to null)
-            val result = repository.updateProfile(userId, updateData)
-            result.fold(
-                onSuccess = {
-                    _uiState.update {
-                        it.copy(
-                            showRemoveCoverDialog = false,
-                            removingCover = false,
-                            coverUrl = null,
-                            coverUploadState = UploadState.Idle
-                        )
-                    }
-                },
-                onFailure = { error ->
-                    _uiState.update {
-                        it.copy(
-                            removingCover = false,
-                            error = "Failed to remove cover photo: ${error.message}"
-                        )
-                    }
-                }
-            )
         }
     }
 }
