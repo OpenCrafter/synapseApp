@@ -93,21 +93,43 @@ class PasskeysViewModel @Inject constructor(
             onResult(false)
             return
         }
+        var resultDelivered = false
         viewModelScope.launch {
             _uiState.update { it.copy(removingIds = it.removingIds + id, error = null) }
-            removePasskeyUseCase(id)
-                .onSuccess {
-                    _uiState.update { it.copy(removingIds = it.removingIds - id) }
-                    loadPasskeys()
-                    onResult(true)
-                }
-                .onFailure { error ->
-                    Log.e(TAG, "Error removing passkey", error)
-                    _uiState.update {
-                        it.copy(removingIds = it.removingIds - id, error = error.message)
+            try {
+                removePasskeyUseCase(id)
+                    .onSuccess {
+                        _uiState.update { it.copy(removingIds = it.removingIds - id) }
+                        loadPasskeys()
+                        resultDelivered = true
+                        onResult(true)
                     }
+                    .onFailure { error ->
+                        Log.e(TAG, "Error removing passkey", error)
+                        _uiState.update {
+                            it.copy(removingIds = it.removingIds - id, error = error.message)
+                        }
+                        resultDelivered = true
+                        onResult(false)
+                    }
+            } finally {
+                // Guarantee removingIds is cleared even if viewModelScope is cancelled before
+                // onSuccess/onFailure runs, preventing a permanent removal block for this passkey.
+                // Only emit if the id is still tracked, avoiding a redundant StateFlow update
+                // when onSuccess/onFailure already cleared it.
+                _uiState.update { state ->
+                    if (state.removingIds.contains(id)) {
+                        state.copy(removingIds = state.removingIds - id)
+                    } else {
+                        state
+                    }
+                }
+                // Guarantee the caller's onResult callback is always invoked, even on
+                // coroutine cancellation, so loading states and retry buttons can recover.
+                if (!resultDelivered) {
                     onResult(false)
                 }
+            }
         }
     }
 
