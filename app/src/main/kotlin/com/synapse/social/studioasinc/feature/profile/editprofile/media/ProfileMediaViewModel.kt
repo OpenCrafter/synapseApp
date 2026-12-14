@@ -302,34 +302,38 @@ class ProfileMediaViewModel @Inject constructor(
 
         _uiState.update { it.copy(removingAvatar = true, error = null) }
         viewModelScope.launch {
-            val userId = repository.getCurrentUserId() ?: run {
-                _uiState.update {
-                    it.copy(removingAvatar = false, error = "Failed to remove profile photo: user not signed in")
+            try {
+                val userId = repository.getCurrentUserId() ?: run {
+                    _uiState.update {
+                        it.copy(removingAvatar = false, error = "Failed to remove profile photo: user not signed in")
+                    }
+                    return@launch
                 }
-                return@launch
+                val updateData = mapOf<String, Any?>("avatar" to null)
+                val result = repository.updateProfile(userId, updateData)
+                result.fold(
+                    onSuccess = {
+                        _uiState.update {
+                            it.copy(
+                                showRemoveAvatarDialog = false,
+                                removingAvatar = false,
+                                avatarUrl = null,
+                                avatarUploadState = UploadState.Idle
+                            )
+                        }
+                    },
+                    onFailure = { error ->
+                        _uiState.update {
+                            it.copy(
+                                removingAvatar = false,
+                                error = "Failed to remove profile photo: ${error.message}"
+                            )
+                        }
+                    }
+                )
+            } finally {
+                _uiState.update { it.copy(removingAvatar = false) }
             }
-            val updateData = mapOf<String, Any?>("avatar" to null)
-            val result = repository.updateProfile(userId, updateData)
-            result.fold(
-                onSuccess = {
-                    _uiState.update {
-                        it.copy(
-                            showRemoveAvatarDialog = false,
-                            removingAvatar = false,
-                            avatarUrl = null,
-                            avatarUploadState = UploadState.Idle
-                        )
-                    }
-                },
-                onFailure = { error ->
-                    _uiState.update {
-                        it.copy(
-                            removingAvatar = false,
-                            error = "Failed to remove profile photo: ${error.message}"
-                        )
-                    }
-                }
-            )
         }
     }
 
