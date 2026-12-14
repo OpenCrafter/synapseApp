@@ -221,23 +221,30 @@ class StoryCreatorViewModel @Inject constructor(
         _state.update { it.copy(isPosting = true, error = null) }
 
         viewModelScope.launch {
-            val duration = if (_state.value.mediaType == StoryMediaType.VIDEO) {
-                (_state.value.recordingProgress * 15).toInt().coerceAtLeast(1)
-            } else {
-                5
-            }
+            try {
+                val duration = if (_state.value.mediaType == StoryMediaType.VIDEO) {
+                    (_state.value.recordingProgress * 15).toInt().coerceAtLeast(1)
+                } else {
+                    5
+                }
 
-            storyRepository.createStory(
-                userId = userId,
-                mediaUri = mediaUri,
-                mediaType = _state.value.mediaType,
-                privacy = _state.value.selectedPrivacy,
-                duration = duration
-            ).onSuccess {
-                _state.update { it.copy(isPosting = false, isPosted = true) }
-            }.onFailure { error ->
-                _state.update {
-                    it.copy(isPosting = false, error = error.message ?: "Failed to post story")
+                storyRepository.createStory(
+                    userId = userId,
+                    mediaUri = mediaUri,
+                    mediaType = _state.value.mediaType,
+                    privacy = _state.value.selectedPrivacy,
+                    duration = duration
+                ).onSuccess {
+                    _state.update { it.copy(isPosting = false, isPosted = true) }
+                }.onFailure { error ->
+                    _state.update {
+                        it.copy(isPosting = false, error = error.message ?: "Failed to post story")
+                    }
+                }
+            } finally {
+                // Always reset isPosting, even on cancellation (neither callback runs), so story posts are not bricked.
+                if (_state.value.isPosting) {
+                    _state.update { it.copy(isPosting = false) }
                 }
             }
         }
