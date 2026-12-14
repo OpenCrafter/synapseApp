@@ -95,19 +95,25 @@ class PasskeysViewModel @Inject constructor(
         }
         viewModelScope.launch {
             _uiState.update { it.copy(removingIds = it.removingIds + id, error = null) }
-            removePasskeyUseCase(id)
-                .onSuccess {
-                    _uiState.update { it.copy(removingIds = it.removingIds - id) }
-                    loadPasskeys()
-                    onResult(true)
-                }
-                .onFailure { error ->
-                    Log.e(TAG, "Error removing passkey", error)
-                    _uiState.update {
-                        it.copy(removingIds = it.removingIds - id, error = error.message)
+            try {
+                removePasskeyUseCase(id)
+                    .onSuccess {
+                        _uiState.update { it.copy(removingIds = it.removingIds - id) }
+                        loadPasskeys()
+                        onResult(true)
                     }
-                    onResult(false)
-                }
+                    .onFailure { error ->
+                        Log.e(TAG, "Error removing passkey", error)
+                        _uiState.update {
+                            it.copy(removingIds = it.removingIds - id, error = error.message)
+                        }
+                        onResult(false)
+                    }
+            } finally {
+                // Guarantee removingIds is cleared even if viewModelScope is cancelled before
+                // onSuccess/onFailure runs, preventing a permanent removal block for this passkey.
+                _uiState.update { it.copy(removingIds = it.removingIds - id) }
+            }
         }
     }
 
