@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 @HiltViewModel
@@ -30,6 +31,8 @@ class ForgotPasswordViewModel @Inject constructor(
     private val _navigationEvent = MutableSharedFlow<AuthNavigationEvent>()
     val navigationEvent: SharedFlow<AuthNavigationEvent> = _navigationEvent.asSharedFlow()
 
+    private val isSubmitting = AtomicBoolean(false)
+
     fun onEmailChanged(email: String) {
         val isValid = validateEmailUseCase(email) is ValidationResult.Valid
         _uiState.value = AuthInputHelper.handleEmailChanged(_uiState.value, email, isValid)
@@ -44,29 +47,39 @@ class ForgotPasswordViewModel @Inject constructor(
              return
          }
 
-         // Guard against rapid-tap duplicate requests: ignore a second submit while a reset-link
-         // request is already in flight. The flag is checked before launching so concurrent calls
-         // cannot slip through the check-then-launch window.
-         if (state.isLoading) return
+         // Atomic guard against rapid-tap duplicate requests: ignore a second submit while a
+         // reset-link request is already in flight. compareAndSet closes the TOCTOU window
+         // where two rapid taps both observe isLoading == false before either sets the flag.
+         if (!isSubmitting.compareAndSet(false, true)) return
 
          // Mark loading synchronously before launching to prevent a TOCTOU race where two
          // rapid taps both pass the guard before either sets the flag inside the coroutine.
          _uiState.value = state.copy(isLoading = true, generalError = null)
 
          viewModelScope.launch {
-             sendPasswordResetUseCase(state.email).fold(
-                 onSuccess = {
-                     _uiState.value = state.copy(isLoading = false, isEmailSent = true, generalError = null)
-                 },
-                 onFailure = { error ->
-                     _uiState.value = state.copy(
-                         isLoading = false,
-                         generalError = error.message ?: "Failed to send reset link. Please try again."
-                     )
+             try {
+                 sendPasswordResetUseCase(state.email).fold(
+                     onSuccess = {
+                         _uiState.value = state.copy(isLoading = false, isEmailSent = true, generalError = null)
+                     },
+                     onFailure = { error ->
+                         _uiState.value = state.copy(
+                             isLoading = false,
+                             generalError = error.message ?: "Failed to send reset link. Please try again."
+                         )
+                     }
+                 )
+             } finally {
+                 isSubmitting.set(false)
+                 // Always reset isLoading even if the coroutine is cancelled before
+                 // onSuccess/onFailure runs, so the submit button is not bricked and the user can retry.
+                 val currentState = _uiState.value as? AuthUiState.ForgotPassword
+                 if (currentState != null && currentState.isLoading) {
+                     _uiState.value = currentState.copy(isLoading = false)
                  }
-             )
+             }
          }
-    }
+     }
 
     fun onDismissError() {
         val state = _uiState.value as? AuthUiState.ForgotPassword ?: return
