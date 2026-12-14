@@ -93,6 +93,7 @@ class PasskeysViewModel @Inject constructor(
             onResult(false)
             return
         }
+        var resultDelivered = false
         viewModelScope.launch {
             _uiState.update { it.copy(removingIds = it.removingIds + id, error = null) }
             try {
@@ -101,6 +102,7 @@ class PasskeysViewModel @Inject constructor(
                         _uiState.update { it.copy(removingIds = it.removingIds - id) }
                         loadPasskeys()
                         onResult(true)
+                        resultDelivered = true
                     }
                     .onFailure { error ->
                         Log.e(TAG, "Error removing passkey", error)
@@ -108,11 +110,17 @@ class PasskeysViewModel @Inject constructor(
                             it.copy(removingIds = it.removingIds - id, error = error.message)
                         }
                         onResult(false)
+                        resultDelivered = true
                     }
             } finally {
                 // Guarantee removingIds is cleared even if viewModelScope is cancelled before
                 // onSuccess/onFailure runs, preventing a permanent removal block for this passkey.
                 _uiState.update { it.copy(removingIds = it.removingIds - id) }
+                if (!resultDelivered) {
+                    // Coroutine was cancelled before onSuccess/onFailure ran; notify the caller
+                    // so it can dismiss loading states and allow retry.
+                    onResult(false)
+                }
             }
         }
     }
