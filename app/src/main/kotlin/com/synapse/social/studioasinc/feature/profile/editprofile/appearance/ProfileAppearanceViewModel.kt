@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 @HiltViewModel
@@ -38,6 +39,8 @@ class ProfileAppearanceViewModel @Inject constructor(
     val navigationEvents: SharedFlow<ProfileAppearanceNavigation> = _navigationEvents.asSharedFlow()
 
     private var lastCoverUri: Uri? = null
+    /** Atomic in-flight guard for cover apply/remove operations to prevent rapid-tap duplicates. */
+    private val coverOperationGuard = AtomicBoolean(false)
 
     init {
         loadProfileAppearance()
@@ -131,7 +134,7 @@ class ProfileAppearanceViewModel @Inject constructor(
 
     private fun applyChanges() {
         val pendingUri = _uiState.value.pendingCoverUri ?: return
-        if (_uiState.value.isSaving) return
+        if (!coverOperationGuard.compareAndSet(false, true)) return
 
         _uiState.update { it.copy(isSaving = true, uploadState = UploadState.Uploading()) }
 
@@ -215,15 +218,19 @@ class ProfileAppearanceViewModel @Inject constructor(
                         uploadState = UploadState.Error("Failed to process cover: ${e.message}")
                     )
                 }
+            } finally {
+                _uiState.update { if (it.isSaving) it.copy(isSaving = false) else it }
+                coverOperationGuard.set(false)
             }
         }
     }
 
     private fun removeCover() {
-        if (_uiState.value.isSaving) return
+        if (!coverOperationGuard.compareAndSet(false, true)) return
         _uiState.update { it.copy(isSaving = true) }
         viewModelScope.launch {
-            val userId = repository.getCurrentUserId()
+            try {
+                val userId = repository.getCurrentUserId()
             if (userId == null) {
                 _uiState.update { it.copy(isSaving = false, error = "User not logged in") }
                 return@launch
@@ -250,6 +257,10 @@ class ProfileAppearanceViewModel @Inject constructor(
                     }
                 }
             )
+            } finally {
+                _uiState.update { if (it.isSaving) it.copy(isSaving = false) else it }
+                coverOperationGuard.set(false)
+            }
         }
     }
 }
