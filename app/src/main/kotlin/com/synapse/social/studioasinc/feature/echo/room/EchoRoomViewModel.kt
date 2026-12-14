@@ -493,13 +493,18 @@ class EchoRoomViewModel @Inject constructor(
         // taps both pass the guard before either sets the flag.
         _uiState.update { it.copy(busy = true, participantMenu = null, error = null) }
         viewModelScope.launch {
-            setRole(roomId, userId, role)
-                .onSuccess { startDetailObservation() }
-                .onFailure { error ->
-                    Napier.w("Echo role change failed: ${error.message}", tag = TAG)
-                    _uiState.update { it.copy(error = error.toEchoErrorKind()) }
-                }
-            _uiState.update { it.copy(busy = false) }
+            try {
+                setRole(roomId, userId, role)
+                    .onSuccess { startDetailObservation() }
+                    .onFailure { error ->
+                        Napier.w("Echo role change failed: ${error.message}", tag = TAG)
+                        _uiState.update { it.copy(error = error.toEchoErrorKind()) }
+                    }
+            } finally {
+                // Always clear the busy flag so the user can retry after success, failure,
+                // or coroutine cancellation (e.g. ViewModel cleared mid-request).
+                _uiState.update { it.copy(busy = false) }
+            }
         }
     }
 
