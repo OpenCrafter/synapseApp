@@ -547,38 +547,42 @@ class InboxViewModel @Inject constructor(
         }
         _searchState.value = InboxSearchState(query = query, category = category, isLoading = true)
         searchJob = viewModelScope.launch {
-            delay(250)
-            val matches = mutableListOf<InboxSearchResult>()
-            var failedConversations = 0
-            val currentUserId = chatRepository.getCurrentUserId()
-            val searchTerm = query.trim()
-            _conversations.value.forEach { conversation ->
-                getMessagesUseCase(conversation.chatId, limit = 80)
-                    .onSuccess { messages ->
-                        messages.asSequence()
-                            .filterNot { it.isDeleted }
-                            .filter { message ->
-                                val searchableText = buildString {
-                                    append(message.content)
-                                    message.mediaUrl?.let { append(' ').append(it) }
-                                    message.attachments.forEach { append(' ').append(it.url).append(' ').append(it.type) }
+            try {
+                delay(250)
+                val matches = mutableListOf<InboxSearchResult>()
+                var failedConversations = 0
+                val currentUserId = chatRepository.getCurrentUserId()
+                val searchTerm = query.trim()
+                _conversations.value.forEach { conversation ->
+                    getMessagesUseCase(conversation.chatId, limit = 80)
+                        .onSuccess { messages ->
+                            messages.asSequence()
+                                .filterNot { it.isDeleted }
+                                .filter { message ->
+                                    val searchableText = buildString {
+                                        append(message.content)
+                                        message.mediaUrl?.let { append(' ').append(it) }
+                                        message.attachments.forEach { append(' ').append(it.url).append(' ').append(it.type) }
+                                    }
+                                    searchableText.contains(searchTerm, ignoreCase = true) && matchesCategory(conversation, message, category, currentUserId)
                                 }
-                                searchableText.contains(searchTerm, ignoreCase = true) && matchesCategory(conversation, message, category, currentUserId)
-                            }
-                            .forEach { matches += InboxSearchResult(conversation, it) }
-                    }
-                    .onFailure { failedConversations++ }
+                                .forEach { matches += InboxSearchResult(conversation, it) }
+                        }
+                        .onFailure { failedConversations++ }
+                }
+                val peopleResult = searchUsersUseCase(searchTerm)
+                _searchState.value = InboxSearchState(
+                    query = query,
+                    category = category,
+                    isLoading = false,
+                    messages = matches.sortedByDescending { it.message.createdAt },
+                    people = peopleResult.getOrElse { emptyList() },
+                    failedConversationCount = failedConversations,
+                    contactsSearchFailed = peopleResult.isFailure
+                )
+            } finally {
+                _searchState.value = _searchState.value.copy(isLoading = false)
             }
-            val peopleResult = searchUsersUseCase(searchTerm)
-            _searchState.value = InboxSearchState(
-                query = query,
-                category = category,
-                isLoading = false,
-                messages = matches.sortedByDescending { it.message.createdAt },
-                people = peopleResult.getOrElse { emptyList() },
-                failedConversationCount = failedConversations,
-                contactsSearchFailed = peopleResult.isFailure
-            )
         }
     }
 
