@@ -321,6 +321,11 @@ class SearchViewModel @Inject constructor(
                 }
             } catch (e: Exception) {
                 updateState { it.copy(isLoading = false, error = e.message) }
+            } finally {
+                // Always reset the loading flag so coroutine cancellation (a CancellationException,
+                // which is a Throwable not an Exception) cannot leave the search screen stuck at
+                // a loading spinner. Mirrors the try/finally convention used in other fixed ViewModels.
+                updateState { it.copy(isLoading = false) }
             }
         }
     }
