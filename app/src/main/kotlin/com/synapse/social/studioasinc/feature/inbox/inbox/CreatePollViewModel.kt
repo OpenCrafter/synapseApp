@@ -97,15 +97,24 @@ class CreatePollViewModel @Inject constructor(
         _uiState.update { it.copy(isSending = true, errorRes = null) }
 
         viewModelScope.launch {
-            createPollUseCase(
-                chatId = chatId,
-                question = question,
-                options = options,
-                allowMultipleAnswers = state.allowMultipleAnswers
-            ).onSuccess {
-                _uiState.update { it.copy(isSending = false, sendSuccess = true) }
-            }.onFailure {
-                _uiState.update { it.copy(isSending = false, errorRes = R.string.create_poll_error_send_failed) }
+            try {
+                createPollUseCase(
+                    chatId = chatId,
+                    question = question,
+                    options = options,
+                    allowMultipleAnswers = state.allowMultipleAnswers
+                ).onSuccess {
+                    _uiState.update { it.copy(isSending = false, sendSuccess = true) }
+                }.onFailure {
+                    _uiState.update { it.copy(isSending = false, errorRes = R.string.create_poll_error_send_failed) }
+                }
+            } finally {
+                // Always reset isSending, even if the coroutine is cancelled before
+                // onSuccess/onFailure runs, so the Send button is not bricked and the
+                // user can retry sending the poll.
+                if (_uiState.value.isSending) {
+                    _uiState.update { it.copy(isSending = false) }
+                }
             }
         }
     }
