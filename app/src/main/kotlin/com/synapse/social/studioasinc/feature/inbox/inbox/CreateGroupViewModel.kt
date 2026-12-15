@@ -79,6 +79,9 @@ class CreateGroupViewModel @Inject constructor(
     // compareAndSet closes the TOCTOU window where two rapid taps both observe
     // _isCreating == false before either one sets the flag.
     private val isCreatingGuard = AtomicBoolean(false)
+
+    // Atomic in-flight guard preventing rapid-tap duplicate invite rotation requests.
+    private val isUpdatingInviteGuard = AtomicBoolean(false)
     private val _isChangingRole = MutableStateFlow(false)
     val isChangingRole: StateFlow<Boolean> = _isChangingRole.asStateFlow()
     private val _error = MutableStateFlow<GroupCreationError?>(null)
@@ -224,7 +227,7 @@ class CreateGroupViewModel @Inject constructor(
         val name = _groupName.value.trim()
         if (name.isBlank()) { _error.value = GroupCreationError.NAME_REQUIRED; return }
         if (_selectedUsers.value.isEmpty()) { _error.value = GroupCreationError.MEMBER_REQUIRED; return }
-        if (_isCreating.value) return
+        if (!isCreatingGuard.compareAndSet(false, true)) return
         _isCreating.value = true
 
         viewModelScope.launch {
@@ -260,9 +263,12 @@ class CreateGroupViewModel @Inject constructor(
 
     private suspend fun loadPendingRequests(chatId: String) {
         _isLoadingRequests.value = true
-        groupCreationRepository.getPendingGroupJoinRequests(chatId).onSuccess { _pendingRequests.value = it }
-            .onFailure { _error.value = GroupCreationError.LOAD_REQUESTS_FAILED }
-        _isLoadingRequests.value = false
+        try {
+            groupCreationRepository.getPendingGroupJoinRequests(chatId).onSuccess { _pendingRequests.value = it }
+                .onFailure { _error.value = GroupCreationError.LOAD_REQUESTS_FAILED }
+        } finally {
+            _isLoadingRequests.value = false
+        }
     }
 
     fun refreshPendingRequests() {
@@ -272,19 +278,23 @@ class CreateGroupViewModel @Inject constructor(
 
     fun regenerateInvite() {
         val chatId = _createdChatId.value ?: return
-        if (_isUpdatingInvite.value) return
+        if (!isUpdatingInviteGuard.compareAndSet(false, true)) return
         _isUpdatingInvite.value = true
         viewModelScope.launch {
             _saveStatus.value = GroupHubSaveStatus.Saving
             _error.value = null
-            groupCreationRepository.rotateGroupInviteCode(chatId).onSuccess {
-                _inviteCode.value = it
-                _saveStatus.value = GroupHubSaveStatus.Success()
-            }.onFailure { error ->
-                _error.value = GroupCreationError.INVITE_UNAVAILABLE
-                _saveStatus.value = GroupHubSaveStatus.Failure(error.message ?: "Failed to rotate invite code")
+            try {
+                groupCreationRepository.rotateGroupInviteCode(chatId).onSuccess {
+                    _inviteCode.value = it
+                    _saveStatus.value = GroupHubSaveStatus.Success()
+                }.onFailure { error ->
+                    _error.value = GroupCreationError.INVITE_UNAVAILABLE
+                    _saveStatus.value = GroupHubSaveStatus.Failure(error.message ?: "Failed to rotate invite code")
+                }
+            } finally {
+                _isUpdatingInvite.value = false
+                isUpdatingInviteGuard.set(false)
             }
-            _isUpdatingInvite.value = false
         }
     }
 
