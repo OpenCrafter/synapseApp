@@ -41,31 +41,35 @@ class LocationViewModel @Inject constructor(
                 return@launch
             }
 
-            repository.getUserProfile(userId).collect { result ->
-                result.fold(
-                    onSuccess = { profile ->
-                        val reg = profile.region ?: ""
-                        val city = profile.currentCity ?: ""
-                        val home = profile.hometown ?: ""
+            try {
+                repository.getUserProfile(userId).collect { result ->
+                    result.fold(
+                        onSuccess = { profile ->
+                            val reg = profile.region ?: ""
+                            val city = profile.currentCity ?: ""
+                            val home = profile.hometown ?: ""
 
-                        _uiState.update { currentState ->
-                            currentState.copy(
-                                isLoading = false,
-                                profile = profile,
-                                selectedRegion = reg,
-                                currentCity = city,
-                                hometown = home,
-                                initialSelectedRegion = reg,
-                                initialCurrentCity = city,
-                                initialHometown = home,
-                                error = null
-                            )
+                            _uiState.update { currentState ->
+                                currentState.copy(
+                                    isLoading = false,
+                                    profile = profile,
+                                    selectedRegion = reg,
+                                    currentCity = city,
+                                    hometown = home,
+                                    initialSelectedRegion = reg,
+                                    initialCurrentCity = city,
+                                    initialHometown = home,
+                                    error = null
+                                )
+                            }
+                        },
+                        onFailure = { error ->
+                            _uiState.update { it.copy(isLoading = false, error = error.message ?: "Failed to load profile") }
                         }
-                    },
-                    onFailure = { error ->
-                        _uiState.update { it.copy(isLoading = false, error = error.message ?: "Failed to load profile") }
-                    }
-                )
+                    )
+                }
+            } finally {
+                _uiState.update { it.copy(isLoading = false) }
             }
         }
     }
