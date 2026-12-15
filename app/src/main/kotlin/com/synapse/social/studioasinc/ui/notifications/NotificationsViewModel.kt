@@ -62,27 +62,34 @@ class NotificationsViewModel @Inject constructor(
         loadJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
 
-            getNotificationsUseCase().collect { result ->
-                result.onSuccess { notifications ->
-                    val filteredNotifications = notifications.filter { isEligibleNotification(it) }
-                    val uiNotifications = filteredNotifications.map { mapDomainToUi(it) }
-                    _uiState.update {
-                        it.copy(
-                            notifications = uiNotifications,
-                            isLoading = false,
-                            unreadCount = uiNotifications.count { notification -> !notification.isRead },
-                            groupedNotifications = uiNotifications.groupBy { notification -> formatDateHeader(notification.timestamp) }
-                        )
+            try {
+                getNotificationsUseCase().collect { result ->
+                    result.onSuccess { notifications ->
+                        val filteredNotifications = notifications.filter { isEligibleNotification(it) }
+                        val uiNotifications = filteredNotifications.map { mapDomainToUi(it) }
+                        _uiState.update {
+                            it.copy(
+                                notifications = uiNotifications,
+                                isLoading = false,
+                                unreadCount = uiNotifications.count { notification -> !notification.isRead },
+                                groupedNotifications = uiNotifications.groupBy { notification -> formatDateHeader(notification.timestamp) }
+                            )
+                        }
+                    }.onFailure { error ->
+                        Napier.e("Failed to load notifications: $error")
+                        val uiError = when (error) {
+                            is com.synapse.social.studioasinc.shared.domain.model.NotificationError.NetworkError -> UiText.StringResource(R.string.error_network)
+                            is com.synapse.social.studioasinc.shared.domain.model.NotificationError.Unauthorized -> UiText.StringResource(R.string.error_authentication)
+                            else -> UiText.StringResource(R.string.error_unknown)
+                        }
+                        _uiState.update { it.copy(isLoading = false, error = uiError) }
                     }
-                }.onFailure { error ->
-                    Napier.e("Failed to load notifications: $error")
-                    val uiError = when (error) {
-                        is com.synapse.social.studioasinc.shared.domain.model.NotificationError.NetworkError -> UiText.StringResource(R.string.error_network)
-                        is com.synapse.social.studioasinc.shared.domain.model.NotificationError.Unauthorized -> UiText.StringResource(R.string.error_authentication)
-                        else -> UiText.StringResource(R.string.error_unknown)
-                    }
-                    _uiState.update { it.copy(isLoading = false, error = uiError) }
                 }
+            } finally {
+                // Always reset the loading flag so the UI is not left stuck showing a loading
+                // spinner if the coroutine is cancelled (e.g. loadNotifications re-invoked or
+                // ViewModel cleared) before onSuccess/onFailure run.
+                _uiState.update { it.copy(isLoading = false) }
             }
         }
     }
