@@ -92,21 +92,25 @@ class AccountSettingsViewModel @Inject constructor(
     private fun loadLinkedAccounts() {
         viewModelScope.launch {
             _isLoading.value = true
-            accountRepository.getLinkedIdentities()
-                .onSuccess { providers ->
-                    _linkedAccounts.value = LinkedAccountsState(
-                        googleLinked = providers.contains("google"),
-                        facebookLinked = providers.contains("facebook"),
-                        appleLinked = providers.contains("apple")
-                    )
-                    android.util.Log.d("AccountSettingsViewModel", "Loaded ${providers.size} linked accounts")
-                    _isLoading.value = false
-                }
-                .onFailure { e ->
-                    android.util.Log.e("AccountSettingsViewModel", "Failed to load linked accounts", e)
-                    _error.value = "Failed to load linked accounts: ${e.message}"
-                    _isLoading.value = false
-                }
+            try {
+                accountRepository.getLinkedIdentities()
+                    .onSuccess { providers ->
+                        _linkedAccounts.value = LinkedAccountsState(
+                            googleLinked = providers.contains("google"),
+                            facebookLinked = providers.contains("facebook"),
+                            appleLinked = providers.contains("apple")
+                        )
+                        android.util.Log.d("AccountSettingsViewModel", "Loaded ${providers.size} linked accounts")
+                        _isLoading.value = false
+                    }
+                    .onFailure { e ->
+                        android.util.Log.e("AccountSettingsViewModel", "Failed to load linked accounts", e)
+                        _error.value = "Failed to load linked accounts: ${e.message}"
+                        _isLoading.value = false
+                    }
+            } finally {
+                _isLoading.value = false
+            }
         }
     }
 
