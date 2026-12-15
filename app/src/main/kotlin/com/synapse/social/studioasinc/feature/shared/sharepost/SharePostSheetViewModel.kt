@@ -130,28 +130,37 @@ class SharePostSheetViewModel @Inject constructor(
     private fun loadConversations() {
         if (_uiState.value.conversations.isNotEmpty()) return
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
-            getConversationsUseCase(forceNetwork = false)
-                .onSuccess { list ->
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            conversations = list.distinctBy { conversation -> conversation.chatId }
-                                .sortedWith(
-                                    compareByDescending<Conversation> { it.isPinned }
-                                        .thenByDescending { it.lastMessageTime ?: "" }
-                                )
-                        )
+            try {
+                _uiState.update { it.copy(isLoading = true) }
+                getConversationsUseCase(forceNetwork = false).fold(
+                    onSuccess = { list ->
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                conversations = list.distinctBy { conversation -> conversation.chatId }
+                                    .sortedWith(
+                                        compareByDescending<Conversation> { it.isPinned }
+                                            .thenByDescending { it.lastMessageTime ?: "" }
+                                    )
+                            )
+                        }
+                    },
+                    onFailure = { throwable ->
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                error = throwable.message ?: application.getString(R.string.failed_to_load_conversations)
+                            )
+                        }
                     }
+                )
+            } finally {
+                // Always reset isLoading so a cancelled coroutine cannot leave the
+                // share sheet stuck in a loading state.
+                if (_uiState.value.isLoading) {
+                    _uiState.update { it.copy(isLoading = false) }
                 }
-                .onFailure { throwable ->
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            error = throwable.message ?: application.getString(R.string.failed_to_load_conversations)
-                        )
-                    }
-                }
+            }
         }
     }
 }
