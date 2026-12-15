@@ -142,6 +142,7 @@ class SharePostSheetViewModel @Inject constructor(
                                         compareByDescending<Conversation> { it.isPinned }
                                             .thenByDescending { it.lastMessageTime ?: "" }
                                     )
+                            )
                         }
                     },
                     onFailure = { throwable ->
