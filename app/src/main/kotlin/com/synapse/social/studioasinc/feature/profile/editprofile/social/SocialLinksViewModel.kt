@@ -40,41 +40,47 @@ class SocialLinksViewModel @Inject constructor(
 
     fun loadProfile() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
-            val userId = repository.getCurrentUserId()
-            if (userId == null) {
-                _uiState.update { it.copy(isLoading = false, error = "User not logged in") }
-                return@launch
-            }
+            try {
+                _uiState.update { it.copy(isLoading = true, error = null) }
+                val userId = repository.getCurrentUserId()
+                if (userId == null) {
+                    _uiState.update { it.copy(isLoading = false, error = "User not logged in") }
+                    return@launch
+                }
 
-            repository.getUserProfile(userId).collect { result ->
-                result.fold(
-                    onSuccess = { profile ->
-                        initialGithub = profile.githubProfile ?: ""
-                        initialDiscord = profile.discordTag ?: ""
-                        initialWebsite = profile.personalWebsite ?: ""
-                        initialPublicEmail = profile.publicEmail ?: ""
+                repository.getUserProfile(userId).collect { result ->
+                    result.fold(
+                        onSuccess = { profile ->
+                            initialGithub = profile.githubProfile ?: ""
+                            initialDiscord = profile.discordTag ?: ""
+                            initialWebsite = profile.personalWebsite ?: ""
+                            initialPublicEmail = profile.publicEmail ?: ""
 
-                        _uiState.update { currentState ->
-                            currentState.copy(
-                                isLoading = false,
-                                githubProfile = initialGithub,
-                                discordTag = initialDiscord,
-                                personalWebsite = initialWebsite,
-                                publicEmail = initialPublicEmail,
-                                hasChanges = false,
-                                githubError = null,
-                                discordError = null,
-                                websiteError = null,
-                                publicEmailError = null,
-                                error = null
-                            )
+                            _uiState.update { currentState ->
+                                currentState.copy(
+                                    isLoading = false,
+                                    githubProfile = initialGithub,
+                                    discordTag = initialDiscord,
+                                    personalWebsite = initialWebsite,
+                                    publicEmail = initialPublicEmail,
+                                    hasChanges = false,
+                                    githubError = null,
+                                    discordError = null,
+                                    websiteError = null,
+                                    publicEmailError = null,
+                                    error = null
+                                )
+                            }
+                        },
+                        onFailure = { error ->
+                            _uiState.update { it.copy(isLoading = false, error = error.message ?: "Failed to load profile") }
                         }
-                    },
-                    onFailure = { error ->
-                        _uiState.update { it.copy(isLoading = false, error = error.message ?: "Failed to load profile") }
-                    }
-                )
+                    )
+                }
+            } finally {
+                if (_uiState.value.isLoading) {
+                    _uiState.update { it.copy(isLoading = false) }
+                }
             }
         }
     }
