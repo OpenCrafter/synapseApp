@@ -60,23 +60,27 @@ class InterestsSkillsViewModel @Inject constructor(
                 return@launch
             }
 
-            getInterestsSkillsUseCase(userId).collect { result ->
-                result.fold(
-                    onSuccess = { profile ->
-                        initialInterests = profile.interests
-                        _uiState.update { currentState ->
-                            currentState.copy(
-                                isLoading = false,
-                                interests = profile.interests,
-                                hasChanges = false,
-                                error = null
-                            )
+            try {
+                getInterestsSkillsUseCase(userId).collect { result ->
+                    result.fold(
+                        onSuccess = { profile ->
+                            initialInterests = profile.interests
+                            _uiState.update { currentState ->
+                                currentState.copy(
+                                    isLoading = false,
+                                    interests = profile.interests,
+                                    hasChanges = false,
+                                    error = null
+                                )
+                            }
+                        },
+                        onFailure = { error ->
+                            _uiState.update { it.copy(isLoading = false, error = error.message ?: "Failed to load profile") }
                         }
-                    },
-                    onFailure = { error ->
-                        _uiState.update { it.copy(isLoading = false, error = error.message ?: "Failed to load profile") }
-                    }
-                )
+                    )
+                }
+            } finally {
+                _uiState.update { it.copy(isLoading = false) }
             }
         }
     }
