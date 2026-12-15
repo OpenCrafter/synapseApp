@@ -618,15 +618,23 @@ class GroupInfoViewModel @Inject constructor(
         if (_uiState.value.isAddingMembers) return
         _uiState.value = _uiState.value.copy(isAddingMembers = true, errorRes = null)
         viewModelScope.launch {
-            chatRepository.addGroupMembers(chatId, ids)
-                .onSuccess {
-                    _uiState.value = _uiState.value.copy(selectedUsersToAdd = emptyList(), errorRes = null, isAddingMembers = false)
-                    reloadMembers(chatId)
-                    onDone()
+            try {
+                chatRepository.addGroupMembers(chatId, ids)
+                    .onSuccess {
+                        _uiState.value = _uiState.value.copy(selectedUsersToAdd = emptyList(), errorRes = null, isAddingMembers = false)
+                        reloadMembers(chatId)
+                        onDone()
+                    }
+                    .onFailure {
+                        _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_member_update, isAddingMembers = false)
+                    }
+            } finally {
+                // Always reset isAddingMembers, even if the coroutine is cancelled before
+                // onSuccess/onFailure runs, so the confirm button is not bricked.
+                if (_uiState.value.isAddingMembers) {
+                    _uiState.value = _uiState.value.copy(isAddingMembers = false)
                 }
-                .onFailure {
-                    _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_member_update, isAddingMembers = false)
-                }
+            }
         }
     }
 
