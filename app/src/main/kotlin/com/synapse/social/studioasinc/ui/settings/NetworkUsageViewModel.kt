@@ -54,35 +54,41 @@ class NetworkUsageViewModel @Inject constructor(
 
     private suspend fun loadData() = withContext(Dispatchers.IO) {
         _uiState.value = _uiState.value.copy(isLoading = true)
+        try {
+            val totalTxBytes = android.net.TrafficStats.getTotalTxBytes()
+            val totalRxBytes = android.net.TrafficStats.getTotalRxBytes()
 
-        val totalTxBytes = android.net.TrafficStats.getTotalTxBytes()
-        val totalRxBytes = android.net.TrafficStats.getTotalRxBytes()
+            val mobileTxBytes = android.net.TrafficStats.getMobileTxBytes()
+            val mobileRxBytes = android.net.TrafficStats.getMobileRxBytes()
 
-        val mobileTxBytes = android.net.TrafficStats.getMobileTxBytes()
-        val mobileRxBytes = android.net.TrafficStats.getMobileRxBytes()
+            val wifiTxBytes = maxOf(0L, totalTxBytes - mobileTxBytes)
+            val wifiRxBytes = maxOf(0L, totalRxBytes - mobileRxBytes)
 
-        val wifiTxBytes = maxOf(0L, totalTxBytes - mobileTxBytes)
-        val wifiRxBytes = maxOf(0L, totalRxBytes - mobileRxBytes)
+            val myUid = android.os.Process.myUid()
+            val appTxBytes = android.net.TrafficStats.getUidTxBytes(myUid).let { if (it == android.net.TrafficStats.UNSUPPORTED.toLong()) 0L else it }
+            val appRxBytes = android.net.TrafficStats.getUidRxBytes(myUid).let { if (it == android.net.TrafficStats.UNSUPPORTED.toLong()) 0L else it }
 
-        val myUid = android.os.Process.myUid()
-        val appTxBytes = android.net.TrafficStats.getUidTxBytes(myUid).let { if (it == android.net.TrafficStats.UNSUPPORTED.toLong()) 0L else it }
-        val appRxBytes = android.net.TrafficStats.getUidRxBytes(myUid).let { if (it == android.net.TrafficStats.UNSUPPORTED.toLong()) 0L else it }
+            val items = listOf(
+                NetworkUsageItem(com.synapse.social.studioasinc.R.string.network_usage_mobile_data, null, mobileTxBytes, mobileRxBytes),
+                NetworkUsageItem(com.synapse.social.studioasinc.R.string.network_usage_wifi, null, wifiTxBytes, wifiRxBytes),
+                NetworkUsageItem(com.synapse.social.studioasinc.R.string.network_usage_this_app, null, appTxBytes, appRxBytes)
+            )
 
-        val items = listOf(
-            NetworkUsageItem(com.synapse.social.studioasinc.R.string.network_usage_mobile_data, null, mobileTxBytes, mobileRxBytes),
-            NetworkUsageItem(com.synapse.social.studioasinc.R.string.network_usage_wifi, null, wifiTxBytes, wifiRxBytes),
-            NetworkUsageItem(com.synapse.social.studioasinc.R.string.network_usage_this_app, null, appTxBytes, appRxBytes)
-        )
+            val lastResetTime = sharedPrefs.getLong("network_stats_reset_time", 0L)
 
-        val lastResetTime = sharedPrefs.getLong("network_stats_reset_time", 0L)
-
-        _uiState.value = _uiState.value.copy(
-            usageItems = items,
-            totalSent = totalTxBytes,
-            totalReceived = totalRxBytes,
-            isLoading = false,
-            lastResetTime = lastResetTime
-        )
+            _uiState.value = _uiState.value.copy(
+                usageItems = items,
+                totalSent = totalTxBytes,
+                totalReceived = totalRxBytes,
+                isLoading = false,
+                lastResetTime = lastResetTime
+            )
+        } finally {
+            // Always reset isLoading so a cancelled or failed load never leaves the
+            // loading spinner stuck indefinitely. Matches the try-finally convention
+            // used across the codebase.
+            _uiState.value = _uiState.value.copy(isLoading = false)
+        }
     }
 
     fun resetStats() {
