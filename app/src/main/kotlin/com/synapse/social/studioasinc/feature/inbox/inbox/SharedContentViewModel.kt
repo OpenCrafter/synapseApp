@@ -95,27 +95,32 @@ class SharedContentViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
-            // Load summary first for counts
-            getSharedContentSummaryUseCase(chatId)
-                .onSuccess { summary ->
-                    _uiState.update {
-                        it.copy(
-                            mediaCount = summary.mediaCount,
-                            linkCount = summary.linkCount,
-                            fileCount = summary.fileCount
-                        )
+            try {
+                // Load summary first for counts
+                getSharedContentSummaryUseCase(chatId)
+                    .onSuccess { summary ->
+                        _uiState.update {
+                            it.copy(
+                                mediaCount = summary.mediaCount,
+                                linkCount = summary.linkCount,
+                                fileCount = summary.fileCount
+                            )
+                        }
                     }
-                }
-                .onFailure {
-                    // Non-fatal, continue with content load
-                }
+                    .onFailure {
+                        // Non-fatal, continue with content load
+                    }
 
-            // Load all content types
-            loadContentForType(chatId, ContentType.MEDIA)
-            loadContentForType(chatId, ContentType.LINKS)
-            loadContentForType(chatId, ContentType.FILES)
-
-            _uiState.update { it.copy(isLoading = false) }
+                // Load all content types
+                loadContentForType(chatId, ContentType.MEDIA)
+                loadContentForType(chatId, ContentType.LINKS)
+                loadContentForType(chatId, ContentType.FILES)
+            } finally {
+                // Always reset the loading flag so coroutine cancellation cannot
+                // leave the shared content screen stuck at a loading spinner.
+                // Mirrors the try/finally convention used in other fixed ViewModels.
+                _uiState.update { it.copy(isLoading = false) }
+            }
         }
     }
 
@@ -135,22 +140,27 @@ class SharedContentViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
-            getSharedContentSummaryUseCase(chatId)
-                .onSuccess { summary ->
-                    _uiState.update {
-                        it.copy(
-                            mediaCount = summary.mediaCount,
-                            linkCount = summary.linkCount,
-                            fileCount = summary.fileCount
-                        )
+            try {
+                getSharedContentSummaryUseCase(chatId)
+                    .onSuccess { summary ->
+                        _uiState.update {
+                            it.copy(
+                                mediaCount = summary.mediaCount,
+                                linkCount = summary.linkCount,
+                                fileCount = summary.fileCount
+                            )
+                        }
                     }
-                }
 
-            loadContentForType(chatId, ContentType.MEDIA)
-            loadContentForType(chatId, ContentType.LINKS)
-            loadContentForType(chatId, ContentType.FILES)
-
-            _uiState.update { it.copy(isRefreshing = false) }
+                loadContentForType(chatId, ContentType.MEDIA)
+                loadContentForType(chatId, ContentType.LINKS)
+                loadContentForType(chatId, ContentType.FILES)
+            } finally {
+                // Always reset the refreshing flag so coroutine cancellation cannot
+                // leave the shared content screen stuck at a refreshing spinner.
+                // Mirrors the try/finally convention used in other fixed ViewModels.
+                _uiState.update { it.copy(isRefreshing = false) }
+            }
         }
     }
 
