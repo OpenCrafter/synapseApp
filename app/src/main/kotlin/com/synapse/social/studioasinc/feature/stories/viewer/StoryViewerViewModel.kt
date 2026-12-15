@@ -250,13 +250,21 @@ class StoryViewerViewModel @Inject constructor(
 
     fun loadViewers(storyId: String) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoadingViewers = true) }
-            val result = storyRepository.getStoryViewers(storyId)
-            _uiState.update {
-                it.copy(
-                    isLoadingViewers = false,
-                    viewers = result.getOrNull() ?: emptyList()
-                )
+            try {
+                _uiState.update { it.copy(isLoadingViewers = true) }
+                val result = storyRepository.getStoryViewers(storyId)
+                _uiState.update {
+                    it.copy(
+                        isLoadingViewers = false,
+                        viewers = result.getOrNull() ?: emptyList()
+                    )
+                }
+            } finally {
+                // Always reset isLoadingViewers so a cancelled coroutine cannot
+                // leave the viewers sheet stuck in a loading state.
+                if (_uiState.value.isLoadingViewers) {
+                    _uiState.update { it.copy(isLoadingViewers = false) }
+                }
             }
         }
     }
