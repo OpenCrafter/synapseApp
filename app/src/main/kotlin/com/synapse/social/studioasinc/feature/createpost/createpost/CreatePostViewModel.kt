@@ -192,45 +192,51 @@ class CreatePostViewModel @Inject constructor(
 
     fun loadPostForEdit(postId: String) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, isEditMode = true, checkDraft = false) }
-            getPostByIdUseCase(postId).onSuccess { post ->
-                post?.let {
-                    originalPost = it
-                    editPostId = it.id
+            try {
+                _uiState.update { it.copy(isLoading = true, isEditMode = true, checkDraft = false) }
+                getPostByIdUseCase(postId).onSuccess { post ->
+                    post?.let {
+                        originalPost = it
+                        editPostId = it.id
 
-                    val mediaItems = it.mediaItems?.toMutableList() ?: mutableListOf()
+                        val mediaItems = it.mediaItems?.toMutableList() ?: mutableListOf()
 
-                    if (mediaItems.isEmpty()) {
-                        it.postImage?.let { imgUrl ->
-                             mediaItems.add(MediaItem(id = java.util.UUID.randomUUID().toString(), url = imgUrl, type = MediaType.IMAGE))
+                        if (mediaItems.isEmpty()) {
+                            it.postImage?.let { imgUrl ->
+                                 mediaItems.add(MediaItem(id = java.util.UUID.randomUUID().toString(), url = imgUrl, type = MediaType.IMAGE))
+                            }
+                        }
+
+                        _uiState.update { state ->
+                            state.copy(
+                                isLoading = false,
+                                postText = it.postText ?: "",
+                                mediaItems = mediaItems,
+                                privacy = it.postVisibility ?: "public",
+                                youtubeUrl = it.youtubeUrl,
+                                settings = PostSettings(
+                                    hideViewsCount = it.postHideViewsCount == "true",
+                                    hideLikeCount = it.postHideLikeCount == "true",
+                                    hideCommentsCount = it.postHideReplyCount == "true",
+                                    disableComments = it.postDisableReplies == "true"
+                                ),
+
+                                pollData = if (it.hasPoll == true) PollData(it.pollQuestion ?: "", it.pollOptions?.map { opt -> opt.text } ?: emptyList(), 24) else null,
+                                location = if (it.hasLocation == true) LocationData(it.locationName ?: "", it.locationAddress, it.locationLatitude, it.locationLongitude) else null,
+                                taggedPeople = it.metadata?.taggedPeople ?: emptyList(),
+                                feeling = it.metadata?.feeling,
+                                textBackgroundColor = it.metadata?.backgroundColor
+                            )
                         }
                     }
-
-                    _uiState.update { state ->
-                        state.copy(
-                            isLoading = false,
-                            postText = it.postText ?: "",
-                            mediaItems = mediaItems,
-                            privacy = it.postVisibility ?: "public",
-                            youtubeUrl = it.youtubeUrl,
-                            settings = PostSettings(
-                                hideViewsCount = it.postHideViewsCount == "true",
-                                hideLikeCount = it.postHideLikeCount == "true",
-                                hideCommentsCount = it.postHideReplyCount == "true",
-                                disableComments = it.postDisableReplies == "true"
-                            ),
-
-                            pollData = if (it.hasPoll == true) PollData(it.pollQuestion ?: "", it.pollOptions?.map { opt -> opt.text } ?: emptyList(), 24) else null,
-                            location = if (it.hasLocation == true) LocationData(it.locationName ?: "", it.locationAddress, it.locationLatitude, it.locationLongitude) else null,
-                            taggedPeople = it.metadata?.taggedPeople ?: emptyList(),
-                            feeling = it.metadata?.feeling,
-                            textBackgroundColor = it.metadata?.backgroundColor
-                        )
-                    }
+                }.onFailure {
+                    _uiState.update { it.copy(isLoading = false) }
+                    viewModelScope.launch { UiEventManager.emit(UiEvent.Error("Failed to load post for editing")) }
                 }
-            }.onFailure {
-                _uiState.update { it.copy(isLoading = false) }
-                viewModelScope.launch { UiEventManager.emit(UiEvent.Error("Failed to load post for editing")) }
+            } finally {
+                // Always reset isLoading, even if the coroutine is cancelled before
+                // onSuccess/onFailure runs, so the loading indicator is not stuck.
+                _uiState.update { if (it.isLoading) it.copy(isLoading = false) else it }
             }
         }
     }
