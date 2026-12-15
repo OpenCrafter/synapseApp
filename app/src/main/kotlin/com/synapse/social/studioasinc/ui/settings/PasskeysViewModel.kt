@@ -99,20 +99,27 @@ class PasskeysViewModel @Inject constructor(
             return
         }
         viewModelScope.launch {
-            _uiState.update { it.copy(removingIds = it.removingIds + id, error = null) }
-            removePasskeyUseCase(id)
-                .onSuccess {
-                    _uiState.update { it.copy(removingIds = it.removingIds - id) }
-                    loadPasskeys()
-                    onResult(true)
-                }
-                .onFailure { error ->
-                    Log.e(TAG, "Error removing passkey", error)
-                    _uiState.update {
-                        it.copy(removingIds = it.removingIds - id, error = error.message)
+            try {
+                _uiState.update { it.copy(removingIds = it.removingIds + id, error = null) }
+                removePasskeyUseCase(id)
+                    .onSuccess {
+                        _uiState.update { it.copy(removingIds = it.removingIds - id) }
+                        loadPasskeys()
+                        onResult(true)
                     }
-                    onResult(false)
-                }
+                    .onFailure { error ->
+                        Log.e(TAG, "Error removing passkey", error)
+                        _uiState.update {
+                            it.copy(removingIds = it.removingIds - id, error = error.message)
+                        }
+                        onResult(false)
+                    }
+            } finally {
+                // Always clear the in-flight passkey id, even if the coroutine is cancelled
+                // before onSuccess/onFailure runs, so the remove button for that passkey is
+                // not bricked and the user can retry removal.
+                _uiState.update { it.copy(removingIds = it.removingIds - id) }
+            }
         }
     }
 
