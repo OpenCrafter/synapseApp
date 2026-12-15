@@ -45,14 +45,21 @@ class PasskeysViewModel @Inject constructor(
     fun loadPasskeys() {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
-            loadPasskeysUseCase()
-                .onSuccess { passkeys ->
-                    _uiState.update { it.copy(passkeys = passkeys, isLoading = false) }
-                }
-                .onFailure { error ->
-                    Log.e(TAG, "Error loading passkeys", error)
-                    _uiState.update { it.copy(isLoading = false, error = error.message) }
-                }
+            try {
+                loadPasskeysUseCase()
+                    .onSuccess { passkeys ->
+                        _uiState.update { it.copy(passkeys = passkeys, isLoading = false) }
+                    }
+                    .onFailure { error ->
+                        Log.e(TAG, "Error loading passkeys", error)
+                        _uiState.update { it.copy(isLoading = false, error = error.message) }
+                    }
+            } finally {
+                // Always reset isLoading so a cancelled or failed load never leaves the
+                // loading spinner stuck indefinitely. Matches the try-finally convention
+                // used across the codebase (e.g. addPasskey, NetworkUsageViewModel).
+                _uiState.update { it.copy(isLoading = false) }
+            }
         }
     }
 
