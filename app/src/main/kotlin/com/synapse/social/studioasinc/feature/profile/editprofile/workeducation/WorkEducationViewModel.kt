@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import javax.inject.Inject
 
 @HiltViewModel
@@ -32,38 +33,45 @@ class WorkEducationViewModel @Inject constructor(
 
     fun loadProfile() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
-            val userId = repository.getCurrentUserId()
-            if (userId == null) {
-                _uiState.update { it.copy(isLoading = false, error = "User not logged in") }
-                return@launch
-            }
+            try {
+                _uiState.update { it.copy(isLoading = true, error = null) }
+                val userId = repository.getCurrentUserId()
+                if (userId == null) {
+                    _uiState.update { it.copy(error = "User not logged in") }
+                    return@launch
+                }
 
-            repository.getUserProfile(userId).collect { result ->
-                result.fold(
-                    onSuccess = { profile ->
-                        val occ = profile.occupation ?: ""
-                        val wp = profile.workplace ?: ""
-                        val edu = EducationSanitizer.sanitizeEducationString(profile.educationDisplay) ?: ""
+                repository.getUserProfile(userId).collect { result ->
+                    result.fold(
+                        onSuccess = { profile ->
+                            val occ = profile.occupation ?: ""
+                            val wp = profile.workplace ?: ""
+                            val edu = EducationSanitizer.sanitizeEducationString(profile.educationDisplay) ?: ""
 
-                        _uiState.update { currentState ->
-                            currentState.copy(
-                                isLoading = false,
-                                profile = profile,
-                                occupation = occ,
-                                workplace = wp,
-                                education = edu,
-                                initialOccupation = occ,
-                                initialWorkplace = wp,
-                                initialEducation = edu,
-                                error = null
-                            )
+                            _uiState.update { currentState ->
+                                currentState.copy(
+                                    profile = profile,
+                                    occupation = occ,
+                                    workplace = wp,
+                                    education = edu,
+                                    initialOccupation = occ,
+                                    initialWorkplace = wp,
+                                    initialEducation = edu,
+                                    error = null
+                                )
+                            }
+                        },
+                        onFailure = { error ->
+                            _uiState.update { it.copy(error = error.message ?: "Failed to load profile") }
                         }
-                    },
-                    onFailure = { error ->
-                        _uiState.update { it.copy(isLoading = false, error = error.message ?: "Failed to load profile") }
-                    }
-                )
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update { it.copy(error = e.message ?: "Failed to load profile") }
+            } finally {
+                _uiState.update { it.copy(isLoading = false) }
             }
         }
     }
