@@ -74,47 +74,51 @@ class StoryViewerViewModel @Inject constructor(
     fun loadStories(userId: String) {
         _uiState.update { it.copy(isLoading = true) }
         viewModelScope.launch {
-            android.util.Log.d("StoryViewerViewModel", "Loading stories for user: $userId")
-            
-            // Fetch user and stories in parallel
-            val (user, stories) = coroutineScope {
-                val userResultDeferred = async { userRepository.getUserById(userId) }
-                val storiesResultDeferred = async { storyRepository.getUserStories(userId) }
+            try {
+                android.util.Log.d("StoryViewerViewModel", "Loading stories for user: $userId")
+                
+                // Fetch user and stories in parallel
+                val (user, stories) = coroutineScope {
+                    val userResultDeferred = async { userRepository.getUserById(userId) }
+                    val storiesResultDeferred = async { storyRepository.getUserStories(userId) }
 
-                val userResult = userResultDeferred.await()
-                val storiesResult = storiesResultDeferred.await()
+                    val userResult = userResultDeferred.await()
+                    val storiesResult = storiesResultDeferred.await()
 
-                Pair(userResult.getOrNull(), storiesResult.getOrNull() ?: emptyList())
-            }
-
-            android.util.Log.d("StoryViewerViewModel", "User fetched: ${user != null}, Stories count: ${stories.size}")
-
-            when {
-                user == null -> {
-                    android.util.Log.e("StoryViewerViewModel", "User not found for userId: $userId")
-                    _uiState.update { it.copy(isLoading = false, error = "User not found") }
+                    Pair(userResult.getOrNull(), storiesResult.getOrNull() ?: emptyList())
                 }
-                stories.isEmpty() -> {
-                    android.util.Log.w("StoryViewerViewModel", "No stories found for userId: $userId")
-                    _uiState.update { it.copy(isLoading = false, error = "No stories found", user = user) }
-                }
-                else -> {
-                    android.util.Log.d("StoryViewerViewModel", "Successfully loaded ${stories.size} stories for user: ${user.displayName ?: user.username}")
-                    val currentUserId = authRepository.getCurrentUserId()
-                    val isOwnStory = stories.isNotEmpty() && stories[0].userId == currentUserId
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            stories = stories,
-                            user = user,
-                            currentStoryIndex = 0,
-                            progress = 0f,
-                            isOwnStory = isOwnStory
-                        )
+
+                android.util.Log.d("StoryViewerViewModel", "User fetched: ${user != null}, Stories count: ${stories.size}")
+
+                when {
+                    user == null -> {
+                        android.util.Log.e("StoryViewerViewModel", "User not found for userId: $userId")
+                        _uiState.update { it.copy(isLoading = false, error = "User not found") }
                     }
-                    loadStoryData(stories[0].id)
-                    // Removed automatic startProgress and markAsSeen - handled by pager visibility
+                    stories.isEmpty() -> {
+                        android.util.Log.w("StoryViewerViewModel", "No stories found for userId: $userId")
+                        _uiState.update { it.copy(isLoading = false, error = "No stories found", user = user) }
+                    }
+                    else -> {
+                        android.util.Log.d("StoryViewerViewModel", "Successfully loaded ${stories.size} stories for user: ${user.displayName ?: user.username}")
+                        val currentUserId = authRepository.getCurrentUserId()
+                        val isOwnStory = stories.isNotEmpty() && stories[0].userId == currentUserId
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                stories = stories,
+                                user = user,
+                                currentStoryIndex = 0,
+                                progress = 0f,
+                                isOwnStory = isOwnStory
+                            )
+                        }
+                        loadStoryData(stories[0].id)
+                        // Removed automatic startProgress and markAsSeen - handled by pager visibility
+                    }
                 }
+            } finally {
+                _uiState.update { it.copy(isLoading = false) }
             }
         }
     }
