@@ -6,7 +6,6 @@ import com.synapse.social.studioasinc.domain.model.OpenSourceLicense
 import com.synapse.social.studioasinc.domain.usecase.about.GetOpenSourceLicensesUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -65,19 +64,22 @@ class AboutOpenSourceViewModel @Inject constructor(
     private fun loadLicenses() {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, loadFailed = false) }
-            val result = try {
-                getOpenSourceLicensesUseCase()
-            } catch (cancelled: CancellationException) {
-                throw cancelled
+            try {
+                val result = getOpenSourceLicensesUseCase()
+                result.fold(
+                    onSuccess = { licenses ->
+                        _uiState.update { it.copy(entries = licenses, isLoading = false) }
+                    },
+                    onFailure = {
+                        _uiState.update { it.copy(entries = emptyList(), isLoading = false, loadFailed = true) }
+                    }
+                )
+            } finally {
+                // Always reset isLoading so a cancelled or failed load never leaves the
+                // loading spinner stuck indefinitely. Matches the try-finally convention
+                // used across the codebase.
+                _uiState.update { it.copy(isLoading = false) }
             }
-            result.fold(
-                onSuccess = { licenses ->
-                    _uiState.update { it.copy(entries = licenses, isLoading = false) }
-                },
-                onFailure = {
-                    _uiState.update { it.copy(entries = emptyList(), isLoading = false, loadFailed = true) }
-                }
-            )
         }
     }
 }
