@@ -53,22 +53,26 @@ class LockProfileViewModel @Inject constructor(
 
     private fun loadCurrentProfile() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
-            val userId = getCurrentUserIdUseCase()
-            currentUserId = userId
+            try {
+                _uiState.update { it.copy(isLoading = true) }
+                val userId = getCurrentUserIdUseCase()
+                currentUserId = userId
 
-            if (userId != null) {
-                getProfileUseCase(userId).take(1).collect { result ->
-                    result.onSuccess { profile ->
-                        persistedIsPrivate = profile.isPrivate
-                        _uiState.update { it.copy(isPrivate = profile.isPrivate, isLoading = false, isProfileLoaded = true, error = null) }
-                        if (profile.isPrivate) loadPendingRequests()
-                    }.onFailure { error ->
-                        _uiState.update { it.copy(error = error.message, isLoading = false) }
+                if (userId != null) {
+                    getProfileUseCase(userId).take(1).collect { result ->
+                        result.onSuccess { profile ->
+                            persistedIsPrivate = profile.isPrivate
+                            _uiState.update { it.copy(isPrivate = profile.isPrivate, isLoading = false, isProfileLoaded = true, error = null) }
+                            if (profile.isPrivate) loadPendingRequests()
+                        }.onFailure { error ->
+                            _uiState.update { it.copy(error = error.message, isLoading = false) }
+                        }
                     }
+                } else {
+                    _uiState.update { it.copy(error = "User not logged in", isLoading = false) }
                 }
-            } else {
-                _uiState.update { it.copy(error = "User not logged in", isLoading = false) }
+            } finally {
+                _uiState.update { it.copy(isLoading = false) }
             }
         }
     }
