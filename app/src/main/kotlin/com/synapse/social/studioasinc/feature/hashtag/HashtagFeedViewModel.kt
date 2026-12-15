@@ -85,29 +85,35 @@ class HashtagFeedViewModel @Inject constructor(
             return
         }
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
-            getPostsByHashtagUseCase(tag).onSuccess { searchPosts ->
-                val posts = searchPosts.map { searchPost ->
-                    Post(
-                        id = searchPost.id,
-                        authorUid = searchPost.authorId,
-                        postText = searchPost.content,
-                        publishDate = searchPost.createdAt,
-                        likesCount = searchPost.likesCount,
-                        replyCount = searchPost.commentsCount,
-                        resharesCount = searchPost.boostCount,
-                        username = searchPost.authorHandle,
-                        avatarUrl = searchPost.authorAvatar,
-                        mediaItems = searchPost.mediaUrls?.map { url ->
-                            com.synapse.social.studioasinc.domain.model.MediaItem(id = url, url = url, type = com.synapse.social.studioasinc.domain.model.MediaType.IMAGE)
-                        }?.toMutableList() ?: mutableListOf()
-                    )
+            try {
+                _uiState.update { it.copy(isLoading = true, error = null) }
+                getPostsByHashtagUseCase(tag).onSuccess { searchPosts ->
+                    val posts = searchPosts.map { searchPost ->
+                        Post(
+                            id = searchPost.id,
+                            authorUid = searchPost.authorId,
+                            postText = searchPost.content,
+                            publishDate = searchPost.createdAt,
+                            likesCount = searchPost.likesCount,
+                            replyCount = searchPost.commentsCount,
+                            resharesCount = searchPost.boostCount,
+                            username = searchPost.authorHandle,
+                            avatarUrl = searchPost.authorAvatar,
+                            mediaItems = searchPost.mediaUrls?.map { url ->
+                                com.synapse.social.studioasinc.domain.model.MediaItem(id = url, url = url, type = com.synapse.social.studioasinc.domain.model.MediaType.IMAGE)
+                            }?.toMutableList() ?: mutableListOf()
+                        )
+                    }
+                    val enrichedPosts = populatePostReactionsUseCase(posts)
+                    val fullyEnrichedPosts = populatePostPollsUseCase(enrichedPosts)
+                    _uiState.update { it.copy(posts = fullyEnrichedPosts, isLoading = false) }
+                }.onFailure { e ->
+                    _uiState.update { it.copy(isLoading = false, error = e.message) }
                 }
-                val enrichedPosts = populatePostReactionsUseCase(posts)
-                val fullyEnrichedPosts = populatePostPollsUseCase(enrichedPosts)
-                _uiState.update { it.copy(posts = fullyEnrichedPosts, isLoading = false) }
-            }.onFailure { e ->
-                _uiState.update { it.copy(isLoading = false, error = e.message) }
+            } finally {
+                // Always reset isLoading, even if the coroutine is cancelled before
+                // onSuccess/onFailure runs, so the loading indicator is not stuck.
+                _uiState.update { if (it.isLoading) it.copy(isLoading = false) else it }
             }
         }
     }
