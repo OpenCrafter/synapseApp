@@ -44,19 +44,23 @@ class QuotePostViewModel @Inject constructor(
     private fun loadPost() {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true)
-            getPostUseCase(postId)
-                .onSuccess { post ->
-                    _uiState.value = _uiState.value.copy(
-                        post = post,
-                        isLoading = false
-                    )
-                }
-                .onFailure { error ->
-                    _uiState.value = _uiState.value.copy(
-                        error = error.message ?: "Failed to load post",
-                        isLoading = false
-                    )
-                }
+            try {
+                getPostUseCase(postId)
+                    .onSuccess { post ->
+                        _uiState.value = _uiState.value.copy(
+                            post = post,
+                            isLoading = false
+                        )
+                    }
+                    .onFailure { error ->
+                        _uiState.value = _uiState.value.copy(
+                            error = error.message ?: "Failed to load post",
+                            isLoading = false
+                        )
+                    }
+            } finally {
+                _uiState.value = _uiState.value.copy(isLoading = false)
+            }
         }
     }
 
