@@ -542,24 +542,32 @@ class GroupInfoViewModel @Inject constructor(
     /** Loads the following list, minus current members and self, as the add-member picker source. */
     fun loadAddableContacts() {
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoadingContacts = true)
-            val userId = chatRepository.getCurrentUserId()
-            if (userId == null) {
-                _uiState.value = _uiState.value.copy(isLoadingContacts = false)
-                return@launch
-            }
-            getFollowingUseCase(userId).onSuccess { result ->
-                val memberIds = _uiState.value.members.map { it.first.uid }.toSet()
-                addableContactsCache = result.distinctBy { it.uid }
-                    .filterNot { it.uid == userId || memberIds.contains(it.uid) }
-                _uiState.value = _uiState.value.copy(
-                    isLoadingContacts = false,
-                    addableUsers = addableContactsCache,
-                    addMemberSearchQuery = "",
-                    selectedUsersToAdd = emptyList()
-                )
-            }.onFailure {
-                _uiState.value = _uiState.value.copy(isLoadingContacts = false, errorRes = R.string.group_error_member_update)
+            try {
+                _uiState.value = _uiState.value.copy(isLoadingContacts = true)
+                val userId = chatRepository.getCurrentUserId()
+                if (userId == null) {
+                    _uiState.value = _uiState.value.copy(isLoadingContacts = false)
+                    return@launch
+                }
+                getFollowingUseCase(userId).onSuccess { result ->
+                    val memberIds = _uiState.value.members.map { it.first.uid }.toSet()
+                    addableContactsCache = result.distinctBy { it.uid }
+                        .filterNot { it.uid == userId || memberIds.contains(it.uid) }
+                    _uiState.value = _uiState.value.copy(
+                        isLoadingContacts = false,
+                        addableUsers = addableContactsCache,
+                        addMemberSearchQuery = "",
+                        selectedUsersToAdd = emptyList()
+                    )
+                }.onFailure {
+                    _uiState.value = _uiState.value.copy(isLoadingContacts = false, errorRes = R.string.group_error_member_update)
+                }
+            } finally {
+                // Always reset isLoadingContacts, even if the coroutine is cancelled before
+                // onSuccess/onFailure runs, so the contacts list is not stuck loading.
+                if (_uiState.value.isLoadingContacts) {
+                    _uiState.value = _uiState.value.copy(isLoadingContacts = false)
+                }
             }
         }
     }
