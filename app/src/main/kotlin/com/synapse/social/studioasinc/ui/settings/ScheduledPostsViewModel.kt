@@ -45,9 +45,9 @@ class ScheduledPostsViewModel @Inject constructor(
                 _uiState.update { it.copy(isLoading = false, error = "Not authenticated") }
                 return@launch
             }
-
-            scheduledPostRepository.getScheduledPosts(userId)
-                .onSuccess { list ->
+            try {
+                val result = scheduledPostRepository.getScheduledPosts(userId)
+                result.onSuccess { list ->
                     _uiState.update {
                         it.copy(
                             isLoading = false,
@@ -56,8 +56,7 @@ class ScheduledPostsViewModel @Inject constructor(
                             isOffline = false
                         )
                     }
-                }
-                .onFailure { error ->
+                }.onFailure { error ->
                     _uiState.update {
                         it.copy(
                             isLoading = false,
@@ -66,6 +65,9 @@ class ScheduledPostsViewModel @Inject constructor(
                         )
                     }
                 }
+            } finally {
+                _uiState.update { it.copy(isLoading = false) }
+            }
         }
     }
 
