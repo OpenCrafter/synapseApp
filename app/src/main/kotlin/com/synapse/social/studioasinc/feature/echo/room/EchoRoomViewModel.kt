@@ -509,16 +509,21 @@ class EchoRoomViewModel @Inject constructor(
         if (audioEngine.state.value != EchoAudioConnection.CONNECTED) return
         _uiState.update { it.copy(busy = true, error = null) }
         viewModelScope.launch {
-            showReaction(
-                EchoReaction(
-                    userId = state.detail?.viewerId.orEmpty(),
-                    emoji = emoji
+            try {
+                showReaction(
+                    EchoReaction(
+                        userId = state.detail?.viewerId.orEmpty(),
+                        emoji = emoji
+                    )
                 )
-            )
-            audioEngine.sendReaction(emoji).onFailure { error ->
-                Napier.w("Echo reaction could not be sent: ${error.message}", tag = TAG)
+                audioEngine.sendReaction(emoji).onFailure { error ->
+                    Napier.w("Echo reaction could not be sent: ${error.message}", tag = TAG)
+                }
+            } finally {
+                // Always clear the busy flag so the user can retry after success, failure,
+                // or coroutine cancellation (e.g. ViewModel cleared mid-request).
+                _uiState.update { it.copy(busy = false) }
             }
-            _uiState.update { it.copy(busy = false) }
         }
     }
 
