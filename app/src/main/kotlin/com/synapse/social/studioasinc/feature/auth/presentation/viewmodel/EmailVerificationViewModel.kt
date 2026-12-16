@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
@@ -74,6 +75,12 @@ class EmailVerificationViewModel @Inject constructor(
                 )
             } finally {
                 isResending.set(false)
+                _uiState.update { current: AuthUiState ->
+                    when (current) {
+                        is AuthUiState.EmailVerification -> current.copy(isLoading = false)
+                        else -> current
+                    }
+                }
             }
         }
     }
