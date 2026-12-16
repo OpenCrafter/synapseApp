@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 data class PrivacyExceptionSelectorUiState(
@@ -36,6 +37,11 @@ class PrivacyExceptionSelectorViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(PrivacyExceptionSelectorUiState())
     val uiState: StateFlow<PrivacyExceptionSelectorUiState> = _uiState.asStateFlow()
+
+    // Atomic in-flight guard for save selection requests, preventing rapid-tap duplicate writes.
+    // compareAndSet closes the TOCTOU window where two rapid taps both observe isSaving == false
+    // before either one sets the flag.
+    private val saveSelectionGuard = AtomicBoolean(false)
 
     fun initialize(settingKey: String) {
         _uiState.value = _uiState.value.copy(settingKey = settingKey, isLoading = true, error = null)
@@ -96,7 +102,9 @@ class PrivacyExceptionSelectorViewModel @Inject constructor(
     }
 
     fun saveSelection(onSuccess: () -> Unit) {
-        if (_uiState.value.isSaving) return
+        // Atomic check-and-set: only one tap may pass while a save is in flight, closing the
+        // TOCTOU window where two rapid taps both observe isSaving == false before either sets it.
+        if (!saveSelectionGuard.compareAndSet(false, true)) return
         _uiState.value = _uiState.value.copy(isSaving = true)
         viewModelScope.launch {
             try {
@@ -115,6 +123,9 @@ class PrivacyExceptionSelectorViewModel @Inject constructor(
                     isSaving = false,
                     error = "Failed to save selection: ${e.message}"
                 )
+            } finally {
+                _uiState.value = _uiState.value.copy(isSaving = false)
+                saveSelectionGuard.set(false)
             }
         }
     }

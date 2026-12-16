@@ -165,23 +165,27 @@ class AuthViewModel @Inject constructor(
         }
 
         // Guard against duplicate concurrent sign-in requests from rapid taps.
-        if (state.isLoading) return
+        if (!isSigningIn.compareAndSet(false, true)) return
         _uiState.value = state.copy(isLoading = true, generalError = null, isErrorDismissed = false)
 
         viewModelScope.launch {
-            signInUseCase(state.email, state.password).fold(
-                onSuccess = {
-                    _uiState.value = state.copy(isLoading = false)
-                    _navigationEvent.emit(AuthNavigationEvent.NavigateToMain)
-                },
-                onFailure = { error ->
-                    _uiState.value = state.copy(
-                        isLoading = false,
-                        generalError = error.message ?: "Login failed",
-                        isErrorDismissed = false
-                    )
-                }
-            )
+            try {
+                signInUseCase(state.email, state.password).fold(
+                    onSuccess = {
+                        _uiState.value = state.copy(isLoading = false)
+                        _navigationEvent.emit(AuthNavigationEvent.NavigateToMain)
+                    },
+                    onFailure = { error ->
+                        _uiState.value = state.copy(
+                            isLoading = false,
+                            generalError = error.message ?: "Login failed",
+                            isErrorDismissed = false
+                        )
+                    }
+                )
+            } finally {
+                isSigningIn.set(false)
+            }
         }
     }
 
@@ -189,23 +193,29 @@ class AuthViewModel @Inject constructor(
         val state = _uiState.value as? AuthUiState.SignIn ?: return
 
         // Guard against duplicate concurrent passkey sign-in requests from rapid taps.
-        if (state.isLoading) return
+        // compareAndSet closes the TOCTOU window where two rapid taps both observe isLoading == false.
+        if (!isSigningIn.compareAndSet(false, true)) return
         _uiState.value = state.copy(isLoading = true, generalError = null, isErrorDismissed = false)
 
         viewModelScope.launch {
-            signInWithPasskeyUseCase().fold(
-                onSuccess = {
-                    _uiState.value = state.copy(isLoading = false)
-                    _navigationEvent.emit(AuthNavigationEvent.NavigateToMain)
-                },
-                onFailure = { error ->
-                    _uiState.value = state.copy(
-                        isLoading = false,
-                        generalError = error.message ?: "Passkey sign-in failed",
-                        isErrorDismissed = false
-                    )
-                }
-            )
+            try {
+                signInWithPasskeyUseCase().fold(
+                    onSuccess = {
+                        _uiState.value = state.copy(isLoading = false)
+                        _navigationEvent.emit(AuthNavigationEvent.NavigateToMain)
+                    },
+                    onFailure = { error ->
+                        _uiState.value = state.copy(
+                            isLoading = false,
+                            generalError = error.message ?: "Passkey sign-in failed",
+                            isErrorDismissed = false
+                        )
+                    }
+                )
+            } finally {
+                _uiState.value = state.copy(isLoading = false)
+                isSigningIn.set(false)
+            }
         }
     }
 
@@ -355,6 +365,11 @@ class AuthViewModel @Inject constructor(
                   }
                   getOAuthUrlUseCase(provider, Constants.AUTH_REDIRECT_URL).fold(
                       onSuccess = { url ->
+                          when (val state = _uiState.value) {
+                              is AuthUiState.SignIn -> _uiState.value = state.copy(isLoading = false)
+                              is AuthUiState.SignUp -> _uiState.value = state.copy(isLoading = false)
+                              else -> {}
+                          }
                           _navigationEvent.emit(AuthNavigationEvent.OpenUrl(url))
                       },
                       onFailure = { e ->

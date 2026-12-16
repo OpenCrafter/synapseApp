@@ -907,11 +907,17 @@ class ProfileViewModel @Inject constructor(
             _state.update { it.copy(summaryError = "No text content to summarize.") }
             return
         }
+        _state.update { it.copy(isSummarizing = true, postSummary = null, summaryError = null) }
         viewModelScope.launch {
-            _state.update { it.copy(isSummarizing = true, postSummary = null, summaryError = null) }
-            summarizePostUseCase(content, emptyList())
-                .onSuccess { summary -> _state.update { it.copy(isSummarizing = false, postSummary = summary) } }
-                .onFailure { e -> _state.update { it.copy(isSummarizing = false, summaryError = e.message ?: "Failed to summarize post.") } }
+            try {
+                summarizePostUseCase(content, emptyList())
+                    .onSuccess { summary -> _state.update { it.copy(postSummary = summary) } }
+                    .onFailure { e -> _state.update { it.copy(summaryError = e.message ?: "Failed to summarize post.") } }
+            } finally {
+                // Always clear the summarizing flag so the user can retry after success, failure,
+                // or coroutine cancellation (e.g. ViewModel cleared mid-request).
+                _state.update { it.copy(isSummarizing = false) }
+            }
         }
     }
 

@@ -133,34 +133,115 @@ class ChatInfoViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
-            if (userId.isNotBlank()) {
-                getUserProfileUseCase(userId)
-                    .onSuccess { user -> _uiState.update { it.copy(userProfile = user) } }
-                    .onFailure {
-                        markLoadFailure()
-                        _uiState.update { it.copy(errorMessageRes = R.string.chat_info_error_load_profile) }
+            try {
+                if (userId.isNotBlank()) {
+                    getUserProfileUseCase(userId)
+                        .onSuccess { user -> _uiState.update { it.copy(userProfile = user) } }
+                        .onFailure {
+                            markLoadFailure()
+                            _uiState.update { it.copy(errorMessageRes = R.string.chat_info_error_load_profile) }
+                        }
+
+                    isUserBlockedUseCase(userId)
+                        .onSuccess { blocked -> _uiState.update { it.copy(isBlocked = blocked) } }
+                        .onFailure {
+                            markLoadFailure()
+                            _uiState.update { it.copy(errorMessageRes = R.string.chat_info_error_load_block_status) }
+                        }
+
+                    presenceJob = viewModelScope.launch {
+                        observeUserPresenceUseCase(userId).collect { active ->
+                            _uiState.update { it.copy(isOnline = active) }
+                        }
                     }
 
-                isUserBlockedUseCase(userId)
-                    .onSuccess { blocked -> _uiState.update { it.copy(isBlocked = blocked) } }
-                    .onFailure {
-                        markLoadFailure()
-                        _uiState.update { it.copy(errorMessageRes = R.string.chat_info_error_load_block_status) }
-                    }
-
-                presenceJob = viewModelScope.launch {
-                    observeUserPresenceUseCase(userId).collect { active ->
-                        _uiState.update { it.copy(isOnline = active) }
-                    }
+                    getCommonGroupsUseCase(userId)
+                        .onSuccess { groupResult ->
+                            _uiState.update {
+                                it.copy(
+                                    commonGroups = groupResult.groups,
+                                    isLoadingCommonGroups = false,
+                                    commonGroupsErrorRes = if (groupResult.hasIncompleteResults) {
+                                        R.string.chat_info_error_load_groups_partial
+                                    } else {
+                                        null
+                                    }
+                                )
+                            }
+                        }
+                        .onFailure {
+                            _uiState.update {
+                                it.copy(
+                                    isLoadingCommonGroups = false,
+                                    commonGroupsErrorRes = R.string.chat_info_error_load_groups
+                                )
+                            }
+                        }
                 }
 
+                    if (chatId.isNotBlank()) {
+                        _uiState.update { it.copy(isLocked = chatLockManager.isChatLocked(chatId)) }
+
+                        getConversationMuteStatusUseCase(chatId)
+                            .onSuccess { muted -> _uiState.update { it.copy(isMuted = muted) } }
+                            .onFailure {
+                                markLoadFailure()
+                                _uiState.update { it.copy(errorMessageRes = R.string.chat_info_error_load_mute) }
+                            }
+
+                        getDisappearingModeUseCase(chatId)
+                            .onSuccess { mode -> _uiState.update { it.copy(disappearingMode = mode) } }
+                            .onFailure {
+                                markLoadFailure()
+                                _uiState.update { it.copy(errorMessageRes = R.string.chat_info_error_load_disappearing_mode) }
+                            }
+
+                        getSharedContentSummaryUseCase(chatId)
+                            .onSuccess { summary ->
+                                _uiState.update {
+                                    it.copy(
+                                        mediaCount = summary.mediaCount,
+                                        linkCount = summary.linkCount,
+                                        fileCount = summary.fileCount,
+                                        isSharedContentSample = summary.isSample,
+                                        isLoadingSharedContent = false,
+                                        sharedContentErrorRes = null
+                                    )
+                                }
+                            }
+                            .onFailure {
+                                _uiState.update {
+                                    it.copy(
+                                        isLoadingSharedContent = false,
+                                        sharedContentErrorRes = R.string.chat_info_error_load_shared_content
+                                    )
+                                }
+                            }
+                    }
+
+                _uiState.update { it.copy(isLoading = false) }
+            } finally {
+                // Guarantee isLoading is reset even if the coroutine is cancelled before
+                // completion, preventing a stuck loading indicator on the chat info screen.
+                if (_uiState.value.isLoading) {
+                    _uiState.update { it.copy(isLoading = false) }
+                }
+            }
+        }
+    }
+
+    fun retryCommonGroups(userId: String) {
+        if (userId.isBlank() || _uiState.value.isLoadingCommonGroups) return
+        _uiState.update { it.copy(isLoadingCommonGroups = true, commonGroupsErrorRes = null) }
+        viewModelScope.launch {
+            try {
                 getCommonGroupsUseCase(userId)
-                    .onSuccess { groupResult ->
+                    .onSuccess { result ->
                         _uiState.update {
                             it.copy(
-                                commonGroups = groupResult.groups,
+                                commonGroups = result.groups,
                                 isLoadingCommonGroups = false,
-                                commonGroupsErrorRes = if (groupResult.hasIncompleteResults) {
+                                commonGroupsErrorRes = if (result.hasIncompleteResults) {
                                     R.string.chat_info_error_load_groups_partial
                                 } else {
                                     null
@@ -170,31 +251,23 @@ class ChatInfoViewModel @Inject constructor(
                     }
                     .onFailure {
                         _uiState.update {
-                            it.copy(
-                                isLoadingCommonGroups = false,
-                                commonGroupsErrorRes = R.string.chat_info_error_load_groups
-                            )
+                            it.copy(isLoadingCommonGroups = false, commonGroupsErrorRes = R.string.chat_info_error_load_groups)
                         }
                     }
+            } finally {
+                // Guarantee isLoadingCommonGroups is reset even if the coroutine is cancelled.
+                if (_uiState.value.isLoadingCommonGroups) {
+                    _uiState.update { it.copy(isLoadingCommonGroups = false) }
+                }
             }
+        }
+    }
 
-                        if (chatId.isNotBlank()) {
-                _uiState.update { it.copy(isLocked = chatLockManager.isChatLocked(chatId)) }
-
-                getConversationMuteStatusUseCase(chatId)
-                    .onSuccess { muted -> _uiState.update { it.copy(isMuted = muted) } }
-                    .onFailure {
-                        markLoadFailure()
-                        _uiState.update { it.copy(errorMessageRes = R.string.chat_info_error_load_mute) }
-                    }
-
-                getDisappearingModeUseCase(chatId)
-                    .onSuccess { mode -> _uiState.update { it.copy(disappearingMode = mode) } }
-                    .onFailure {
-                        markLoadFailure()
-                        _uiState.update { it.copy(errorMessageRes = R.string.chat_info_error_load_disappearing_mode) }
-                    }
-
+    fun retrySharedContent(chatId: String) {
+        if (chatId.isBlank() || _uiState.value.isLoadingSharedContent) return
+        _uiState.update { it.copy(isLoadingSharedContent = true, sharedContentErrorRes = null) }
+        viewModelScope.launch {
+            try {
                 getSharedContentSummaryUseCase(chatId)
                     .onSuccess { summary ->
                         _uiState.update {
@@ -210,66 +283,15 @@ class ChatInfoViewModel @Inject constructor(
                     }
                     .onFailure {
                         _uiState.update {
-                            it.copy(
-                                isLoadingSharedContent = false,
-                                sharedContentErrorRes = R.string.chat_info_error_load_shared_content
-                            )
+                            it.copy(isLoadingSharedContent = false, sharedContentErrorRes = R.string.chat_info_error_load_shared_content)
                         }
                     }
+            } finally {
+                // Guarantee isLoadingSharedContent is reset even if the coroutine is cancelled.
+                if (_uiState.value.isLoadingSharedContent) {
+                    _uiState.update { it.copy(isLoadingSharedContent = false) }
+                }
             }
-
-            _uiState.update { it.copy(isLoading = false) }
-        }
-    }
-
-    fun retryCommonGroups(userId: String) {
-        if (userId.isBlank() || _uiState.value.isLoadingCommonGroups) return
-        _uiState.update { it.copy(isLoadingCommonGroups = true, commonGroupsErrorRes = null) }
-        viewModelScope.launch {
-            getCommonGroupsUseCase(userId)
-                .onSuccess { result ->
-                    _uiState.update {
-                        it.copy(
-                            commonGroups = result.groups,
-                            isLoadingCommonGroups = false,
-                            commonGroupsErrorRes = if (result.hasIncompleteResults) {
-                                R.string.chat_info_error_load_groups_partial
-                            } else {
-                                null
-                            }
-                        )
-                    }
-                }
-                .onFailure {
-                    _uiState.update {
-                        it.copy(isLoadingCommonGroups = false, commonGroupsErrorRes = R.string.chat_info_error_load_groups)
-                    }
-                }
-        }
-    }
-
-    fun retrySharedContent(chatId: String) {
-        if (chatId.isBlank() || _uiState.value.isLoadingSharedContent) return
-        _uiState.update { it.copy(isLoadingSharedContent = true, sharedContentErrorRes = null) }
-        viewModelScope.launch {
-            getSharedContentSummaryUseCase(chatId)
-                .onSuccess { summary ->
-                    _uiState.update {
-                        it.copy(
-                            mediaCount = summary.mediaCount,
-                            linkCount = summary.linkCount,
-                            fileCount = summary.fileCount,
-                            isSharedContentSample = summary.isSample,
-                            isLoadingSharedContent = false,
-                            sharedContentErrorRes = null
-                        )
-                    }
-                }
-                .onFailure {
-                    _uiState.update {
-                        it.copy(isLoadingSharedContent = false, sharedContentErrorRes = R.string.chat_info_error_load_shared_content)
-                    }
-                }
         }
     }
 

@@ -112,29 +112,39 @@ class EchoLobbyViewModel @Inject constructor(
         // second tap could otherwise pass the guard before the flag is raised.
         _uiState.update { it.copy(create = it.create.copy(isSubmitting = true, error = null)) }
         viewModelScope.launch {
-            createRoom(
-                title = create.title,
-                topic = create.topic.takeIf { it.isNotBlank() },
-                visibility = create.visibility,
-                maxSpeakers = create.maxSpeakers
-            )
-                .onSuccess { room ->
-                    // Membership is written by the RPC; the room screen joins idempotently and is
-                    // where the microphone is asked for and audio starts.
+            try {
+                createRoom(
+                    title = create.title,
+                    topic = create.topic.takeIf { it.isNotBlank() },
+                    visibility = create.visibility,
+                    maxSpeakers = create.maxSpeakers
+                )
+                    .onSuccess { room ->
+                        // Membership is written by the RPC; the room screen joins idempotently and is
+                        // where the microphone is asked for and audio starts.
+                        _uiState.update {
+                            it.copy(
+                                create = EchoCreateUiState(),
+                                pendingRoomId = room.id,
+                                pendingSpeakOnEntry = true
+                            )
+                        }
+                    }
+                    .onFailure { error ->
+                        Napier.w("Echo room create failed: ${error.message}", tag = TAG)
+                        _uiState.update {
+                            it.copy(create = it.create.copy(isSubmitting = false, error = error.toEchoErrorKind()))
+                        }
+                    }
+            } finally {
+                // Always reset isSubmitting, even if the coroutine is cancelled before onSuccess/onFailure
+                // runs, so the Send button is not bricked and the user can retry or dismiss the sheet.
+                if (_uiState.value.create.isSubmitting) {
                     _uiState.update {
-                        it.copy(
-                            create = EchoCreateUiState(),
-                            pendingRoomId = room.id,
-                            pendingSpeakOnEntry = true
-                        )
+                        it.copy(create = it.create.copy(isSubmitting = false))
                     }
                 }
-                .onFailure { error ->
-                    Napier.w("Echo room create failed: ${error.message}", tag = TAG)
-                    _uiState.update {
-                        it.copy(create = it.create.copy(isSubmitting = false, error = error.toEchoErrorKind()))
-                    }
-                }
+            }
         }
     }
 

@@ -141,10 +141,10 @@ class InterestsSkillsViewModel @Inject constructor(
         if (!_uiState.value.hasChanges) return
         if (_uiState.value.isSaving) return
 
+        _uiState.update { it.copy(isSaving = true, error = null, successMessage = null) }
+
         viewModelScope.launch {
             try {
-                _uiState.update { it.copy(isSaving = true, error = null, successMessage = null) }
-
                 val userId = getInterestsSkillsUseCase.getCurrentUserId()
                 if (userId == null) {
                     _uiState.update { it.copy(isSaving = false, error = "User not logged in") }
@@ -173,9 +173,9 @@ class InterestsSkillsViewModel @Inject constructor(
                         }
                     }
                 )
-            } catch (e: Exception) {
-                _uiState.update { it.copy(isSaving = false, error = "Unexpected error: ${e.message}") }
             } finally {
+                // Always release the in-flight guard so the user can retry after success,
+                // failure, or coroutine cancellation. Matches the established convention.
                 _uiState.update { if (it.isSaving) it.copy(isSaving = false) else it }
             }
         }
