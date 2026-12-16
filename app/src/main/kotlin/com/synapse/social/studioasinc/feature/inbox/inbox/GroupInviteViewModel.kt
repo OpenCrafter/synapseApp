@@ -33,11 +33,20 @@ class GroupInviteViewModel @Inject constructor(
             return
         }
         viewModelScope.launch {
-            _state.value = GroupInviteUiState(isLoading = true)
-            groupCreationRepository.resolveGroupInvite(code).onSuccess { preview ->
-                _state.value = _state.value.copy(isLoading = false, preview = preview, error = preview == null)
-            }.onFailure {
-                _state.value = _state.value.copy(isLoading = false, error = true)
+            try {
+                _state.value = GroupInviteUiState(isLoading = true)
+                groupCreationRepository.resolveGroupInvite(code).onSuccess { preview ->
+                    _state.value = _state.value.copy(isLoading = false, preview = preview, error = preview == null)
+                }.onFailure {
+                    _state.value = _state.value.copy(isLoading = false, error = true)
+                }
+            } finally {
+                // Always reset isLoading on coroutine cancellation so the loading indicator
+                // is not stuck when neither onSuccess nor onFailure ran (e.g. ViewModel cleared
+                // or user navigates away while the invite is being resolved).
+                if (_state.value.isLoading) {
+                    _state.value = _state.value.copy(isLoading = false)
+                }
             }
         }
     }
