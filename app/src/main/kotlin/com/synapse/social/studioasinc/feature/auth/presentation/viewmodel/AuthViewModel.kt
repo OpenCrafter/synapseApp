@@ -573,8 +573,9 @@ class AuthViewModel @Inject constructor(
             } finally {
                 // Always reset isLoading so a cancelled coroutine cannot leave the
                 // reset-password screen stuck in a loading state.
-                if (_uiState.value.isLoading) {
-                    _uiState.value = state.copy(isLoading = false)
+                val current = _uiState.value
+                if (current is AuthUiState.ResetPassword && current.isLoading) {
+                    _uiState.value = current.copy(isLoading = false)
                 }
                 isResettingPassword.set(false)
             }
