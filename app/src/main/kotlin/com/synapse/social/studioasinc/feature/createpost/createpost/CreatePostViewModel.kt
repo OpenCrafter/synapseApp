@@ -754,6 +754,10 @@ class CreatePostViewModel @Inject constructor(
             } finally {
                 // Always clear the submission guard so the user can retry after success or failure.
                 isSubmitting.set(false)
+                // Always clear the loading flag so the UI never shows a stuck spinner when an
+                // exception (e.g. scheduled-post media upload failure) escapes the
+                // success/failure handlers.
+                _uiState.update { it.copy(isLoading = false) }
             }
         }
     }
