@@ -514,14 +514,20 @@ class PostDetailViewModel @Inject constructor(
         }
         if (alreadyRevoking) return
         viewModelScope.launch {
-            pollRepository.revokeVote(postId).onSuccess {
-                postDetailRepository.getPostWithDetails(postId).onSuccess { updatedPost ->
-                    _uiState.update { it.copy(post = updatedPost, revokeError = null, lastVoteOptionIndex = null, isRevokingVote = false) }
+            try {
+                pollRepository.revokeVote(postId).onSuccess {
+                    postDetailRepository.getPostWithDetails(postId).onSuccess { updatedPost ->
+                        _uiState.update { it.copy(post = updatedPost, revokeError = null, lastVoteOptionIndex = null, isRevokingVote = false) }
+                    }.onFailure { e ->
+                        _uiState.update { it.copy(revokeError = e.message ?: "Failed to fetch updated post", isRevokingVote = false) }
+                    }
                 }.onFailure { e ->
-                    _uiState.update { it.copy(revokeError = e.message ?: "Failed to fetch updated post", isRevokingVote = false) }
+                    _uiState.update { it.copy(revokeError = e.message ?: "Failed to revoke vote", isRevokingVote = false) }
                 }
-            }.onFailure { e ->
-                _uiState.update { it.copy(revokeError = e.message ?: "Failed to revoke vote", isRevokingVote = false) }
+            } finally {
+                // Always clear the revoking-vote flag so the user can retry after success, failure,
+                // or coroutine cancellation (e.g. ViewModel cleared mid-request).
+                _uiState.update { it.copy(isRevokingVote = false) }
             }
         }
     }
