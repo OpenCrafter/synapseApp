@@ -534,16 +534,17 @@ class SearchViewModel @Inject constructor(
         // does not misleadingly show an old failure while the new request is in flight.
         updateState { it.copy(reportError = null, isReportSubmitting = true) }
         viewModelScope.launch {
-            reportPostUseCase(post.id, reason, null).collect { result ->
-                result.onSuccess {
-                    updateState {
-                        it.copy(
-                            isReportDialogShowing = false,
-                            reportDialogPost = null,
-                            reportSuccess = true,
-                            isReportSubmitting = false
-                        )
-                    }
+            try {
+                reportPostUseCase(post.id, reason, null).collect { result ->
+                    result.onSuccess {
+                        updateState {
+                            it.copy(
+                                isReportDialogShowing = false,
+                                reportDialogPost = null,
+                                reportSuccess = true,
+                                isReportSubmitting = false
+                            )
+                        }
                 }.onFailure { err ->
                     // Keep the dialog open on failure so the user can see the error and retry
                     // without re-selecting the reason. Close only on success.
@@ -555,6 +556,10 @@ class SearchViewModel @Inject constructor(
                         )
                     }
                 }
+            } finally {
+                // Always reset the submitting flag so the user can retry after success,
+                // failure, or coroutine cancellation (e.g. ViewModel cleared mid-request).
+                updateState { it.copy(isReportSubmitting = false) }
             }
         }
     }
