@@ -98,7 +98,10 @@ class CreatePostSearchViewModel @Inject constructor(
                     _uiState.update { it.copy(isSearchLoading = false) }
                     viewModelScope.launch { UiEventManager.emit(UiEvent.Error("User search failed.")) }
                 }
-            }
+            },
+            // Always reset the loading flag when the search ends, including on coroutine
+            // cancellation (e.g. navigation away or cancelAll()) where onResult is skipped.
+            onFinished = { _uiState.update { it.copy(isSearchLoading = false) } }
         )
     }
 
@@ -115,7 +118,10 @@ class CreatePostSearchViewModel @Inject constructor(
                     _uiState.update { it.copy(isSearchLoading = false) }
                     viewModelScope.launch { UiEventManager.emit(UiEvent.Error("Location search failed.")) }
                 }
-            }
+            },
+            // Always reset the loading flag when the search ends, including on coroutine
+            // cancellation (e.g. navigation away or cancelAll()) where onResult is skipped.
+            onFinished = { _uiState.update { it.copy(isSearchLoading = false) } }
         )
     }
 
