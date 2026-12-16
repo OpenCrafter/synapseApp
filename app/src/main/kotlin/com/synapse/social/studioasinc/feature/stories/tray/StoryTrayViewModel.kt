@@ -69,26 +69,32 @@ class StoryTrayViewModel @Inject constructor(
         loadStoriesJob = viewModelScope.launch {
             _storyTrayState.update { it.copy(isLoading = true, error = null) }
 
-            storyRepository.getActiveStories(userId)
-                .flowOn(kotlinx.coroutines.Dispatchers.IO)
-                .catch { e ->
-                    _storyTrayState.update {
-                        it.copy(isLoading = false, error = e.message)
+            try {
+                storyRepository.getActiveStories(userId)
+                    .flowOn(kotlinx.coroutines.Dispatchers.IO)
+                    .catch { e ->
+                        _storyTrayState.update {
+                            it.copy(isLoading = false, error = e.message)
+                        }
                     }
-                }
-                .collect { stories ->
-                    val myStory = stories.find { it.user.uid == userId }
-                    val friendStories = stories.filter { it.user.uid != userId }
+                    .collect { stories ->
+                        val myStory = stories.find { it.user.uid == userId }
+                        val friendStories = stories.filter { it.user.uid != userId }
 
-                    _storyTrayState.update {
-                        StoryTrayState(
-                            myStory = myStory,
-                            friendStories = friendStories,
-                            isLoading = false,
-                            error = null
-                        )
+                        _storyTrayState.update {
+                            StoryTrayState(
+                                myStory = myStory,
+                                friendStories = friendStories,
+                                isLoading = false,
+                                error = null
+                            )
+                        }
                     }
+            } finally {
+                if (_storyTrayState.value.isLoading) {
+                    _storyTrayState.update { it.copy(isLoading = false) }
                 }
+            }
         }
     }
 
