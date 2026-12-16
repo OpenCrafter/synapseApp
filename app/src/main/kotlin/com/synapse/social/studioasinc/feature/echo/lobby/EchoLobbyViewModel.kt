@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * The lobby's one source of truth.
@@ -35,6 +36,9 @@ class EchoLobbyViewModel @Inject constructor(
     val uiState: StateFlow<EchoLobbyUiState> = _uiState.asStateFlow()
 
     private var loadJob: Job? = null
+
+    // Atomic in-flight guard for room creation, preventing rapid-tap duplicate create requests.
+    private val isCreatingRoom = AtomicBoolean(false)
 
     fun refresh() {
         // A pull while the first read is still in flight replaces it; two interleaved responses
@@ -111,38 +115,46 @@ class EchoLobbyViewModel @Inject constructor(
 
     fun submitCreate() {
         val create = _uiState.value.create
-        if (create.isSubmitting) return
         if (create.title.isBlank()) {
             _uiState.update { it.copy(create = it.create.copy(error = EchoErrorKind.INVALID_INPUT)) }
             return
         }
-        // Mark submitting synchronously before launching to prevent a TOCTOU race: a rapid
-        // second tap could otherwise pass the guard before the flag is raised.
+        // Atomic in-flight guard: close the TOCTOU window where two rapid taps both pass the
+        // isSubmitting check before either one sets the flag inside the coroutine launch.
+        if (!isCreatingRoom.compareAndSet(false, true)) return
+
         _uiState.update { it.copy(create = it.create.copy(isSubmitting = true, error = null)) }
         viewModelScope.launch {
-            createRoom(
-                title = create.title,
-                topic = create.topic.takeIf { it.isNotBlank() },
-                visibility = create.visibility,
-                maxSpeakers = create.maxSpeakers
-            )
-                .onSuccess { room ->
-                    // Membership is written by the RPC; the room screen joins idempotently and is
-                    // where the microphone is asked for and audio starts.
-                    _uiState.update {
-                        it.copy(
-                            create = EchoCreateUiState(),
-                            pendingRoomId = room.id,
-                            pendingSpeakOnEntry = true
-                        )
+            try {
+                createRoom(
+                    title = create.title,
+                    topic = create.topic.takeIf { it.isNotBlank() },
+                    visibility = create.visibility,
+                    maxSpeakers = create.maxSpeakers
+                )
+                    .onSuccess { room ->
+                        // Membership is written by the RPC; the room screen joins idempotently and is
+                        // where the microphone is asked for and audio starts.
+                        _uiState.update {
+                            it.copy(
+                                create = EchoCreateUiState(),
+                                pendingRoomId = room.id,
+                                pendingSpeakOnEntry = true
+                            )
+                        }
                     }
-                }
-                .onFailure { error ->
-                    Napier.w("Echo room create failed: ${error.message}", tag = TAG)
-                    _uiState.update {
-                        it.copy(create = it.create.copy(isSubmitting = false, error = error.toEchoErrorKind()))
+                    .onFailure { error ->
+                        Napier.w("Echo room create failed: ${error.message}", tag = TAG)
+                        _uiState.update {
+                            it.copy(create = it.create.copy(isSubmitting = false, error = error.toEchoErrorKind()))
+                        }
                     }
-                }
+            } finally {
+                // Always release the in-flight guard and reset the submitting flag so a cancelled
+                // coroutine cannot leave `isSubmitting` stuck at `true`.
+                isCreatingRoom.set(false)
+                _uiState.update { it.copy(create = it.create.copy(isSubmitting = false)) }
+            }
         }
     }
 
