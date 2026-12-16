@@ -95,27 +95,33 @@ class SharedContentViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
-            // Load summary first for counts
-            getSharedContentSummaryUseCase(chatId)
-                .onSuccess { summary ->
-                    _uiState.update {
-                        it.copy(
-                            mediaCount = summary.mediaCount,
-                            linkCount = summary.linkCount,
-                            fileCount = summary.fileCount
-                        )
+            try {
+                // Load summary first for counts
+                getSharedContentSummaryUseCase(chatId)
+                    .onSuccess { summary ->
+                        _uiState.update {
+                            it.copy(
+                                mediaCount = summary.mediaCount,
+                                linkCount = summary.linkCount,
+                                fileCount = summary.fileCount
+                            )
+                        }
                     }
-                }
-                .onFailure {
-                    // Non-fatal, continue with content load
-                }
+                    .onFailure {
+                        // Non-fatal, continue with content load
+                    }
 
-            // Load all content types
-            loadContentForType(chatId, ContentType.MEDIA)
-            loadContentForType(chatId, ContentType.LINKS)
-            loadContentForType(chatId, ContentType.FILES)
-
-            _uiState.update { it.copy(isLoading = false) }
+                // Load all content types
+                loadContentForType(chatId, ContentType.MEDIA)
+                loadContentForType(chatId, ContentType.LINKS)
+                loadContentForType(chatId, ContentType.FILES)
+            } finally {
+                // Guarantee isLoading is reset even if the coroutine is cancelled before
+                // completion, preventing a stuck loading spinner.
+                if (_uiState.value.isLoading) {
+                    _uiState.update { it.copy(isLoading = false) }
+                }
+            }
         }
     }
 
@@ -135,22 +141,28 @@ class SharedContentViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
-            getSharedContentSummaryUseCase(chatId)
-                .onSuccess { summary ->
-                    _uiState.update {
-                        it.copy(
-                            mediaCount = summary.mediaCount,
-                            linkCount = summary.linkCount,
-                            fileCount = summary.fileCount
-                        )
+            try {
+                getSharedContentSummaryUseCase(chatId)
+                    .onSuccess { summary ->
+                        _uiState.update {
+                            it.copy(
+                                mediaCount = summary.mediaCount,
+                                linkCount = summary.linkCount,
+                                fileCount = summary.fileCount
+                            )
+                        }
                     }
+
+                loadContentForType(chatId, ContentType.MEDIA)
+                loadContentForType(chatId, ContentType.LINKS)
+                loadContentForType(chatId, ContentType.FILES)
+            } finally {
+                // Guarantee isRefreshing is reset even if the coroutine is cancelled before
+                // completion, preventing a stuck loading spinner.
+                if (_uiState.value.isRefreshing) {
+                    _uiState.update { it.copy(isRefreshing = false) }
                 }
-
-            loadContentForType(chatId, ContentType.MEDIA)
-            loadContentForType(chatId, ContentType.LINKS)
-            loadContentForType(chatId, ContentType.FILES)
-
-            _uiState.update { it.copy(isRefreshing = false) }
+            }
         }
     }
 
