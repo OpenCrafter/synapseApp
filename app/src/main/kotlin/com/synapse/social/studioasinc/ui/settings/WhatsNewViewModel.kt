@@ -104,6 +104,7 @@ class WhatsNewViewModel @Inject constructor(
                 )
             } finally {
                 isLoadInFlight.set(false)
+                _uiState.update { it.copy(isLoading = false, isRefreshing = false) }
             }
         }
     }
