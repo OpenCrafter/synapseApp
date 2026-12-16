@@ -487,12 +487,18 @@ class PostDetailViewModel @Inject constructor(
         }
         if (alreadyVoting) return
         viewModelScope.launch {
-            pollRepository.submitVote(postId, optionIndex).onSuccess {
-                postDetailRepository.getPostWithDetails(postId).onSuccess { updatedPost ->
-                    _uiState.update { it.copy(post = updatedPost, voteError = null, lastVoteOptionIndex = null, isVoting = false) }
+            try {
+                pollRepository.submitVote(postId, optionIndex).onSuccess {
+                    postDetailRepository.getPostWithDetails(postId).onSuccess { updatedPost ->
+                        _uiState.update { it.copy(post = updatedPost, voteError = null, lastVoteOptionIndex = null, isVoting = false) }
+                    }
+                }.onFailure { e ->
+                    _uiState.update { it.copy(voteError = e.message ?: "Failed to vote", isVoting = false) }
                 }
-            }.onFailure { e ->
-                _uiState.update { it.copy(voteError = e.message ?: "Failed to vote", isVoting = false) }
+            } finally {
+                // Always clear the voting flag so the user can retry after success, failure,
+                // or coroutine cancellation (e.g. ViewModel cleared mid-request).
+                _uiState.update { it.copy(isVoting = false) }
             }
         }
     }
