@@ -532,14 +532,20 @@ class EchoRoomViewModel @Inject constructor(
         // coroutine would leave a dispatch-delay window where duplicate `endRoom()` calls slip through.
         _uiState.update { it.copy(busy = true, error = null) }
         viewModelScope.launch {
-            endRoom(roomId)
-                .onSuccess { finishEnded() }
-                .onFailure { error ->
-                    Napier.w("Echo room could not be ended: ${error.message}", tag = TAG)
-                    _uiState.update {
-                        it.copy(busy = false, error = error.toEchoErrorKind())
+            try {
+                endRoom(roomId)
+                    .onSuccess { finishEnded() }
+                    .onFailure { error ->
+                        Napier.w("Echo room could not be ended: ${error.message}", tag = TAG)
+                        _uiState.update {
+                            it.copy(error = error.toEchoErrorKind())
+                        }
                     }
-                }
+            } finally {
+                // Always clear the busy flag so the user can retry after success, failure,
+                // or coroutine cancellation (e.g. ViewModel cleared mid-request).
+                _uiState.update { it.copy(busy = false) }
+            }
         }
     }
 
