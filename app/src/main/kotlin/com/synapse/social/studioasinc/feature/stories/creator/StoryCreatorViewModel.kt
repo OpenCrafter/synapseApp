@@ -221,24 +221,30 @@ class StoryCreatorViewModel @Inject constructor(
         _state.update { it.copy(isPosting = true, error = null) }
 
         viewModelScope.launch {
-            val duration = if (_state.value.mediaType == StoryMediaType.VIDEO) {
-                (_state.value.recordingProgress * 15).toInt().coerceAtLeast(1)
-            } else {
-                5
-            }
-
-            storyRepository.createStory(
-                userId = userId,
-                mediaUri = mediaUri,
-                mediaType = _state.value.mediaType,
-                privacy = _state.value.selectedPrivacy,
-                duration = duration
-            ).onSuccess {
-                _state.update { it.copy(isPosting = false, isPosted = true) }
-            }.onFailure { error ->
-                _state.update {
-                    it.copy(isPosting = false, error = error.message ?: "Failed to post story")
+            try {
+                val duration = if (_state.value.mediaType == StoryMediaType.VIDEO) {
+                    (_state.value.recordingProgress * 15).toInt().coerceAtLeast(1)
+                } else {
+                    5
                 }
+
+                storyRepository.createStory(
+                    userId = userId,
+                    mediaUri = mediaUri,
+                    mediaType = _state.value.mediaType,
+                    privacy = _state.value.selectedPrivacy,
+                    duration = duration
+                ).onSuccess {
+                    _state.update { it.copy(isPosting = false, isPosted = true) }
+                }.onFailure { error ->
+                    _state.update {
+                        it.copy(isPosting = false, error = error.message ?: "Failed to post story")
+                    }
+                }
+            } finally {
+                // Always reset isPosting so a cancelled coroutine (e.g. ViewModel cleared mid-request)
+                // cannot leave the story post button permanently disabled by the rapid-tap guard.
+                _state.update { it.copy(isPosting = false) }
             }
         }
     }
