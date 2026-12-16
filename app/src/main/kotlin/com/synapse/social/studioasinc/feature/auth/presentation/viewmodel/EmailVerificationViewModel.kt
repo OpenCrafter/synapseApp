@@ -74,6 +74,7 @@ class EmailVerificationViewModel @Inject constructor(
                 )
             } finally {
                 isResending.set(false)
+                _uiState.value = state.copy(isLoading = false)
             }
         }
     }
