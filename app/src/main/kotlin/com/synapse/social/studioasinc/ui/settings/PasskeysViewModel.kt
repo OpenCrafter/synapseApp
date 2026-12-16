@@ -45,14 +45,20 @@ class PasskeysViewModel @Inject constructor(
     fun loadPasskeys() {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
-            loadPasskeysUseCase()
-                .onSuccess { passkeys ->
-                    _uiState.update { it.copy(passkeys = passkeys, isLoading = false) }
-                }
-                .onFailure { error ->
-                    Log.e(TAG, "Error loading passkeys", error)
-                    _uiState.update { it.copy(isLoading = false, error = error.message) }
-                }
+            try {
+                loadPasskeysUseCase()
+                    .onSuccess { passkeys ->
+                        _uiState.update { it.copy(passkeys = passkeys) }
+                    }
+                    .onFailure { error ->
+                        Log.e(TAG, "Error loading passkeys", error)
+                        _uiState.update { it.copy(error = error.message) }
+                    }
+            } finally {
+                // Always resolve the loading state so the spinner cannot remain stuck when the
+                // coroutine is cancelled (e.g. ViewModel cleared or navigation away mid-request).
+                _uiState.update { it.copy(isLoading = false) }
+            }
         }
     }
 
