@@ -119,16 +119,25 @@ class VoiceMessagePlayerViewModel @Inject constructor(
 
     private fun loadWaveformForLocalPath(filePath: String) {
         viewModelScope.launch(ioDispatcher) {
-            val amplitudes = VoiceWaveformExtractor.extractAmplitudes(filePath, dispatcher = ioDispatcher)
-            val actualDurationMs = VoiceWaveformExtractor.extractDuration(filePath, dispatcher = ioDispatcher)
-            _uiState.update { state ->
-                state.copy(
-                    isDownloading = false,
-                    downloadError = null,
-                    waveformAmplitudes = amplitudes,
-                    durationMs = if (actualDurationMs > 0) actualDurationMs else state.durationMs,
-                    isDurationAuthoritative = actualDurationMs > 0
-                )
+            try {
+                val amplitudes = VoiceWaveformExtractor.extractAmplitudes(filePath, dispatcher = ioDispatcher)
+                val actualDurationMs = VoiceWaveformExtractor.extractDuration(filePath, dispatcher = ioDispatcher)
+                _uiState.update { state ->
+                    state.copy(
+                        isDownloading = false,
+                        downloadError = null,
+                        waveformAmplitudes = amplitudes,
+                        durationMs = if (actualDurationMs > 0) actualDurationMs else state.durationMs,
+                        isDurationAuthoritative = actualDurationMs > 0
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.update { state ->
+                    state.copy(
+                        isDownloading = false,
+                        downloadError = e.message ?: "Failed to load voice waveform"
+                    )
+                }
             }
         }
     }
@@ -235,16 +244,25 @@ class VoiceMessagePlayerViewModel @Inject constructor(
             if (File(url).exists()) {
                 _uiState.update { it.copy(isDownloading = true, downloadError = null) }
                 viewModelScope.launch(ioDispatcher) {
-                    val amplitudes = VoiceWaveformExtractor.extractAmplitudes(url, dispatcher = ioDispatcher)
-                    val actualDurationMs = VoiceWaveformExtractor.extractDuration(url, dispatcher = ioDispatcher)
-                    _uiState.update { state ->
-                        state.copy(
-                            isDownloading = false,
-                            downloadError = null,
-                            waveformAmplitudes = amplitudes,
-                            durationMs = if (actualDurationMs > 0) actualDurationMs else state.durationMs,
-                            isDurationAuthoritative = actualDurationMs > 0
-                        )
+                    try {
+                        val amplitudes = VoiceWaveformExtractor.extractAmplitudes(url, dispatcher = ioDispatcher)
+                        val actualDurationMs = VoiceWaveformExtractor.extractDuration(url, dispatcher = ioDispatcher)
+                        _uiState.update { state ->
+                            state.copy(
+                                isDownloading = false,
+                                downloadError = null,
+                                waveformAmplitudes = amplitudes,
+                                durationMs = if (actualDurationMs > 0) actualDurationMs else state.durationMs,
+                                isDurationAuthoritative = actualDurationMs > 0
+                            )
+                        }
+                    } catch (e: Exception) {
+                        _uiState.update { state ->
+                            state.copy(
+                                isDownloading = false,
+                                downloadError = e.message ?: "Failed to load voice waveform"
+                            )
+                        }
                     }
                 }
             } else {
