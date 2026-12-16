@@ -6,6 +6,8 @@ import com.synapse.social.studioasinc.domain.model.FeelingActivity
 import com.synapse.social.studioasinc.domain.model.LocationData
 import com.synapse.social.studioasinc.domain.model.User
 import com.synapse.social.studioasinc.domain.model.UserProfile
+import kotlin.Result
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -25,19 +27,26 @@ class SearchHandler @Inject constructor(
     ) {
         val job = scope.launch {
             onLoading()
-            val result = userRepository.searchUsers(query)
-            val userList = result.getOrNull()?.map { userProfile ->
-                User(
-                    uid = userProfile.uid,
-                    username = userProfile.username,
-                    displayName = userProfile.displayName,
-                    avatar = userProfile.avatar,
-                    email = userProfile.email,
-                    bio = userProfile.bio,
-                    verify = userProfile.verify
-                )
-            }?.let { Result.success(it) } ?: result.mapCatching { emptyList() }
-            onResult(userList)
+            try {
+                val result = userRepository.searchUsers(query)
+                val userList = result.getOrNull()?.map { userProfile ->
+                    User(
+                        uid = userProfile.uid,
+                        username = userProfile.username,
+                        displayName = userProfile.displayName,
+                        avatar = userProfile.avatar,
+                        email = userProfile.email,
+                        bio = userProfile.bio,
+                        verify = userProfile.verify
+                    )
+                }?.let { Result.success(it) } ?: result.mapCatching { emptyList() }
+                onResult(userList)
+            } catch (e: CancellationException) {
+                // Always signal completion so CreatePostSearchViewModel can reset isSearchLoading
+                // even when the coroutine is cancelled before onResult would normally fire.
+                onResult(Result.failure(e))
+                throw e
+            }
         }
         activeJobs.add(job)
     }
@@ -50,8 +59,15 @@ class SearchHandler @Inject constructor(
     ) {
         val job = scope.launch {
             onLoading()
-            val result = locationRepository.searchLocations(query)
-            onResult(result)
+            try {
+                val result = locationRepository.searchLocations(query)
+                onResult(result)
+            } catch (e: CancellationException) {
+                // Always signal completion so CreatePostSearchViewModel can reset isSearchLoading
+                // even when the coroutine is cancelled before onResult would normally fire.
+                onResult(Result.failure(e))
+                throw e
+            }
         }
         activeJobs.add(job)
     }
