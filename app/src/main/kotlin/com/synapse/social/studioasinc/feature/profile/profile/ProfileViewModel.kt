@@ -723,10 +723,18 @@ class ProfileViewModel @Inject constructor(
 
             _state.update { it.copy(isSearching = true) }
 
-            searchUsersUseCase(query).onSuccess { results ->
-                _state.update { it.copy(searchResults = results, isSearching = false) }
-            }.onFailure {
-                _state.update { it.copy(isSearching = false) }
+            try {
+                searchUsersUseCase(query).onSuccess { results ->
+                    _state.update { it.copy(searchResults = results, isSearching = false) }
+                }.onFailure {
+                    _state.update { it.copy(isSearching = false) }
+                }
+            } finally {
+                // Guarantee isSearching is reset even if the coroutine is cancelled before
+                // onSuccess/onFailure runs, preventing a stuck search spinner on the profile screen.
+                if (_state.value.isSearching) {
+                    _state.update { it.copy(isSearching = false) }
+                }
             }
         }
     }
