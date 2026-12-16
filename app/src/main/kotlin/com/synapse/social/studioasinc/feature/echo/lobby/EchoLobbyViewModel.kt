@@ -41,33 +41,41 @@ class EchoLobbyViewModel @Inject constructor(
         // would let the older one land last.
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
-            val hadLoaded = _uiState.value.hasLoaded
-            _uiState.update {
-                it.copy(isLoading = !hadLoaded, isRefreshing = hadLoaded, error = null)
+            try {
+                val hadLoaded = _uiState.value.hasLoaded
+                _uiState.update {
+                    it.copy(isLoading = !hadLoaded, isRefreshing = hadLoaded, error = null)
+                }
+                loadLobby()
+                    .onSuccess { rooms ->
+                        _uiState.update {
+                            it.copy(
+                                rooms = rooms,
+                                isLoading = false,
+                                isRefreshing = false,
+                                hasLoaded = true,
+                                error = null
+                            )
+                        }
+                    }
+                    .onFailure { error ->
+                        Napier.w("Echo lobby load failed: ${error.message}", tag = TAG)
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                isRefreshing = false,
+                                hasLoaded = true,
+                                error = error.toEchoErrorKind()
+                            )
+                        }
+                    }
+            } finally {
+                // Always reset isLoading / isRefreshing even on coroutine cancellation so the echo
+                // lobby is not left in a perpetual loading state.
+                _uiState.update {
+                    it.copy(isLoading = false, isRefreshing = false)
+                }
             }
-            loadLobby()
-                .onSuccess { rooms ->
-                    _uiState.update {
-                        it.copy(
-                            rooms = rooms,
-                            isLoading = false,
-                            isRefreshing = false,
-                            hasLoaded = true,
-                            error = null
-                        )
-                    }
-                }
-                .onFailure { error ->
-                    Napier.w("Echo lobby load failed: ${error.message}", tag = TAG)
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            isRefreshing = false,
-                            hasLoaded = true,
-                            error = error.toEchoErrorKind()
-                        )
-                    }
-                }
         }
     }
 
