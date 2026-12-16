@@ -20,6 +20,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import com.synapse.social.studioasinc.domain.usecase.ai.SummarizePostUseCase
 import com.synapse.social.studioasinc.domain.usecase.ai.SummarizeThreadUseCase
@@ -63,6 +64,9 @@ class PostDetailViewModel @Inject constructor(
 
     private var currentPostId: String? = null
     private var rootCommentId: String? = null
+
+    // Atomic in-flight guard preventing rapid-tap duplicate report submissions and TOCTOU races.
+    private val reportGuard = AtomicBoolean(false)
 
     init {
         viewModelScope.launch {
@@ -625,21 +629,24 @@ class PostDetailViewModel @Inject constructor(
 
     fun reportPost(reason: String) {
         val postId = currentPostId ?: return
-        // Guard against rapid-tap duplicate report submissions: ignore a second tap while the
-        // first report is in flight.
-        if (_uiState.value.isReporting) return
+        // Atomic check-and-set: only one tap may pass while a report is in flight, closing the
+        // TOCTOU window where two rapid taps both observe isReporting == false before either sets it.
+        if (!reportGuard.compareAndSet(false, true)) return
 
         viewModelScope.launch {
-            _uiState.update { it.copy(reportPostSuccess = false, reportPostError = null, isReporting = true) }
-            val result = reportRepository.createReport(postId, reason, null)
-            if (result.isSuccess) {
-                _uiState.update { it.copy(reportPostSuccess = true) }
-            } else {
-                _uiState.update {
-                    it.copy(reportPostError = result.exceptionOrNull()?.message ?: "Failed to submit report")
+            try {
+                _uiState.update { it.copy(reportPostSuccess = false, reportPostError = null, isReporting = true) }
+                val result = reportRepository.createReport(postId, reason, null)
+                if (result.isSuccess) {
+                    _uiState.update { it.copy(reportPostSuccess = true) }
+                } else {
+                    _uiState.update {
+                        it.copy(reportPostError = result.exceptionOrNull()?.message ?: "Failed to submit report")
+                    }
                 }
-            }.also {
+            } finally {
                 _uiState.update { it.copy(isReporting = false) }
+                reportGuard.set(false)
             }
         }
     }
