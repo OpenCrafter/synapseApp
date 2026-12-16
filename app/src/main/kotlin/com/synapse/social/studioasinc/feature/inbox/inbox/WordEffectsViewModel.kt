@@ -65,25 +65,31 @@ class WordEffectsViewModel @Inject constructor(
     fun loadEffects(chatId: String, force: Boolean = false) {
         if (!force && initializedChatId == chatId) return
         initializedChatId = chatId
-        _uiState.update { it.copy(isLoading = true, canRetry = false, errorMessageRes = null) }
 
         viewModelScope.launch {
-            getWordEffectsUseCase(chatId)
-                .onSuccess { effects ->
-                    _uiState.update {
-                        it.copy(isLoading = false, effects = effects, canRetry = false, errorMessageRes = null)
+            try {
+                _uiState.update { it.copy(isLoading = true, canRetry = false, errorMessageRes = null) }
+                getWordEffectsUseCase(chatId)
+                    .onSuccess { effects ->
+                        _uiState.update {
+                            it.copy(isLoading = false, effects = effects, canRetry = false, errorMessageRes = null)
+                        }
+                        resolvePreview()
                     }
-                    resolvePreview()
-                }
-                .onFailure {
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            canRetry = true,
-                            errorMessageRes = R.string.word_effects_error_load
-                        )
+                    .onFailure {
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                canRetry = true,
+                                errorMessageRes = R.string.word_effects_error_load
+                            )
+                        }
                     }
-                }
+            } finally {
+                // Always reset isLoading even on coroutine cancellation so the word effects screen
+                // is not left in a perpetual loading state.
+                _uiState.update { it.copy(isLoading = false) }
+            }
         }
     }
 
