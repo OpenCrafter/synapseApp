@@ -171,6 +171,8 @@ class RequestAccountInfoViewModel @Inject constructor(application: Application) 
                     isDownloading = false,
                     error = getApplication<Application>().getString(R.string.download_report_failed)
                 )
+            } finally {
+                _uiState.value = _uiState.value.copy(isDownloading = false)
             }
         }
     }
