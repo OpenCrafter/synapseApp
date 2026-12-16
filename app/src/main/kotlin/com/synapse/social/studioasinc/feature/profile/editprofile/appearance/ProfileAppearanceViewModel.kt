@@ -215,6 +215,8 @@ class ProfileAppearanceViewModel @Inject constructor(
                         uploadState = UploadState.Error("Failed to process cover: ${e.message}")
                     )
                 }
+            } finally {
+                _uiState.update { it.copy(isSaving = false) }
             }
         }
     }
