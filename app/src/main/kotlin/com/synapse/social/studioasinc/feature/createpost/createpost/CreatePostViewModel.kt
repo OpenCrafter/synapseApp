@@ -193,44 +193,48 @@ class CreatePostViewModel @Inject constructor(
     fun loadPostForEdit(postId: String) {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, isEditMode = true, checkDraft = false) }
-            getPostByIdUseCase(postId).onSuccess { post ->
-                post?.let {
-                    originalPost = it
-                    editPostId = it.id
+            try {
+                getPostByIdUseCase(postId).onSuccess { post ->
+                    post?.let {
+                        originalPost = it
+                        editPostId = it.id
 
-                    val mediaItems = it.mediaItems?.toMutableList() ?: mutableListOf()
+                        val mediaItems = it.mediaItems?.toMutableList() ?: mutableListOf()
 
-                    if (mediaItems.isEmpty()) {
-                        it.postImage?.let { imgUrl ->
-                             mediaItems.add(MediaItem(id = java.util.UUID.randomUUID().toString(), url = imgUrl, type = MediaType.IMAGE))
+                        if (mediaItems.isEmpty()) {
+                            it.postImage?.let { imgUrl ->
+                                 mediaItems.add(MediaItem(id = java.util.UUID.randomUUID().toString(), url = imgUrl, type = MediaType.IMAGE))
+                            }
+                        }
+
+                        _uiState.update { state ->
+                            state.copy(
+                                isLoading = false,
+                                postText = it.postText ?: "",
+                                mediaItems = mediaItems,
+                                privacy = it.postVisibility ?: "public",
+                                youtubeUrl = it.youtubeUrl,
+                                settings = PostSettings(
+                                    hideViewsCount = it.postHideViewsCount == "true",
+                                    hideLikeCount = it.postHideLikeCount == "true",
+                                    hideCommentsCount = it.postHideReplyCount == "true",
+                                    disableComments = it.postDisableReplies == "true"
+                                ),
+
+                                pollData = if (it.hasPoll == true) PollData(it.pollQuestion ?: "", it.pollOptions?.map { opt -> opt.text } ?: emptyList(), 24) else null,
+                                location = if (it.hasLocation == true) LocationData(it.locationName ?: "", it.locationAddress, it.locationLatitude, it.locationLongitude) else null,
+                                taggedPeople = it.metadata?.taggedPeople ?: emptyList(),
+                                feeling = it.metadata?.feeling,
+                                textBackgroundColor = it.metadata?.backgroundColor
+                            )
                         }
                     }
-
-                    _uiState.update { state ->
-                        state.copy(
-                            isLoading = false,
-                            postText = it.postText ?: "",
-                            mediaItems = mediaItems,
-                            privacy = it.postVisibility ?: "public",
-                            youtubeUrl = it.youtubeUrl,
-                            settings = PostSettings(
-                                hideViewsCount = it.postHideViewsCount == "true",
-                                hideLikeCount = it.postHideLikeCount == "true",
-                                hideCommentsCount = it.postHideReplyCount == "true",
-                                disableComments = it.postDisableReplies == "true"
-                            ),
-
-                            pollData = if (it.hasPoll == true) PollData(it.pollQuestion ?: "", it.pollOptions?.map { opt -> opt.text } ?: emptyList(), 24) else null,
-                            location = if (it.hasLocation == true) LocationData(it.locationName ?: "", it.locationAddress, it.locationLatitude, it.locationLongitude) else null,
-                            taggedPeople = it.metadata?.taggedPeople ?: emptyList(),
-                            feeling = it.metadata?.feeling,
-                            textBackgroundColor = it.metadata?.backgroundColor
-                        )
-                    }
+                }.onFailure {
+                    _uiState.update { it.copy(isLoading = false) }
+                    viewModelScope.launch { UiEventManager.emit(UiEvent.Error("Failed to load post for editing")) }
                 }
-            }.onFailure {
+            } finally {
                 _uiState.update { it.copy(isLoading = false) }
-                viewModelScope.launch { UiEventManager.emit(UiEvent.Error("Failed to load post for editing")) }
             }
         }
     }
@@ -446,22 +450,26 @@ class CreatePostViewModel @Inject constructor(
     fun loadScheduledPostForEditById(scheduledPostId: String) {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, isEditMode = true, checkDraft = false) }
-            val userId = authService.getCurrentUserId()
-            if (userId == null) {
-                _uiState.update { it.copy(isLoading = false) }
-                UiEventManager.emit(UiEvent.Error("Not authenticated"))
-                return@launch
-            }
-            scheduledPostRepository.getScheduledPosts(userId).onSuccess { posts ->
-                posts.find { it.id == scheduledPostId }?.let { scheduledPost ->
-                    loadScheduledPostForEdit(scheduledPost)
-                } ?: run {
+            try {
+                val userId = authService.getCurrentUserId()
+                if (userId == null) {
                     _uiState.update { it.copy(isLoading = false) }
-                    UiEventManager.emit(UiEvent.Error("Scheduled post not found"))
+                    UiEventManager.emit(UiEvent.Error("Not authenticated"))
+                    return@launch
                 }
-            }.onFailure { e ->
+                scheduledPostRepository.getScheduledPosts(userId).onSuccess { posts ->
+                    posts.find { it.id == scheduledPostId }?.let { scheduledPost ->
+                        loadScheduledPostForEdit(scheduledPost)
+                    } ?: run {
+                        _uiState.update { it.copy(isLoading = false) }
+                        UiEventManager.emit(UiEvent.Error("Scheduled post not found"))
+                    }
+                }.onFailure { e ->
+                    _uiState.update { it.copy(isLoading = false) }
+                    UiEventManager.emit(UiEvent.Error("Failed to load scheduled post: ${e.message}"))
+                }
+            } finally {
                 _uiState.update { it.copy(isLoading = false) }
-                UiEventManager.emit(UiEvent.Error("Failed to load scheduled post: ${e.message}"))
             }
         }
     }
@@ -473,14 +481,18 @@ class CreatePostViewModel @Inject constructor(
         userSearchJob?.cancel()
         userSearchJob = viewModelScope.launch {
             _uiState.update { it.copy(isSearchLoading = true) }
-            searchUsersForPostUseCase(query).collect { result ->
-                result.onSuccess { users ->
-                    _uiState.update { it.copy(userSearchResults = users, isSearchLoading = false) }
-                }.onFailure { error ->
-                    android.util.Log.e("CreatePost", "User search failed", error)
-                    _uiState.update { it.copy(isSearchLoading = false) }
-                    UiEventManager.emit(UiEvent.Error("User search failed."))
+            try {
+                searchUsersForPostUseCase(query).collect { result ->
+                    result.onSuccess { users ->
+                        _uiState.update { it.copy(userSearchResults = users, isSearchLoading = false) }
+                    }.onFailure { error ->
+                        android.util.Log.e("CreatePost", "User search failed", error)
+                        _uiState.update { it.copy(isSearchLoading = false) }
+                        UiEventManager.emit(UiEvent.Error("User search failed."))
+                    }
                 }
+            } finally {
+                _uiState.update { it.copy(isSearchLoading = false) }
             }
         }
     }
@@ -489,14 +501,18 @@ class CreatePostViewModel @Inject constructor(
         locationSearchJob?.cancel()
         locationSearchJob = viewModelScope.launch {
             _uiState.update { it.copy(isSearchLoading = true) }
-            searchLocationsUseCase(query).collect { result ->
-                result.onSuccess { locations ->
-                    _uiState.update { it.copy(locationSearchResults = locations, isSearchLoading = false) }
-                }.onFailure { error ->
-                    android.util.Log.e("CreatePost", "Location search failed", error)
-                    _uiState.update { it.copy(isSearchLoading = false) }
-                    UiEventManager.emit(UiEvent.Error("Location search failed."))
+            try {
+                searchLocationsUseCase(query).collect { result ->
+                    result.onSuccess { locations ->
+                        _uiState.update { it.copy(locationSearchResults = locations, isSearchLoading = false) }
+                    }.onFailure { error ->
+                        android.util.Log.e("CreatePost", "Location search failed", error)
+                        _uiState.update { it.copy(isSearchLoading = false) }
+                        UiEventManager.emit(UiEvent.Error("Location search failed."))
+                    }
                 }
+            } finally {
+                _uiState.update { it.copy(isSearchLoading = false) }
             }
         }
     }
