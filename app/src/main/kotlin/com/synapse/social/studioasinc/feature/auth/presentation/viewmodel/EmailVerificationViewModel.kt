@@ -74,7 +74,7 @@ class EmailVerificationViewModel @Inject constructor(
                 )
             } finally {
                 isResending.set(false)
-                _uiState.update { current ->
+                _uiState.update { current: AuthUiState ->
                     when (current) {
                         is AuthUiState.EmailVerification -> current.copy(isLoading = false)
                         else -> current
