@@ -108,6 +108,7 @@ class GroupInfoViewModel @Inject constructor(
     private val isLeavingGuard = AtomicBoolean(false)
     private val isDeletingGuard = AtomicBoolean(false)
     private val isReportingGuard = AtomicBoolean(false)
+    private val isAvatarUploadingGuard = AtomicBoolean(false)
 
     // region Loading
 
@@ -288,29 +289,37 @@ class GroupInfoViewModel @Inject constructor(
      */
     fun onGroupAvatarPicked(uri: Uri) {
         val chatId = currentChatId ?: return
-        if (_uiState.value.isAvatarUploading) return
-        // Mark uploading synchronously before launching so a near-simultaneous second tap cannot
-        // pass the guard before the flag is raised (TOCTOU).
+        // Atomic in-flight guard: close the TOCTOU window where two rapid taps both pass the
+        // isAvatarUploading check before either one sets the flag inside the coroutine launch.
+        if (!isAvatarUploadingGuard.compareAndSet(false, true)) return
+
         _uiState.value = _uiState.value.copy(isAvatarUploading = true, errorRes = null)
         viewModelScope.launch {
-            val file = copyUriToCache(uri)
-            if (file == null) {
-                _uiState.value = _uiState.value.copy(isAvatarUploading = false, errorRes = R.string.group_avatar_upload_failed)
-                return@launch
-            }
-            uploadMediaUseCase(
-                filePath = file.absolutePath,
-                mediaType = MediaType.IMAGE,
-                bucketName = GROUP_AVATAR_BUCKET,
-                requirePrivateStorage = true,
-                onProgress = { }
-            ).onSuccess { result ->
+            try {
+                val file = copyUriToCache(uri)
+                if (file == null) {
+                    _uiState.value = _uiState.value.copy(isAvatarUploading = false, errorRes = R.string.group_avatar_upload_failed)
+                    return@launch
+                }
+                uploadMediaUseCase(
+                    filePath = file.absolutePath,
+                    mediaType = MediaType.IMAGE,
+                    bucketName = GROUP_AVATAR_BUCKET,
+                    requirePrivateStorage = true,
+                    onProgress = { }
+                ).onSuccess { result ->
+                    _uiState.value = _uiState.value.copy(isAvatarUploading = false)
+                    chatRepository.updateGroupInfo(chatId, avatarUrl = result.url)
+                        .onSuccess { updated -> _uiState.value = _uiState.value.copy(groupInfo = updated, errorRes = null) }
+                        .onFailure { _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_create) }
+                }.onFailure {
+                    _uiState.value = _uiState.value.copy(isAvatarUploading = false, errorRes = R.string.group_avatar_upload_failed)
+                }
+            } finally {
+                // Always release the in-flight guard and reset the uploading flag so a cancelled
+                // coroutine cannot leave `isAvatarUploading` stuck at `true`.
+                isAvatarUploadingGuard.set(false)
                 _uiState.value = _uiState.value.copy(isAvatarUploading = false)
-                chatRepository.updateGroupInfo(chatId, avatarUrl = result.url)
-                    .onSuccess { updated -> _uiState.value = _uiState.value.copy(groupInfo = updated, errorRes = null) }
-                    .onFailure { _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_create) }
-            }.onFailure {
-                _uiState.value = _uiState.value.copy(isAvatarUploading = false, errorRes = R.string.group_avatar_upload_failed)
             }
         }
     }
