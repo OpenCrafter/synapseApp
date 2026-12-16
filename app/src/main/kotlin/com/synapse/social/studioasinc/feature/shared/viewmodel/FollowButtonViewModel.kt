@@ -132,7 +132,7 @@ class FollowButtonViewModel @Inject constructor(
                 )
             } finally {
                 isOperationInProgress.set(false)
-                _uiState.update { it.copy(isLoading = false) }
+                _uiState.value = _uiState.value.copy(isLoading = false)
             }
         }
     }
