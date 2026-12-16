@@ -30,13 +30,11 @@ class ProfessionalProfileViewModel @Inject constructor(
     private fun loadData() {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null, switchAccountError = null) }
-
             val userId = editProfileRepository.getCurrentUserId()
             if (userId == null) {
                 _uiState.update { it.copy(isLoading = false, error = "User not logged in") }
                 return@launch
             }
-
             try {
                 val businessAccountResult = businessRepository.getBusinessAccount(userId)
                 val businessAccount = businessAccountResult.getOrNull()
@@ -71,6 +69,8 @@ class ProfessionalProfileViewModel @Inject constructor(
                 )
             } catch (e: Exception) {
                 _uiState.update { it.copy(isLoading = false, error = e.message) }
+            } finally {
+                _uiState.update { if (it.isLoading) it.copy(isLoading = false) else it }
             }
         }
     }
@@ -100,18 +100,26 @@ class ProfessionalProfileViewModel @Inject constructor(
         if (alreadyLoading) return
 
         viewModelScope.launch {
-            val userId = editProfileRepository.getCurrentUserId() ?: run {
-                _uiState.update { it.copy(isLoading = false, switchAccountError = "User not logged in") }
-                return@launch
-            }
+            var reloading = false
+            try {
+                val userId = editProfileRepository.getCurrentUserId() ?: run {
+                    _uiState.update { it.copy(isLoading = false, switchAccountError = "User not logged in") }
+                    return@launch
+                }
 
-            businessRepository.createBusinessAccount(userId)
-                .onSuccess {
-                    loadData()
+                businessRepository.createBusinessAccount(userId)
+                    .onSuccess {
+                        reloading = true
+                        loadData()
+                    }
+                    .onFailure { e ->
+                        _uiState.update { it.copy(isLoading = false, switchAccountError = e.message) }
+                    }
+            } finally {
+                if (!reloading) {
+                    _uiState.update { if (it.isLoading) it.copy(isLoading = false) else it }
                 }
-                .onFailure { e ->
-                    _uiState.update { it.copy(isLoading = false, switchAccountError = e.message) }
-                }
+            }
         }
     }
 
