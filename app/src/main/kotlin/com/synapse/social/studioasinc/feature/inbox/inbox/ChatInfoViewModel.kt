@@ -133,92 +133,94 @@ class ChatInfoViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
-            if (userId.isNotBlank()) {
-                getUserProfileUseCase(userId)
-                    .onSuccess { user -> _uiState.update { it.copy(userProfile = user) } }
-                    .onFailure {
-                        markLoadFailure()
-                        _uiState.update { it.copy(errorMessageRes = R.string.chat_info_error_load_profile) }
+            try {
+                if (userId.isNotBlank()) {
+                    getUserProfileUseCase(userId)
+                        .onSuccess { user -> _uiState.update { it.copy(userProfile = user) } }
+                        .onFailure {
+                            markLoadFailure()
+                            _uiState.update { it.copy(errorMessageRes = R.string.chat_info_error_load_profile) }
+                        }
+
+                    isUserBlockedUseCase(userId)
+                        .onSuccess { blocked -> _uiState.update { it.copy(isBlocked = blocked) } }
+                        .onFailure {
+                            markLoadFailure()
+                            _uiState.update { it.copy(errorMessageRes = R.string.chat_info_error_load_block_status) }
+                        }
+
+                    presenceJob = viewModelScope.launch {
+                        observeUserPresenceUseCase(userId).collect { active ->
+                            _uiState.update { it.copy(isOnline = active) }
+                        }
                     }
 
-                isUserBlockedUseCase(userId)
-                    .onSuccess { blocked -> _uiState.update { it.copy(isBlocked = blocked) } }
-                    .onFailure {
-                        markLoadFailure()
-                        _uiState.update { it.copy(errorMessageRes = R.string.chat_info_error_load_block_status) }
-                    }
-
-                presenceJob = viewModelScope.launch {
-                    observeUserPresenceUseCase(userId).collect { active ->
-                        _uiState.update { it.copy(isOnline = active) }
-                    }
+                    getCommonGroupsUseCase(userId)
+                        .onSuccess { groupResult ->
+                            _uiState.update {
+                                it.copy(
+                                    commonGroups = groupResult.groups,
+                                    isLoadingCommonGroups = false,
+                                    commonGroupsErrorRes = if (groupResult.hasIncompleteResults) {
+                                        R.string.chat_info_error_load_groups_partial
+                                    } else {
+                                        null
+                                    }
+                                )
+                            }
+                        }
+                        .onFailure {
+                            _uiState.update {
+                                it.copy(
+                                    isLoadingCommonGroups = false,
+                                    commonGroupsErrorRes = R.string.chat_info_error_load_groups
+                                )
+                            }
+                        }
                 }
 
-                getCommonGroupsUseCase(userId)
-                    .onSuccess { groupResult ->
-                        _uiState.update {
-                            it.copy(
-                                commonGroups = groupResult.groups,
-                                isLoadingCommonGroups = false,
-                                commonGroupsErrorRes = if (groupResult.hasIncompleteResults) {
-                                    R.string.chat_info_error_load_groups_partial
-                                } else {
-                                    null
-                                }
-                            )
+                if (chatId.isNotBlank()) {
+                    _uiState.update { it.copy(isLocked = chatLockManager.isChatLocked(chatId)) }
+
+                    getConversationMuteStatusUseCase(chatId)
+                        .onSuccess { muted -> _uiState.update { it.copy(isMuted = muted) } }
+                        .onFailure {
+                            markLoadFailure()
+                            _uiState.update { it.copy(errorMessageRes = R.string.chat_info_error_load_mute) }
                         }
-                    }
-                    .onFailure {
-                        _uiState.update {
-                            it.copy(
-                                isLoadingCommonGroups = false,
-                                commonGroupsErrorRes = R.string.chat_info_error_load_groups
-                            )
+
+                    getDisappearingModeUseCase(chatId)
+                        .onSuccess { mode -> _uiState.update { it.copy(disappearingMode = mode) } }
+                        .onFailure {
+                            markLoadFailure()
+                            _uiState.update { it.copy(errorMessageRes = R.string.chat_info_error_load_disappearing_mode) }
                         }
-                    }
+
+                    getSharedContentSummaryUseCase(chatId)
+                        .onSuccess { summary ->
+                            _uiState.update {
+                                it.copy(
+                                    mediaCount = summary.mediaCount,
+                                    linkCount = summary.linkCount,
+                                    fileCount = summary.fileCount,
+                                    isSharedContentSample = summary.isSample,
+                                    isLoadingSharedContent = false,
+                                    sharedContentErrorRes = null
+                                )
+                            }
+                        }
+                        .onFailure {
+                            _uiState.update {
+                                it.copy(
+                                    isLoadingSharedContent = false,
+                                    sharedContentErrorRes = R.string.chat_info_error_load_shared_content
+                                )
+                            }
+                        }
+                }
+            } finally {
+                _uiState.update { it.copy(isLoading = false) }
             }
-
-                        if (chatId.isNotBlank()) {
-                _uiState.update { it.copy(isLocked = chatLockManager.isChatLocked(chatId)) }
-
-                getConversationMuteStatusUseCase(chatId)
-                    .onSuccess { muted -> _uiState.update { it.copy(isMuted = muted) } }
-                    .onFailure {
-                        markLoadFailure()
-                        _uiState.update { it.copy(errorMessageRes = R.string.chat_info_error_load_mute) }
-                    }
-
-                getDisappearingModeUseCase(chatId)
-                    .onSuccess { mode -> _uiState.update { it.copy(disappearingMode = mode) } }
-                    .onFailure {
-                        markLoadFailure()
-                        _uiState.update { it.copy(errorMessageRes = R.string.chat_info_error_load_disappearing_mode) }
-                    }
-
-                getSharedContentSummaryUseCase(chatId)
-                    .onSuccess { summary ->
-                        _uiState.update {
-                            it.copy(
-                                mediaCount = summary.mediaCount,
-                                linkCount = summary.linkCount,
-                                fileCount = summary.fileCount,
-                                isSharedContentSample = summary.isSample,
-                                isLoadingSharedContent = false,
-                                sharedContentErrorRes = null
-                            )
-                        }
-                    }
-                    .onFailure {
-                        _uiState.update {
-                            it.copy(
-                                isLoadingSharedContent = false,
-                                sharedContentErrorRes = R.string.chat_info_error_load_shared_content
-                            )
-                        }
-                    }
-            }
-
-            _uiState.update { it.copy(isLoading = false) }
         }
     }
 
