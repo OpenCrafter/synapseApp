@@ -86,9 +86,11 @@ class NetworkUsageViewModel @Inject constructor(
     }
 
     fun resetStats() {
-        // Atomic guard prevents duplicate concurrent reset operations from rapid taps.
-        if (!isResetting.compareAndSet(false, true)) return
         viewModelScope.launch {
+            // Atomic guard prevents duplicate concurrent reset operations from rapid taps.
+            // Checked inside the launch so that coroutine cancellation before the body
+            // starts cannot leak the guard.
+            if (!isResetting.compareAndSet(false, true)) return@launch
             try {
                 sharedPrefs.edit().putLong("network_stats_reset_time", System.currentTimeMillis()).apply()
                 loadData()
