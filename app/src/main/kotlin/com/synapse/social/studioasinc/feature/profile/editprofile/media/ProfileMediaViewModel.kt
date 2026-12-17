@@ -46,28 +46,38 @@ class ProfileMediaViewModel @Inject constructor(
 
     fun loadProfileMedia() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
-            val userId = repository.getCurrentUserId()
-            if (userId == null) {
-                _uiState.update { it.copy(isLoading = false, error = "User not logged in") }
-                return@launch
-            }
+            try {
+                _uiState.update { it.copy(isLoading = true, error = null) }
+                val userId = repository.getCurrentUserId()
+                if (userId == null) {
+                    _uiState.update { it.copy(isLoading = false, error = "User not logged in") }
+                    return@launch
+                }
 
-            repository.getUserProfile(userId).collect { result ->
-                result.fold(
-                    onSuccess = { profile ->
-                        _uiState.update { currentState ->
-                            currentState.copy(
-                                isLoading = false,
-                                avatarUrl = profile.avatar?.ifBlank { null },
-                                coverUrl = profile.profileCoverImage?.ifBlank { null }
-                            )
+                repository.getUserProfile(userId).collect { result ->
+                    result.fold(
+                        onSuccess = { profile ->
+                            _uiState.update { currentState ->
+                                currentState.copy(
+                                    isLoading = false,
+                                    avatarUrl = profile.avatar?.ifBlank { null },
+                                    coverUrl = profile.profileCoverImage?.ifBlank { null }
+                                )
+                            }
+                        },
+                        onFailure = { error ->
+                            _uiState.update { it.copy(isLoading = false, error = error.message) }
                         }
-                    },
-                    onFailure = { error ->
-                        _uiState.update { it.copy(isLoading = false, error = error.message) }
-                    }
-                )
+                    )
+                }
+            } finally {
+                // Always reset isLoading so the screen recovers from a cancelled load
+                // and can be reloaded, even when the coroutine is cancelled before
+                // completion (e.g. navigation away while loading profile media).
+                val currentState = _uiState.value
+                if (currentState.isLoading) {
+                    _uiState.value = currentState.copy(isLoading = false)
+                }
             }
         }
     }
