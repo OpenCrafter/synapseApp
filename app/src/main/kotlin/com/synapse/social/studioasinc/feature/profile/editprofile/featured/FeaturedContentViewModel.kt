@@ -35,61 +35,65 @@ class FeaturedContentViewModel @Inject constructor(
     fun loadUserContent() {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
-            val userId = editProfileRepository.getCurrentUserId()
-            if (userId == null) {
-                _uiState.update { it.copy(isLoading = false, error = "User not logged in") }
-                return@launch
-            }
+            try {
+                val userId = editProfileRepository.getCurrentUserId()
+                if (userId == null) {
+                    _uiState.update { it.copy(isLoading = false, error = "User not logged in") }
+                    return@launch
+                }
 
-            val postsResult = postRepository.getUserPosts(userId)
-            postsResult.fold(
-                onSuccess = { posts ->
-                    val eligiblePosts = posts.filter { post ->
-                        post.authorUid == userId && post.isDeleted != true
-                    }
+                val postsResult = postRepository.getUserPosts(userId)
+                postsResult.fold(
+                    onSuccess = { posts ->
+                        val eligiblePosts = posts.filter { post ->
+                            post.authorUid == userId && post.isDeleted != true
+                        }
 
-                    val mediaItems = mutableListOf<FeaturedMediaItem>()
-                    eligiblePosts.forEach { post ->
-                        post.mediaItems?.forEach { media ->
-                            if (media.url.isNotBlank()) {
+                        val mediaItems = mutableListOf<FeaturedMediaItem>()
+                        eligiblePosts.forEach { post ->
+                            post.mediaItems?.forEach { media ->
+                                if (media.url.isNotBlank()) {
+                                    mediaItems.add(
+                                        FeaturedMediaItem(
+                                            url = media.url,
+                                            sourcePostId = post.id,
+                                            isVideo = media.type == MediaType.VIDEO,
+                                            caption = post.postText
+                                        )
+                                    )
+                                }
+                            }
+                            if (mediaItems.none { it.sourcePostId == post.id } && !post.postImage.isNullOrBlank()) {
                                 mediaItems.add(
                                     FeaturedMediaItem(
-                                        url = media.url,
+                                        url = post.postImage!!,
                                         sourcePostId = post.id,
-                                        isVideo = media.type == MediaType.VIDEO,
+                                        isVideo = false,
                                         caption = post.postText
                                     )
                                 )
                             }
                         }
-                        if (mediaItems.none { it.sourcePostId == post.id } && !post.postImage.isNullOrBlank()) {
-                            mediaItems.add(
-                                FeaturedMediaItem(
-                                    url = post.postImage!!,
-                                    sourcePostId = post.id,
-                                    isVideo = false,
-                                    caption = post.postText
-                                )
+
+                        _uiState.update { state ->
+                            state.copy(
+                                isLoading = false,
+                                currentUserId = userId,
+                                candidatePosts = eligiblePosts,
+                                candidateMedia = mediaItems.distinctBy { it.url },
+                                error = null
                             )
                         }
+                    },
+                    onFailure = { error ->
+                        _uiState.update {
+                            it.copy(isLoading = false, error = error.message ?: "Failed to load candidate content")
+                        }
                     }
-
-                    _uiState.update { state ->
-                        state.copy(
-                            isLoading = false,
-                            currentUserId = userId,
-                            candidatePosts = eligiblePosts,
-                            candidateMedia = mediaItems.distinctBy { it.url },
-                            error = null
-                        )
-                    }
-                },
-                onFailure = { error ->
-                    _uiState.update {
-                        it.copy(isLoading = false, error = error.message ?: "Failed to load candidate content")
-                    }
-                }
-            )
+                )
+            } finally {
+                _uiState.update { if (it.isLoading) it.copy(isLoading = false) else it }
+            }
         }
     }
 
