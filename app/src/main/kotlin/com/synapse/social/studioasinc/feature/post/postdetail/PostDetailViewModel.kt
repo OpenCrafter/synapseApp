@@ -794,9 +794,16 @@ class PostDetailViewModel @Inject constructor(
         }
         viewModelScope.launch {
             _uiState.update { it.copy(isSummarizing = true, postSummary = null, summaryError = null) }
-            summarizePostUseCase(content, emptyList())
-                .onSuccess { summary -> _uiState.update { it.copy(isSummarizing = false, postSummary = summary) } }
-                .onFailure { e -> _uiState.update { it.copy(isSummarizing = false, summaryError = e.message ?: "Failed to summarize post.") } }
+            try {
+                summarizePostUseCase(content, emptyList())
+                    .onSuccess { summary -> _uiState.update { it.copy(isSummarizing = false, postSummary = summary) } }
+                    .onFailure { e -> _uiState.update { it.copy(isSummarizing = false, summaryError = e.message ?: "Failed to summarize post.") } }
+            } finally {
+                // Always reset isSummarizing even if the coroutine is cancelled before
+                // onSuccess/onFailure runs, so the summarize button is not bricked and
+                // the user can retry. Mirrors the established try/finally guard pattern.
+                _uiState.update { it.copy(isSummarizing = false) }
+            }
         }
     }
 
