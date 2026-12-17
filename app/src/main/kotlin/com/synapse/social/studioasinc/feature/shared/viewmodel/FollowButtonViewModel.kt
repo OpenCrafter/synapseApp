@@ -42,16 +42,25 @@ class FollowButtonViewModel @Inject constructor(
         this.targetUserId = targetUserId
 
         viewModelScope.launch {
-            currentUserId = authRepository.getCurrentUserId()
-            if (currentUserId != null && currentUserId != targetUserId) {
-                checkFollowStatus()
-            } else {
-                val privateResult = followService.isPrivateProfile(targetUserId)
-                if (this@FollowButtonViewModel.targetUserId == targetUserId) {
-                    _uiState.value = _uiState.value.copy(
-                        isPrivate = privateResult.getOrDefault(true),
-                        isLoading = false
-                    )
+            try {
+                currentUserId = authRepository.getCurrentUserId()
+                if (currentUserId != null && currentUserId != targetUserId) {
+                    checkFollowStatus()
+                } else {
+                    val privateResult = followService.isPrivateProfile(targetUserId)
+                    if (this@FollowButtonViewModel.targetUserId == targetUserId) {
+                        _uiState.value = _uiState.value.copy(
+                            isPrivate = privateResult.getOrDefault(true),
+                            isLoading = false
+                        )
+                    }
+                }
+            } finally {
+                // Always reset isLoading so the follow button is not stuck after coroutine
+                // cancellation (e.g. navigation away while the status check is in flight).
+                val currentState = _uiState.value
+                if (currentState.isLoading) {
+                    _uiState.value = currentState.copy(isLoading = false)
                 }
             }
         }
@@ -132,6 +141,12 @@ class FollowButtonViewModel @Inject constructor(
                 )
             } finally {
                 isOperationInProgress.set(false)
+                // Always reset isLoading so the follow button is not stuck after coroutine
+                // cancellation (e.g. navigation away while the follow operation is in flight).
+                val currentState = _uiState.value
+                if (currentState.isLoading) {
+                    _uiState.value = currentState.copy(isLoading = false)
+                }
             }
         }
     }
