@@ -75,11 +75,15 @@ class LockProfileViewModel @Inject constructor(
 
     fun loadPendingRequests() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoadingRequests = true, requestsError = null) }
-            getPendingFollowRequestsUseCase().onSuccess { requests ->
-                _uiState.update { it.copy(followRequests = requests, isLoadingRequests = false) }
-            }.onFailure { error ->
-                _uiState.update { it.copy(isLoadingRequests = false, requestsError = error.message) }
+            try {
+                _uiState.update { it.copy(isLoadingRequests = true, requestsError = null) }
+                getPendingFollowRequestsUseCase().onSuccess { requests ->
+                    _uiState.update { it.copy(followRequests = requests, isLoadingRequests = false) }
+                }.onFailure { error ->
+                    _uiState.update { it.copy(isLoadingRequests = false, requestsError = error.message) }
+                }
+            } finally {
+                _uiState.update { if (it.isLoadingRequests) it.copy(isLoadingRequests = false) else it }
             }
         }
     }
