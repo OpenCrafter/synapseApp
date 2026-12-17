@@ -136,6 +136,10 @@ class ProfileMediaViewModel @Inject constructor(
     }
 
     private fun handleAvatarCropped(uri: Uri) {
+        // Guard against duplicate concurrent avatar uploads from rapid taps: ignore a second crop
+        // while an avatar upload is already in flight, mirroring removeAvatar()/removeCover().
+        if (_uiState.value.avatarUploadState is UploadState.Uploading) return
+
         lastAvatarUri = uri
         _uiState.update { it.copy(pendingAvatarUri = uri, avatarUploadState = UploadState.Uploading()) }
 
@@ -235,6 +239,10 @@ class ProfileMediaViewModel @Inject constructor(
     }
 
     private fun handleCoverCropped(uri: Uri) {
+        // Guard against duplicate concurrent cover uploads from rapid taps: ignore a second crop
+        // while a cover upload is already in flight, mirroring removeAvatar()/removeCover().
+        if (_uiState.value.coverUploadState is UploadState.Uploading) return
+
         lastCoverUri = uri
         _uiState.update { it.copy(pendingCoverUri = uri, coverUploadState = UploadState.Uploading()) }
 
