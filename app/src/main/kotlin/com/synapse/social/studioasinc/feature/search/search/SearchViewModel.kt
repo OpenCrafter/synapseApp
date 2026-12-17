@@ -560,7 +560,7 @@ class SearchViewModel @Inject constructor(
             } finally {
                 // Always reset isReportSubmitting even if the coroutine is cancelled,
                 // otherwise the report button stays disabled permanently.
-                if (_state.value.isReportSubmitting) {
+                if (currentState.isReportSubmitting) {
                     updateState { it.copy(isReportSubmitting = false) }
                 }
             }
