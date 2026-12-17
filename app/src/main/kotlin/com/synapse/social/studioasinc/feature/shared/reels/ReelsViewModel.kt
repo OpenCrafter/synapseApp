@@ -138,6 +138,13 @@ class ReelsViewModel @Inject constructor(
                 }
             } finally {
                 isLoadMoreInFlight.set(false)
+                // Always reset isLoadMoreLoading even if the coroutine is cancelled before
+                // onSuccess/onFailure runs, so the load-more button is not bricked and the
+                // user can retry loading more reels.
+                val current = _uiState.value
+                if (current.isLoadMoreLoading) {
+                    _uiState.update { it.copy(isLoadMoreLoading = false) }
+                }
             }
         }
     }
