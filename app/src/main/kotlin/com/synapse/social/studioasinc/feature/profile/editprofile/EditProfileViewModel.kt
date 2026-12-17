@@ -52,45 +52,55 @@ class EditProfileViewModel @Inject constructor(
 
     private fun loadProfile() {
         viewModelScope.launch {
-            val userId = repository.getCurrentUserId()
-            if (userId == null) {
-                _uiState.update { it.copy(isLoading = false, error = "User not logged in") }
-                return@launch
-            }
+            _uiState.update { it.copy(isLoading = true) }
+            try {
+                val userId = repository.getCurrentUserId()
+                if (userId == null) {
+                    _uiState.update { it.copy(isLoading = false, error = "User not logged in") }
+                    return@launch
+                }
 
-            repository.getUserProfile(userId).collect { result ->
-                result.fold(
-                    onSuccess = { profile ->
-                        _uiState.update { currentState ->
-                            currentState.copy(
-                                isLoading = false,
-                                profile = profile,
-                                username = profile.username,
-                                nickname = profile.displayName ?: "",
-                                bio = profile.bio ?: "",
-                                avatarUrl = profile.avatar,
-                                coverUrl = profile.profileCoverImage,
-                                selectedGender = profile.safeGender,
-                                selectedRegion = profile.region.takeIf { it != "null" },
-                                currentCity = profile.currentCity ?: "",
-                                hometown = profile.hometown ?: "",
-                                occupation = profile.occupation ?: "",
-                                workplace = profile.workplace ?: "",
-                                education = EducationSanitizer.sanitizeEducationString(profile.educationDisplay) ?: "",
-                                pronouns = profile.pronouns ?: "",
-                                birthday = profile.birthday ?: "",
-                                relationshipStatus = profile.relationshipStatus ?: "",
-                                discordTag = profile.discordTag ?: "",
-                                githubProfile = profile.githubProfile ?: "",
-                                personalWebsite = profile.personalWebsite ?: "",
-                                publicEmail = profile.publicEmail ?: ""
-                            )
+                repository.getUserProfile(userId).collect { result ->
+                    result.fold(
+                        onSuccess = { profile ->
+                            _uiState.update { currentState ->
+                                currentState.copy(
+                                    isLoading = false,
+                                    profile = profile,
+                                    username = profile.username,
+                                    nickname = profile.displayName ?: "",
+                                    bio = profile.bio ?: "",
+                                    avatarUrl = profile.avatar,
+                                    coverUrl = profile.profileCoverImage,
+                                    selectedGender = profile.safeGender,
+                                    selectedRegion = profile.region.takeIf { it != "null" },
+                                    currentCity = profile.currentCity ?: "",
+                                    hometown = profile.hometown ?: "",
+                                    occupation = profile.occupation ?: "",
+                                    workplace = profile.workplace ?: "",
+                                    education = EducationSanitizer.sanitizeEducationString(profile.educationDisplay) ?: "",
+                                    pronouns = profile.pronouns ?: "",
+                                    birthday = profile.birthday ?: "",
+                                    relationshipStatus = profile.relationshipStatus ?: "",
+                                    discordTag = profile.discordTag ?: "",
+                                    githubProfile = profile.githubProfile ?: "",
+                                    personalWebsite = profile.personalWebsite ?: "",
+                                    publicEmail = profile.publicEmail ?: ""
+                                )
+                            }
+                        },
+                        onFailure = { error ->
+                            _uiState.update { it.copy(isLoading = false, error = error.message) }
                         }
-                    },
-                    onFailure = { error ->
-                        _uiState.update { it.copy(isLoading = false, error = error.message) }
-                    }
-                )
+                    )
+                }
+            } finally {
+                // Guarantee isLoading is reset even if viewModelScope is cancelled before
+                // completion, or if an unexpected exception is thrown, preventing a
+                // perpetual loading spinner on the Edit Profile screen.
+                if (_uiState.value.isLoading) {
+                    _uiState.update { it.copy(isLoading = false) }
+                }
             }
         }
     }
