@@ -103,6 +103,9 @@ class WhatsNewViewModel @Inject constructor(
                     }
                 )
             } finally {
+                // Guarantee loading flags are reset even if the coroutine is cancelled before
+                // completion, preventing a stuck loading indicator on the What's New screen.
+                _uiState.update { it.copy(isLoading = false, isRefreshing = false) }
                 isLoadInFlight.set(false)
             }
         }
