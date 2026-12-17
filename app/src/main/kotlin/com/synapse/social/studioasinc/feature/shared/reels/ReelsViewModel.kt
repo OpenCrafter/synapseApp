@@ -84,15 +84,22 @@ class ReelsViewModel @Inject constructor(
         viewModelScope.launch {
             currentPage = 0
             _uiState.update { it.copy(isLoading = true, isEndReached = false, error = null) }
-            val result = reelRepository.getReels(currentPage, pageSize)
-            result.onSuccess { reels ->
-                _uiState.update { it.copy(
-                    reels = reels,
-                    isLoading = false,
-                    isEndReached = reels.size < pageSize
-                ) }
-            }.onFailure { e ->
-                _uiState.update { it.copy(error = e.message, isLoading = false) }
+            try {
+                val result = reelRepository.getReels(currentPage, pageSize)
+                result.onSuccess { reels ->
+                    _uiState.update { it.copy(
+                        reels = reels,
+                        isLoading = false,
+                        isEndReached = reels.size < pageSize
+                    ) }
+                }.onFailure { e ->
+                    _uiState.update { it.copy(error = e.message, isLoading = false) }
+                }
+            } finally {
+                // Always reset isLoading so the reels feed recovers from a cancelled load
+                // and can be reloaded, even when the coroutine is cancelled before
+                // onSuccess/onFailure runs.
+                _uiState.update { it.copy(isLoading = false) }
             }
         }
     }
