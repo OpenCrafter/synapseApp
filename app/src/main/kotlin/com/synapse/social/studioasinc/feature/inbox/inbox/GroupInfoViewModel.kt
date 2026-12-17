@@ -115,39 +115,47 @@ class GroupInfoViewModel @Inject constructor(
     fun loadGroupInfo(chatId: String) {
         currentChatId = chatId
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true, errorRes = null)
-            val userId = chatRepository.getCurrentUserId()
+            try {
+                _uiState.value = _uiState.value.copy(isLoading = true, errorRes = null)
+                val userId = chatRepository.getCurrentUserId()
 
-            val infoDeferred = async { chatRepository.getChatInfo(chatId) }
-            val membersDeferred = async { chatRepository.getGroupMembers(chatId) }
-            val inviteDeferred = async { groupCreationRepository.getGroupInviteCode(chatId) }
-            val muteDeferred = async { chatRepository.getConversationMuteStatus(chatId) }
-            val requestsDeferred = async { groupCreationRepository.getPendingGroupJoinRequests(chatId) }
+                val infoDeferred = async { chatRepository.getChatInfo(chatId) }
+                val membersDeferred = async { chatRepository.getGroupMembers(chatId) }
+                val inviteDeferred = async { groupCreationRepository.getGroupInviteCode(chatId) }
+                val muteDeferred = async { chatRepository.getConversationMuteStatus(chatId) }
+                val requestsDeferred = async { groupCreationRepository.getPendingGroupJoinRequests(chatId) }
 
-            val info = infoDeferred.await().getOrNull()
-            val members = membersDeferred.await().getOrNull()?.distinctBy { it.first.uid } ?: emptyList()
-            val inviteCode = inviteDeferred.await().getOrNull()
-            val isMuted = muteDeferred.await().getOrNull() ?: false
-            val requests = requestsDeferred.await().getOrNull() ?: emptyList()
+                val info = infoDeferred.await().getOrNull()
+                val members = membersDeferred.await().getOrNull()?.distinctBy { it.first.uid } ?: emptyList()
+                val inviteCode = inviteDeferred.await().getOrNull()
+                val isMuted = muteDeferred.await().getOrNull() ?: false
+                val requests = requestsDeferred.await().getOrNull() ?: emptyList()
 
-            val createdBy = info?.createdBy
-            val isCreator = createdBy != null && createdBy == userId
-            val isAdmin = members.find { it.first.uid == userId }?.second == true || isCreator
+                val createdBy = info?.createdBy
+                val isCreator = createdBy != null && createdBy == userId
+                val isAdmin = members.find { it.first.uid == userId }?.second == true || isCreator
 
-            _uiState.value = _uiState.value.copy(
-                isLoading = false,
-                isUpdatingSettings = false,
-                groupInfo = info,
-                members = members,
-                filteredMembers = members,
-                pendingRequests = requests,
-                inviteCode = inviteCode,
-                isMuted = isMuted,
-                currentUserIsAdmin = isAdmin,
-                currentUserIsCreator = isCreator,
-                currentUserId = userId,
-                canEditGroupInfo = isAdmin || info?.allowMemberSettingsEdits == true
-            )
+                _uiState.value = _uiState.value.copy(
+                    isLoading = false,
+                    isUpdatingSettings = false,
+                    groupInfo = info,
+                    members = members,
+                    filteredMembers = members,
+                    pendingRequests = requests,
+                    inviteCode = inviteCode,
+                    isMuted = isMuted,
+                    currentUserIsAdmin = isAdmin,
+                    currentUserIsCreator = isCreator,
+                    currentUserId = userId,
+                    canEditGroupInfo = isAdmin || info?.allowMemberSettingsEdits == true
+                )
+            } finally {
+                // Always reset isLoading even if the coroutine is cancelled before
+                // completion, so the group info screen does not remain stuck loading.
+                if (_uiState.value.isLoading) {
+                    _uiState.value = _uiState.value.copy(isLoading = false)
+                }
+            }
         }
     }
 
@@ -158,24 +166,32 @@ class GroupInfoViewModel @Inject constructor(
     fun loadParticipants(chatId: String) {
         currentChatId = chatId
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true, errorRes = null)
-            val userId = chatRepository.getCurrentUserId()
-            val info = chatRepository.getChatInfo(chatId).getOrNull()
-            val members = chatRepository.getGroupMembers(chatId).getOrNull()?.distinctBy { it.first.uid } ?: emptyList()
-            val isCreator = info?.createdBy != null && info.createdBy == userId
-            val isAdmin = members.find { it.first.uid == userId }?.second == true || isCreator
+            try {
+                _uiState.value = _uiState.value.copy(isLoading = true, errorRes = null)
+                val userId = chatRepository.getCurrentUserId()
+                val info = chatRepository.getChatInfo(chatId).getOrNull()
+                val members = chatRepository.getGroupMembers(chatId).getOrNull()?.distinctBy { it.first.uid } ?: emptyList()
+                val isCreator = info?.createdBy != null && info.createdBy == userId
+                val isAdmin = members.find { it.first.uid == userId }?.second == true || isCreator
 
-            _uiState.value = _uiState.value.copy(
-                isLoading = false,
-                isUpdatingSettings = false,
-                groupInfo = info,
-                members = members,
-                filteredMembers = members,
-                currentUserIsAdmin = isAdmin,
-                currentUserIsCreator = isCreator,
-                currentUserId = userId,
-                canEditGroupInfo = isAdmin || info?.allowMemberSettingsEdits == true
-            )
+                _uiState.value = _uiState.value.copy(
+                    isLoading = false,
+                    isUpdatingSettings = false,
+                    groupInfo = info,
+                    members = members,
+                    filteredMembers = members,
+                    currentUserIsAdmin = isAdmin,
+                    currentUserIsCreator = isCreator,
+                    currentUserId = userId,
+                    canEditGroupInfo = isAdmin || info?.allowMemberSettingsEdits == true
+                )
+            } finally {
+                // Always reset isLoading even if the coroutine is cancelled before
+                // completion, so the participants screen does not remain stuck loading.
+                if (_uiState.value.isLoading) {
+                    _uiState.value = _uiState.value.copy(isLoading = false)
+                }
+            }
         }
     }
 
@@ -293,24 +309,32 @@ class GroupInfoViewModel @Inject constructor(
         // pass the guard before the flag is raised (TOCTOU).
         _uiState.value = _uiState.value.copy(isAvatarUploading = true, errorRes = null)
         viewModelScope.launch {
-            val file = copyUriToCache(uri)
-            if (file == null) {
-                _uiState.value = _uiState.value.copy(isAvatarUploading = false, errorRes = R.string.group_avatar_upload_failed)
-                return@launch
-            }
-            uploadMediaUseCase(
-                filePath = file.absolutePath,
-                mediaType = MediaType.IMAGE,
-                bucketName = GROUP_AVATAR_BUCKET,
-                requirePrivateStorage = true,
-                onProgress = { }
-            ).onSuccess { result ->
-                _uiState.value = _uiState.value.copy(isAvatarUploading = false)
-                chatRepository.updateGroupInfo(chatId, avatarUrl = result.url)
-                    .onSuccess { updated -> _uiState.value = _uiState.value.copy(groupInfo = updated, errorRes = null) }
-                    .onFailure { _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_create) }
-            }.onFailure {
-                _uiState.value = _uiState.value.copy(isAvatarUploading = false, errorRes = R.string.group_avatar_upload_failed)
+            try {
+                val file = copyUriToCache(uri)
+                if (file == null) {
+                    _uiState.value = _uiState.value.copy(isAvatarUploading = false, errorRes = R.string.group_avatar_upload_failed)
+                    return@launch
+                }
+                uploadMediaUseCase(
+                    filePath = file.absolutePath,
+                    mediaType = MediaType.IMAGE,
+                    bucketName = GROUP_AVATAR_BUCKET,
+                    requirePrivateStorage = true,
+                    onProgress = { }
+                ).onSuccess { result ->
+                    _uiState.value = _uiState.value.copy(isAvatarUploading = false)
+                    chatRepository.updateGroupInfo(chatId, avatarUrl = result.url)
+                        .onSuccess { updated -> _uiState.value = _uiState.value.copy(groupInfo = updated, errorRes = null) }
+                        .onFailure { _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_create) }
+                }.onFailure {
+                    _uiState.value = _uiState.value.copy(isAvatarUploading = false, errorRes = R.string.group_avatar_upload_failed)
+                }
+            } finally {
+                // Always reset isAvatarUploading even if the coroutine is cancelled before
+                // completion, so the avatar upload button is not bricked.
+                if (_uiState.value.isAvatarUploading) {
+                    _uiState.value = _uiState.value.copy(isAvatarUploading = false)
+                }
             }
         }
     }
@@ -498,15 +522,23 @@ class GroupInfoViewModel @Inject constructor(
         if (_uiState.value.isRevokingInvite) return
         _uiState.value = _uiState.value.copy(isRevokingInvite = true)
         viewModelScope.launch {
-            groupCreationRepository.rotateGroupInviteCode(chatId)
-                .onSuccess { code ->
-                    _uiState.value = _uiState.value.copy(inviteCode = code, errorRes = null, isRevokingInvite = false)
-                    onResult(true)
+            try {
+                groupCreationRepository.rotateGroupInviteCode(chatId)
+                    .onSuccess { code ->
+                        _uiState.value = _uiState.value.copy(inviteCode = code, errorRes = null, isRevokingInvite = false)
+                        onResult(true)
+                    }
+                    .onFailure {
+                        _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_invite, isRevokingInvite = false)
+                        onResult(false)
+                    }
+            } finally {
+                // Always reset isRevokingInvite even if the coroutine is cancelled before
+                // completion, so the rotate-invite button is not bricked.
+                if (_uiState.value.isRevokingInvite) {
+                    _uiState.value = _uiState.value.copy(isRevokingInvite = false)
                 }
-                .onFailure {
-                    _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_invite, isRevokingInvite = false)
-                    onResult(false)
-                }
+            }
         }
     }
 
@@ -542,24 +574,32 @@ class GroupInfoViewModel @Inject constructor(
     /** Loads the following list, minus current members and self, as the add-member picker source. */
     fun loadAddableContacts() {
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoadingContacts = true)
-            val userId = chatRepository.getCurrentUserId()
-            if (userId == null) {
-                _uiState.value = _uiState.value.copy(isLoadingContacts = false)
-                return@launch
-            }
-            getFollowingUseCase(userId).onSuccess { result ->
-                val memberIds = _uiState.value.members.map { it.first.uid }.toSet()
-                addableContactsCache = result.distinctBy { it.uid }
-                    .filterNot { it.uid == userId || memberIds.contains(it.uid) }
-                _uiState.value = _uiState.value.copy(
-                    isLoadingContacts = false,
-                    addableUsers = addableContactsCache,
-                    addMemberSearchQuery = "",
-                    selectedUsersToAdd = emptyList()
-                )
-            }.onFailure {
-                _uiState.value = _uiState.value.copy(isLoadingContacts = false, errorRes = R.string.group_error_member_update)
+            try {
+                _uiState.value = _uiState.value.copy(isLoadingContacts = true)
+                val userId = chatRepository.getCurrentUserId()
+                if (userId == null) {
+                    _uiState.value = _uiState.value.copy(isLoadingContacts = false)
+                    return@launch
+                }
+                getFollowingUseCase(userId).onSuccess { result ->
+                    val memberIds = _uiState.value.members.map { it.first.uid }.toSet()
+                    addableContactsCache = result.distinctBy { it.uid }
+                        .filterNot { it.uid == userId || memberIds.contains(it.uid) }
+                    _uiState.value = _uiState.value.copy(
+                        isLoadingContacts = false,
+                        addableUsers = addableContactsCache,
+                        addMemberSearchQuery = "",
+                        selectedUsersToAdd = emptyList()
+                    )
+                }.onFailure {
+                    _uiState.value = _uiState.value.copy(isLoadingContacts = false, errorRes = R.string.group_error_member_update)
+                }
+            } finally {
+                // Always reset isLoadingContacts even if the coroutine is cancelled before
+                // completion, so the add-member picker is not stuck loading.
+                if (_uiState.value.isLoadingContacts) {
+                    _uiState.value = _uiState.value.copy(isLoadingContacts = false)
+                }
             }
         }
     }
@@ -618,15 +658,23 @@ class GroupInfoViewModel @Inject constructor(
         if (_uiState.value.isAddingMembers) return
         _uiState.value = _uiState.value.copy(isAddingMembers = true, errorRes = null)
         viewModelScope.launch {
-            chatRepository.addGroupMembers(chatId, ids)
-                .onSuccess {
-                    _uiState.value = _uiState.value.copy(selectedUsersToAdd = emptyList(), errorRes = null, isAddingMembers = false)
-                    reloadMembers(chatId)
-                    onDone()
+            try {
+                chatRepository.addGroupMembers(chatId, ids)
+                    .onSuccess {
+                        _uiState.value = _uiState.value.copy(selectedUsersToAdd = emptyList(), errorRes = null, isAddingMembers = false)
+                        reloadMembers(chatId)
+                        onDone()
+                    }
+                    .onFailure {
+                        _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_member_update, isAddingMembers = false)
+                    }
+            } finally {
+                // Always reset isAddingMembers even if the coroutine is cancelled before
+                // completion, so the add-members button is not bricked.
+                if (_uiState.value.isAddingMembers) {
+                    _uiState.value = _uiState.value.copy(isAddingMembers = false)
                 }
-                .onFailure {
-                    _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_member_update, isAddingMembers = false)
-                }
+            }
         }
     }
 
