@@ -42,16 +42,28 @@ class FollowButtonViewModel @Inject constructor(
         this.targetUserId = targetUserId
 
         viewModelScope.launch {
-            currentUserId = authRepository.getCurrentUserId()
-            if (currentUserId != null && currentUserId != targetUserId) {
-                checkFollowStatus()
-            } else {
-                val privateResult = followService.isPrivateProfile(targetUserId)
+            try {
+                currentUserId = authRepository.getCurrentUserId()
+                if (currentUserId != null && currentUserId != targetUserId) {
+                    checkFollowStatus()
+                } else {
+                    val privateResult = followService.isPrivateProfile(targetUserId)
+                    if (this@FollowButtonViewModel.targetUserId == targetUserId) {
+                        _uiState.value = _uiState.value.copy(
+                            isPrivate = privateResult.getOrDefault(true),
+                            isLoading = false
+                        )
+                    }
+                }
+            } finally {
+                // Reset isLoading if this initialization is still current and hasn't already been
+                // resolved. Guards against coroutine cancellation leaving the loading flag stuck
+                // at true (e.g., ViewModel cleared during navigation before the check completes).
                 if (this@FollowButtonViewModel.targetUserId == targetUserId) {
-                    _uiState.value = _uiState.value.copy(
-                        isPrivate = privateResult.getOrDefault(true),
-                        isLoading = false
-                    )
+                    val current = _uiState.value
+                    if (current.isLoading) {
+                        _uiState.value = current.copy(isLoading = false)
+                    }
                 }
             }
         }
