@@ -73,6 +73,10 @@ class EmailVerificationViewModel @Inject constructor(
                     }
                 )
             } finally {
+                // Always reset isLoading so the resend button is not stuck
+                // showing a loading spinner if the coroutine is cancelled
+                // before onSuccess/onFailure runs.
+                _uiState.value = state.copy(isLoading = false)
                 isResending.set(false)
             }
         }
