@@ -42,16 +42,25 @@ class FollowButtonViewModel @Inject constructor(
         this.targetUserId = targetUserId
 
         viewModelScope.launch {
-            currentUserId = authRepository.getCurrentUserId()
-            if (currentUserId != null && currentUserId != targetUserId) {
-                checkFollowStatus()
-            } else {
-                val privateResult = followService.isPrivateProfile(targetUserId)
-                if (this@FollowButtonViewModel.targetUserId == targetUserId) {
-                    _uiState.value = _uiState.value.copy(
-                        isPrivate = privateResult.getOrDefault(true),
-                        isLoading = false
-                    )
+            try {
+                currentUserId = authRepository.getCurrentUserId()
+                if (currentUserId != null && currentUserId != targetUserId) {
+                    checkFollowStatus()
+                } else {
+                    val privateResult = followService.isPrivateProfile(targetUserId)
+                    if (this@FollowButtonViewModel.targetUserId == targetUserId) {
+                        _uiState.value = _uiState.value.copy(
+                            isPrivate = privateResult.getOrDefault(true),
+                            isLoading = false
+                        )
+                    }
+                }
+            } finally {
+                // Guarantee isLoading is reset even if the coroutine is cancelled before
+                // checkFollowStatus() or isPrivateProfile() completes, preventing a stuck
+                // loading state on the follow button.
+                if (_uiState.value.isLoading) {
+                    _uiState.value = _uiState.value.copy(isLoading = false)
                 }
             }
         }
@@ -132,6 +141,11 @@ class FollowButtonViewModel @Inject constructor(
                 )
             } finally {
                 isOperationInProgress.set(false)
+                // Guarantee isLoading is reset even if the coroutine is cancelled before
+                // onSuccess/onFailure runs, preventing a stuck follow button.
+                if (_uiState.value.isLoading) {
+                    _uiState.value = _uiState.value.copy(isLoading = false)
+                }
             }
         }
     }
