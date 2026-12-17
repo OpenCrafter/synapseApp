@@ -326,6 +326,10 @@ class AuthViewModel @Inject constructor(
                     }
                 )
             } finally {
+                // Always reset isLoading even if the coroutine is cancelled before
+                // onSuccess/onFailure runs, so the resend button is not bricked and
+                // the user can retry. Mirrors signInWithPasskey() in the same ViewModel.
+                _uiState.value = state.copy(isLoading = false)
                 isResendingVerification.set(false)
             }
         }
