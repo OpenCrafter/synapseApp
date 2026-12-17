@@ -66,8 +66,8 @@ class NotificationSettingsViewModel @Inject constructor(
 
     private fun loadNotificationPreferences() {
         viewModelScope.launch {
-            _isLoading.value = true
             try {
+                _isLoading.value = true
                 val userId = authRepository.getCurrentUserId()
                     ?: throw IllegalStateException("User is not authenticated")
                 val domainPrefs = notificationRepository.fetchPreferences(userId)
