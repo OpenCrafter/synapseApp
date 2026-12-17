@@ -52,33 +52,41 @@ class PhotoHistoryViewModel @Inject constructor(
 
     private fun loadHistory(type: PhotoType, onComplete: () -> Unit = {}) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null, photoType = type) }
-            val userId = repository.getCurrentUserId()
-            if (userId == null) {
-                 _uiState.update { it.copy(isLoading = false, error = "User not logged in") }
-                 onComplete()
-                 return@launch
-            }
+            try {
+                _uiState.update { it.copy(isLoading = true, error = null, photoType = type) }
+                val userId = repository.getCurrentUserId()
+                if (userId == null) {
+                     _uiState.update { it.copy(isLoading = false, error = "User not logged in") }
+                     onComplete()
+                     return@launch
+                }
 
 
-            val historyFlow = when (type) {
-                PhotoType.PROFILE -> repository.getProfileHistory(userId)
-                PhotoType.COVER -> repository.getCoverHistory(userId)
-            }
+                val historyFlow = when (type) {
+                    PhotoType.PROFILE -> repository.getProfileHistory(userId)
+                    PhotoType.COVER -> repository.getCoverHistory(userId)
+                }
 
-            historyFlow.collect { result ->
-                result.fold(
-                    onSuccess = { items ->
-                        _uiState.update { it.copy(items = items) }
-                        fetchCurrentProfile(userId, type)
-                    },
-                    onFailure = { error ->
-                        _uiState.update {
-                            it.copy(isLoading = false, error = error.message ?: "Failed to load photo history")
+                historyFlow.collect { result ->
+                    result.fold(
+                        onSuccess = { items ->
+                            _uiState.update { it.copy(items = items) }
+                            fetchCurrentProfile(userId, type)
+                        },
+                        onFailure = { error ->
+                            _uiState.update {
+                                it.copy(isLoading = false, error = error.message ?: "Failed to load photo history")
+                            }
                         }
-                    }
-                )
-                onComplete()
+                    )
+                    onComplete()
+                }
+            } finally {
+                // Always reset isLoading even if the coroutine is cancelled before onSuccess/onFailure
+                // runs, so the photo history screen is not stuck in a loading state.
+                if (_uiState.value.isLoading) {
+                    _uiState.update { it.copy(isLoading = false) }
+                }
             }
         }
     }
