@@ -534,26 +534,34 @@ class SearchViewModel @Inject constructor(
         // does not misleadingly show an old failure while the new request is in flight.
         updateState { it.copy(reportError = null, isReportSubmitting = true) }
         viewModelScope.launch {
-            reportPostUseCase(post.id, reason, null).collect { result ->
-                result.onSuccess {
-                    updateState {
-                        it.copy(
-                            isReportDialogShowing = false,
-                            reportDialogPost = null,
-                            reportSuccess = true,
-                            isReportSubmitting = false
-                        )
+            try {
+                reportPostUseCase(post.id, reason, null).collect { result ->
+                    result.onSuccess {
+                        updateState {
+                            it.copy(
+                                isReportDialogShowing = false,
+                                reportDialogPost = null,
+                                reportSuccess = true,
+                                isReportSubmitting = false
+                            )
+                        }
+                    }.onFailure { err ->
+                        // Keep the dialog open on failure so the user can see the error and retry
+                        // without re-selecting the reason. Close only on success.
+                        updateState {
+                            it.copy(
+                                isReportDialogShowing = true,
+                                reportError = err.message ?: "Failed to report post",
+                                isReportSubmitting = false
+                            )
+                        }
                     }
-                }.onFailure { err ->
-                    // Keep the dialog open on failure so the user can see the error and retry
-                    // without re-selecting the reason. Close only on success.
-                    updateState {
-                        it.copy(
-                            isReportDialogShowing = true,
-                            reportError = err.message ?: "Failed to report post",
-                            isReportSubmitting = false
-                        )
-                    }
+                }
+            } finally {
+                // Always reset isReportSubmitting even if the coroutine is cancelled,
+                // otherwise the report button stays disabled permanently.
+                if (currentState.isReportSubmitting) {
+                    updateState { it.copy(isReportSubmitting = false) }
                 }
             }
         }
