@@ -39,33 +39,39 @@ class ScheduledPostsViewModel @Inject constructor(
 
     fun loadScheduledPosts() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
-            val userId = authService.getCurrentUserId()
-            if (userId == null) {
-                _uiState.update { it.copy(isLoading = false, error = "Not authenticated") }
-                return@launch
-            }
+            try {
+                _uiState.update { it.copy(isLoading = true, error = null) }
+                val userId = authService.getCurrentUserId()
+                if (userId == null) {
+                    _uiState.update { it.copy(isLoading = false, error = "Not authenticated") }
+                    return@launch
+                }
 
-            scheduledPostRepository.getScheduledPosts(userId)
-                .onSuccess { list ->
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            posts = list.sortedBy { post -> post.scheduledAt },
-                            error = null,
-                            isOffline = false
-                        )
+                scheduledPostRepository.getScheduledPosts(userId)
+                    .onSuccess { list ->
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                posts = list.sortedBy { post -> post.scheduledAt },
+                                error = null,
+                                isOffline = false
+                            )
+                        }
                     }
-                }
-                .onFailure { error ->
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            error = error.message ?: "Failed to load scheduled posts",
-                            isOffline = error is java.io.IOException
-                        )
+                    .onFailure { error ->
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                error = error.message ?: "Failed to load scheduled posts",
+                                isOffline = error is java.io.IOException
+                            )
+                        }
                     }
-                }
+            } finally {
+                // Guarantee isLoading is reset even if the coroutine is cancelled before the
+                // load completes, preventing a stuck scheduled-posts loading spinner.
+                _uiState.update { if (it.isLoading) it.copy(isLoading = false) else it }
+            }
         }
     }
 
