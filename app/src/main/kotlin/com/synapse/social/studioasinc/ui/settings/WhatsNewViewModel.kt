@@ -103,6 +103,12 @@ class WhatsNewViewModel @Inject constructor(
                     }
                 )
             } finally {
+                // Always reset the UI loading flags so the screen is not left showing a perpetual
+                // loading spinner when the release-feed coroutine is cancelled before onSuccess /
+                // onFailure run.
+                _uiState.update {
+                    it.copy(isLoading = false, isRefreshing = false)
+                }
                 isLoadInFlight.set(false)
             }
         }
