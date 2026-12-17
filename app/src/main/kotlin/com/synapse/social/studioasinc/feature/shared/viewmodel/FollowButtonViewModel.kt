@@ -132,6 +132,9 @@ class FollowButtonViewModel @Inject constructor(
                 )
             } finally {
                 isOperationInProgress.set(false)
+                // Always reset isLoading so the follow button is not stuck in loading state
+                // when the coroutine is cancelled before onSuccess/onFailure runs.
+                _uiState.value = _uiState.value.copy(isLoading = false)
             }
         }
     }
