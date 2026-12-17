@@ -117,14 +117,17 @@ class PermissionOnboardingViewModel @Inject constructor(
         if (state.isCompleting || state.pending != null) return
         _uiState.update { it.copy(isCompleting = true) }
         viewModelScope.launch {
-            val userId = authRepository.getCurrentUserId()
-            if (userId != null) {
-                withContext(Dispatchers.IO) {
-                    store.markCompleted(userId, skipped = state.skipped)
+            try {
+                val userId = authRepository.getCurrentUserId()
+                if (userId != null) {
+                    withContext(Dispatchers.IO) {
+                        store.markCompleted(userId, skipped = state.skipped)
+                    }
                 }
+                _events.emit(PermissionOnboardingEvent.EnterMainApp)
+            } finally {
+                _uiState.update { it.copy(isCompleting = false) }
             }
-            _uiState.update { it.copy(isCompleting = false) }
-            _events.emit(PermissionOnboardingEvent.EnterMainApp)
         }
     }
 
