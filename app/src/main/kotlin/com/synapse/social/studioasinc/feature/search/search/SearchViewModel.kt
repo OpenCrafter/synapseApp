@@ -545,15 +545,17 @@ class SearchViewModel @Inject constructor(
                                 isReportSubmitting = false
                             )
                         }
-                }.onFailure { err ->
-                    // Keep the dialog open on failure so the user can see the error and retry
-                    // without re-selecting the reason. Close only on success.
-                    updateState {
-                        it.copy(
-                            isReportDialogShowing = true,
-                            reportError = err.message ?: "Failed to report post",
-                            isReportSubmitting = false
-                        )
+                    }
+                    result.onFailure { err ->
+                        // Keep the dialog open on failure so the user can see the error and retry
+                        // without re-selecting the reason. Close only on success.
+                        updateState {
+                            it.copy(
+                                isReportDialogShowing = true,
+                                reportError = err.message ?: "Failed to report post",
+                                isReportSubmitting = false
+                            )
+                        }
                     }
                 }
             } finally {
