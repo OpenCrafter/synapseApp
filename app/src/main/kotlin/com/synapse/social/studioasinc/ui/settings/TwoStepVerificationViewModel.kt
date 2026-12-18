@@ -59,6 +59,8 @@ class TwoStepVerificationViewModel @Inject constructor(
     }
 
     fun setupTwoFactor() {
+        if (_isLoading.value) return
+        _isLoading.update { true }
         _error.value = null
         viewModelScope.launch {
             if (!setupTwoFactorGuard.compareAndSet(false, true)) return@launch
