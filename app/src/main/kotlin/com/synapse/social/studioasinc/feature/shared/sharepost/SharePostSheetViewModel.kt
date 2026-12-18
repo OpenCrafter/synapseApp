@@ -130,10 +130,10 @@ class SharePostSheetViewModel @Inject constructor(
     private fun loadConversations() {
         if (_uiState.value.conversations.isNotEmpty()) return
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
             try {
-                getConversationsUseCase(forceNetwork = false)
-                    .onSuccess { list ->
+                _uiState.update { it.copy(isLoading = true) }
+                getConversationsUseCase(forceNetwork = false).fold(
+                    onSuccess = { list ->
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
@@ -142,10 +142,9 @@ class SharePostSheetViewModel @Inject constructor(
                                         compareByDescending<Conversation> { it.isPinned }
                                             .thenByDescending { it.lastMessageTime ?: "" }
                                     )
-                            )
                         }
-                    }
-                    .onFailure { throwable ->
+                    },
+                    onFailure = { throwable ->
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
@@ -153,9 +152,10 @@ class SharePostSheetViewModel @Inject constructor(
                             )
                         }
                     }
+                )
             } finally {
-                // Guarantee isLoading is reset even if the coroutine is cancelled before
-                // onSuccess/onFailure runs, preventing a stuck loading indicator.
+                // Always reset isLoading so a cancelled coroutine cannot leave the
+                // share sheet stuck in a loading state.
                 if (_uiState.value.isLoading) {
                     _uiState.update { it.copy(isLoading = false) }
                 }
