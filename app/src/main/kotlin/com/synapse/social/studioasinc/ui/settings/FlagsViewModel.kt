@@ -79,7 +79,7 @@ class FlagsViewModel @Inject constructor(
     fun setNavigationPlacement(placement: NavigationPlacement) {
         if (_isLoading.value) return
         _isLoading.value = true
-        _error.value = null
+        _combinedError.value = null
         viewModelScope.launch {
             try {
                 // Skip redundant repository write when the value is already current.
@@ -88,7 +88,7 @@ class FlagsViewModel @Inject constructor(
                 settingsRepository.setNavigationPlacement(placement)
             } catch (e: Exception) {
                 Log.e("FlagsViewModel", "Failed to update navigation placement", e)
-                _error.value = "Failed to update navigation placement"
+                _combinedError.value = "Failed to update navigation placement"
             } finally {
                 _isLoading.value = false
             }
@@ -98,7 +98,7 @@ class FlagsViewModel @Inject constructor(
     fun setMessageSuggestionEnabled(enabled: Boolean) {
         if (_isLoading.value) return
         _isLoading.value = true
-        _error.value = null
+        _combinedError.value = null
         viewModelScope.launch {
             try {
                 // Skip redundant repository write when the value is already current.
@@ -107,7 +107,7 @@ class FlagsViewModel @Inject constructor(
                 settingsRepository.setMessageSuggestionEnabled(enabled)
             } catch (e: Exception) {
                 Log.e("FlagsViewModel", "Failed to update message suggestions", e)
-                _error.value = "Failed to update message suggestions"
+                _combinedError.value = "Failed to update message suggestions"
             } finally {
                 _isLoading.value = false
             }
@@ -117,7 +117,7 @@ class FlagsViewModel @Inject constructor(
     fun setChatAvatarDisabled(disabled: Boolean) {
         if (_isLoading.value) return
         _isLoading.value = true
-        _error.value = null
+        _combinedError.value = null
         viewModelScope.launch {
             try {
                 // Skip redundant repository write when the value is already current.
@@ -126,7 +126,7 @@ class FlagsViewModel @Inject constructor(
                 settingsRepository.setChatAvatarDisabled(disabled)
             } catch (e: Exception) {
                 Log.e("FlagsViewModel", "Failed to update chat avatar setting", e)
-                _error.value = "Failed to update chat avatar setting"
+                _combinedError.value = "Failed to update chat avatar setting"
             } finally {
                 _isLoading.value = false
             }

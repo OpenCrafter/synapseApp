@@ -248,26 +248,8 @@ class StoryCreatorViewModel @Inject constructor(
                 if (_state.value.isPosting) {
                     _state.update { it.copy(isPosting = false) }
                 }
-
-                storyRepository.createStory(
-                    userId = userId,
-                    mediaUri = mediaUri,
-                    mediaType = _state.value.mediaType,
-                    privacy = _state.value.selectedPrivacy,
-                    duration = duration
-                ).onSuccess {
-                    _state.update { it.copy(isPosting = false, isPosted = true) }
-                }.onFailure { error ->
-                    _state.update {
-                        it.copy(isPosting = false, error = error.message ?: "Failed to post story")
-                    }
-                }
-            } finally {
                 // Always release the guard so the user can retry after success or failure.
                 isPostingGuard.set(false)
-                // Always reset the UI loading flag so the screen is not left stuck in a posting
-                // state if the coroutine is cancelled or an exception bypasses the callbacks.
-                _state.update { it.copy(isPosting = false) }
             }
         }
     }

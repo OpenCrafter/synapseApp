@@ -6,6 +6,7 @@ import com.synapse.social.studioasinc.domain.model.OpenSourceLicense
 import com.synapse.social.studioasinc.domain.usecase.about.GetOpenSourceLicensesUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
