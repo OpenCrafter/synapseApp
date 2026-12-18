@@ -71,6 +71,15 @@ class AuthViewModel @Inject constructor(
     // Atomic in-flight guard for password-reset requests, preventing rapid-tap duplicate reset submissions (TOCTOU).
     private val isResettingPassword = AtomicBoolean(false)
 
+    // Atomic in-flight guard for sign-in / passkey sign-in requests, preventing rapid-tap duplicate
+    // authentication requests. compareAndSet closes the TOCTOU window where two rapid taps both
+    // observe isLoading == false before either one sets the flag.
+    private val isSigningIn = AtomicBoolean(false)
+
+    // Atomic in-flight guard for password-reset requests, preventing rapid-tap duplicate reset
+    // attempts. compareAndSet closes the TOCTOU window.
+    private val isResettingPassword = AtomicBoolean(false)
+
     fun onEmailChanged(email: String) {
         val isValid = validateEmailUseCase(email) is ValidationResult.Valid
         _uiState.value = AuthInputHelper.handleEmailChanged(_uiState.value, email, isValid)
@@ -156,7 +165,7 @@ class AuthViewModel @Inject constructor(
         }
 
         // Guard against duplicate concurrent sign-in requests from rapid taps.
-        if (state.isLoading) return
+        if (!isSigningIn.compareAndSet(false, true)) return
         _uiState.value = state.copy(isLoading = true, generalError = null, isErrorDismissed = false)
 
         viewModelScope.launch {
@@ -184,7 +193,7 @@ class AuthViewModel @Inject constructor(
         val state = _uiState.value as? AuthUiState.SignIn ?: return
 
         // Guard against duplicate concurrent passkey sign-in requests from rapid taps.
-        if (state.isLoading) return
+        if (!isSigningIn.compareAndSet(false, true)) return
         _uiState.value = state.copy(isLoading = true, generalError = null, isErrorDismissed = false)
 
         viewModelScope.launch {
@@ -203,7 +212,6 @@ class AuthViewModel @Inject constructor(
                     }
                 )
             } finally {
-                _uiState.value = state.copy(isLoading = false)
                 isSigningIn.set(false)
             }
         }
@@ -594,12 +602,6 @@ class AuthViewModel @Inject constructor(
                     }
                 )
             } finally {
-                // Always reset isLoading so a cancelled coroutine cannot leave the
-                // reset-password screen stuck in a loading state.
-                val current = _uiState.value
-                if (current is AuthUiState.ResetPassword && current.isLoading) {
-                    _uiState.value = current.copy(isLoading = false)
-                }
                 isResettingPassword.set(false)
             }
         }

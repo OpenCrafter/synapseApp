@@ -142,7 +142,6 @@ class ChatAiDelegate(
         val job = viewModelScope.launch {
             try {
                 _isSummarizingMessage.value = true
-
                 summarizeMessageUseCase(content, chatIdProvider())
                     .onSuccess { _messageSummary.value = it }
                     .onFailure { _messageSummary.value = "Failed to summarize: ${it.message}" }
