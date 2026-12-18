@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
-import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.flow.first
 
 sealed class AutoDownloadRuleStatus {
     object Idle : AutoDownloadRuleStatus()
@@ -49,15 +49,6 @@ class StorageDataViewModel(
     val autoDownloadRuleStatus: StateFlow<AutoDownloadRuleStatus> = _autoDownloadRuleStatus.asStateFlow()
 
     private val _cacheClearedMessage = MutableStateFlow<String?>(null)
-
-    // Per-method atomic in-flight guards for storage settings writes. compareAndSet provides an
-    // atomic check-and-set so two rapid-tap callers cannot both pass the guard and launch duplicate
-    // repository coroutines. Reset with .set(false) in finally blocks (sufficient for success,
-    // failure, and cancellation paths — no invokeOnCompletion reset needed).
-    private val mediaUploadQualityGuard = AtomicBoolean(false)
-    private val useLessDataCallsGuard = AtomicBoolean(false)
-    private val autoDownloadRuleGuard = AtomicBoolean(false)
-    private val clearingCacheGuard = AtomicBoolean(false)
 
     // Reference-counted loading state shared by setMediaUploadQuality and setUseLessDataCalls,
     // which both write to the same _isLoading flow. The count only reaches zero (and clears
@@ -118,8 +109,6 @@ class StorageDataViewModel(
                 setMediaUploadQualityGuard.set(false)
             }
         }
-        // Ensure the guard is released even if the coroutine is cancelled before its body runs.
-        job.invokeOnCompletion { mediaUploadQualityGuard.set(false) }
     }
 
     fun openMediaQualitySheet() {
@@ -155,8 +144,6 @@ class StorageDataViewModel(
                 setUseLessDataCallsGuard.set(false)
             }
         }
-        // Ensure the guard is released even if the coroutine is cancelled before its body runs.
-        job.invokeOnCompletion { useLessDataCallsGuard.set(false) }
     }
 
     // Atomic in-flight guard for auto-download-rule writes, preventing rapid-tap duplicate requests (TOCTOU).
@@ -184,8 +171,6 @@ class StorageDataViewModel(
                 setAutoDownloadRuleGuard.set(false)
             }
         }
-        // Ensure the guard is released even if the coroutine is cancelled before its body runs.
-        job.invokeOnCompletion { setAutoDownloadRuleGuard.set(false) }
     }
 
     fun clearAutoDownloadRuleStatus() {
