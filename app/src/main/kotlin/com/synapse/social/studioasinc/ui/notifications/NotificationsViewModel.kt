@@ -61,8 +61,8 @@ class NotificationsViewModel @Inject constructor(
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
-
-            getNotificationsUseCase().collect { result ->
+            try {
+                getNotificationsUseCase().collect { result ->
                 result.onSuccess { notifications ->
                     val filteredNotifications = notifications.filter { isEligibleNotification(it) }
                     val uiNotifications = filteredNotifications.map { mapDomainToUi(it) }
@@ -82,6 +82,13 @@ class NotificationsViewModel @Inject constructor(
                         else -> UiText.StringResource(R.string.error_unknown)
                     }
                     _uiState.update { it.copy(isLoading = false, error = uiError) }
+                }
+            }
+            } finally {
+                // Guarantee isLoading is reset even if the coroutine is cancelled before
+                // onSuccess/onFailure runs, preventing a stuck loading indicator.
+                if (_uiState.value.isLoading) {
+                    _uiState.update { it.copy(isLoading = false) }
                 }
             }
         }
