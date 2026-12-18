@@ -90,6 +90,7 @@ class FeaturedContentViewModel @Inject constructor(
                         it.copy(isLoading = false, error = error.message ?: "Failed to load candidate content")
                     }
                 }
+            )
             } finally {
                 // Guarantee isLoading is reset even if the coroutine is cancelled before
                 // onSuccess/onFailure runs, preventing a stuck loading indicator.
