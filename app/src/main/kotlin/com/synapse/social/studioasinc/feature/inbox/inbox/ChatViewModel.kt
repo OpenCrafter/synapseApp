@@ -1444,31 +1444,43 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
         if (_folderAssignmentSaveStatus.value == FolderAssignmentSaveStatus.Saving) return
         _folderAssignmentSaveStatus.value = FolderAssignmentSaveStatus.Saving
         viewModelScope.launch {
-            val updated = chatFolders.value.map { folder ->
-                if (folder.id == folderId) {
-                    folder.copy(
-                        includedChatIds = (folder.includedChatIds + chatId).distinct(),
-                        excludedChatIds = folder.excludedChatIds - chatId
-                    )
-                } else {
-                    // Only a folder the chat actually belonged to records the exclusion: writing
-                    // it into folders the chat was never in leaves noise in every other folder.
-                    val wasIncluded = chatId in folder.includedChatIds
-                    folder.copy(
-                        includedChatIds = folder.includedChatIds - chatId,
-                        excludedChatIds = if (wasIncluded) {
-                            (folder.excludedChatIds + chatId).distinct()
-                        } else {
-                            folder.excludedChatIds
-                        }
-                    )
+            try {
+                val updated = chatFolders.value.map { folder ->
+                    if (folder.id == folderId) {
+                        folder.copy(
+                            includedChatIds = (folder.includedChatIds + chatId).distinct(),
+                            excludedChatIds = folder.excludedChatIds - chatId
+                        )
+                    } else {
+                        // Only a folder the chat actually belonged to records the exclusion: writing
+                        // it into folders the chat was never in leaves noise in every other folder.
+                        val wasIncluded = chatId in folder.includedChatIds
+                        folder.copy(
+                            includedChatIds = folder.includedChatIds - chatId,
+                            excludedChatIds = if (wasIncluded) {
+                                (folder.excludedChatIds + chatId).distinct()
+                            } else {
+                                folder.excludedChatIds
+                            }
+                        )
+                    }
                 }
-            }
-            val success = persistChatFolders(updated)
-            _folderAssignmentSaveStatus.value = if (success) {
-                FolderAssignmentSaveStatus.Success
-            } else {
-                FolderAssignmentSaveStatus.Failure
+                val success = persistChatFolders(updated)
+                _folderAssignmentSaveStatus.value = if (success) {
+                    FolderAssignmentSaveStatus.Success
+                } else {
+                    FolderAssignmentSaveStatus.Failure
+                }
+            } finally {
+                // Always release the folder-assignment flag so the user can retry after
+                // success, failure, or coroutine cancellation (e.g. navigation away,
+                // ViewModel cleared). Without this, a cancelled coroutine leaves the flag
+                // at Saving permanently, blocking all future folder assignments for this
+                // chat until app restart. Matches the established convention used by
+                // LockProfileViewModel.save, ChatViewModel.exportChat, and other ViewModels.
+                if (_folderAssignmentSaveStatus.value == FolderAssignmentSaveStatus.Saving) {
+                    _folderAssignmentSaveStatus.value = FolderAssignmentSaveStatus.Idle
+                }
             }
         }
     }
