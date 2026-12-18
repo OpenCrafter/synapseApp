@@ -150,6 +150,10 @@ class LockProfileViewModel @Inject constructor(
                     }
                 }
             } finally {
+                // Always release the loading flag so the user can retry after success,
+                // failure, or coroutine cancellation. Matches the established convention
+                // used by WorkEducationViewModel, InterestsSkillsViewModel, etc.
+                _uiState.update { if (it.isLoading) it.copy(isLoading = false) else it }
                 saveGuard.set(false)
             }
         }
