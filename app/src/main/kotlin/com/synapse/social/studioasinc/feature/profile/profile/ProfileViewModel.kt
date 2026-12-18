@@ -174,9 +174,9 @@ class ProfileViewModel @Inject constructor(
     private var contentJob: Job? = null
     private var storyJob: Job? = null
     private val isFollowOperationInProgress = AtomicBoolean(false)
-    // Atomic in-flight guard for photo removal so rapid taps cannot launch
-    // concurrent remove-profile-photo/remove-cover-photo requests.
-    private val removePhotoGuard = AtomicBoolean(false)
+    // Atomic in-flight guard for reportUser(): closes the TOCTOU window where two rapid taps both
+    // observe reportUserLoading == false before the coroutine sets it, firing duplicate report requests.
+    private val reportUserGuard = AtomicBoolean(false)
 
     init {
         viewModelScope.launch {
@@ -819,20 +819,21 @@ class ProfileViewModel @Inject constructor(
     fun reportUser(reportedUserId: String, reason: String) {
         // Guard against duplicate concurrent report requests from rapid taps.
         if (_state.value.reportUserLoading) return
-        // Mark busy synchronously before launching to prevent TOCTOU race: a rapid second
-        // tap could otherwise pass the guard before the flag is raised.
-        _state.update { it.copy(reportUserLoading = true, reportUserSuccess = false, reportUserError = null) }
+        if (!reportUserGuard.compareAndSet(false, true)) return
         viewModelScope.launch {
-            reportUserUseCase(_state.value.currentUserId, reportedUserId, reason).collect { result ->
-                if (result.isSuccess) {
-                    _state.update { it.copy(reportUserLoading = false, reportUserSuccess = true) }
-                } else {
-                    _state.update {
-                        it.copy(reportUserLoading = false, reportUserError = result.exceptionOrNull()?.message ?: "Failed to report user")
+            _state.update { it.copy(reportUserLoading = true, reportUserSuccess = false, reportUserError = null) }
+            try {
+                reportUserUseCase(_state.value.currentUserId, reportedUserId, reason).collect { result ->
+                    if (result.isSuccess) {
+                        _state.update { it.copy(reportUserLoading = false, reportUserSuccess = true) }
+                    } else {
+                        _state.update {
+                            it.copy(reportUserLoading = false, reportUserError = result.exceptionOrNull()?.message ?: "Failed to report user")
+                        }
                     }
                 }
             } finally {
-                _state.update { it.copy(reportUserLoading = false) }
+                reportUserGuard.set(false)
             }
         }
     }

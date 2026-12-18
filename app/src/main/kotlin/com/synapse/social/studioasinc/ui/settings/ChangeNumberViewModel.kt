@@ -33,8 +33,10 @@ class ChangeNumberViewModel @Inject constructor(
     private val _isSuccess = MutableStateFlow(false)
     val isSuccess: StateFlow<Boolean> = _isSuccess.asStateFlow()
 
-    /** Guards updatePhoneNumber() against rapid-tap duplicate requests (TOCTOU on _isLoading). */
-    private val isUpdating = AtomicBoolean(false)
+    // Atomic in-flight guard for updatePhoneNumber(): closes the TOCTOU window where two rapid taps
+    // both observe _isLoading == false before the flag is raised, and guarantees the guard is always
+    // released (even on coroutine cancellation) so it never sticks permanently.
+    private val updatePhoneNumberGuard = AtomicBoolean(false)
 
     fun updatePhoneNumberInput(input: String) {
         _phoneNumber.value = input
@@ -55,10 +57,8 @@ class ChangeNumberViewModel @Inject constructor(
             _error.value = "Phone number is too short"
             return
         }
-        // Atomic in-flight guard: close the TOCTOU window where two rapid taps both see
-        // _isLoading == false before either sets it to true, firing duplicate update requests.
-        if (!isUpdating.compareAndSet(false, true)) return
-
+        if (_isLoading.value) return
+        if (!updatePhoneNumberGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         _error.value = null
         _isSuccess.value = false
@@ -74,7 +74,7 @@ class ChangeNumberViewModel @Inject constructor(
                 }
             } finally {
                 _isLoading.value = false
-                isUpdating.set(false)
+                updatePhoneNumberGuard.set(false)
             }
         }
     }
