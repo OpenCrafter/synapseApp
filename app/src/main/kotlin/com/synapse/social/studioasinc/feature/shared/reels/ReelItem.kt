@@ -133,7 +133,10 @@ fun ReelItem(
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     },
                     onTap = {
-                        onToggleMute()
+                        if (isActive && isResumed) {
+                            if (videoState.isPlaying) videoViewModel.pause()
+                            else videoViewModel.play()
+                        }
                         showControls = true
                     },
                     onPress = {
@@ -328,7 +331,9 @@ private fun ReelCenterControls(
             ) {
                 Icon(
                     imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    contentDescription = if (isPlaying) "Pause" else "Play",
+                    contentDescription = stringResource(
+                        if (isPlaying) R.string.cd_pause_video else R.string.cd_play_video
+                    ),
                     tint = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.size(Sizes.IconGiant)
                 )
@@ -352,7 +357,9 @@ private fun ReelMuteControl(
         ) {
             Icon(
                 imageVector = if (isMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-                contentDescription = "Mute toggle",
+                contentDescription = stringResource(
+                    if (isMuted) R.string.cd_unmute_video else R.string.cd_mute_video
+                ),
                 tint = MaterialTheme.colorScheme.onPrimary
             )
         }
