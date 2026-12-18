@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.synapse.social.studioasinc.data.local.database.settings.SettingsConstants
 import com.synapse.social.studioasinc.data.repository.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -13,6 +14,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 
 @HiltViewModel
@@ -48,11 +52,29 @@ class FlagsViewModel @Inject constructor(
             initialValue = SettingsConstants.DEFAULT_CHAT_MESSAGE_PAGINATION_LIMIT
         )
 
+    private val _inFlightCount = AtomicInteger(0)
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
-    private val _error = MutableStateFlow<String?>(null)
-    val error: StateFlow<String?> = _error.asStateFlow()
+    private val _navigationPlacementError = MutableStateFlow<String?>(null)
+    private val _messageSuggestionError = MutableStateFlow<String?>(null)
+    private val _chatAvatarDisabledError = MutableStateFlow<String?>(null)
+    private val _chatMessagePaginationLimitError = MutableStateFlow<String?>(null)
+
+    // Combined error exposed to the UI for snackbar display. Set by any failing setter;
+    // cleared only by clearError() so one setter's failure is not erased by another's start.
+    private val _combinedError = MutableStateFlow<String?>(null)
+    val error: StateFlow<String?> = _combinedError.asStateFlow()
+
+    private val _pendingNavigationPlacement = AtomicReference<NavigationPlacement?>(null)
+    private val _pendingMessageSuggestion = AtomicReference<Boolean?>(null)
+    private val _pendingChatAvatarDisabled = AtomicReference<Boolean?>(null)
+    private val _pendingChatMessagePaginationLimit = AtomicReference<Int?>(null)
+
+    private val navigationPlacementGuard = AtomicBoolean(false)
+    private val messageSuggestionGuard = AtomicBoolean(false)
+    private val chatAvatarDisabledGuard = AtomicBoolean(false)
+    private val chatMessagePaginationLimitGuard = AtomicBoolean(false)
 
     fun setNavigationPlacement(placement: NavigationPlacement) {
         if (_isLoading.value) return
@@ -112,25 +134,58 @@ class FlagsViewModel @Inject constructor(
     }
 
     fun setChatMessagePaginationLimit(limit: Int) {
-        if (_isLoading.value) return
-        _isLoading.value = true
-        _error.value = null
+        if (_chatMessagePaginationLimitError.value == null && chatMessagePaginationLimit.value == limit) return
+        _pendingChatMessagePaginationLimit.set(limit)
+        runGuarded(
+            guard = chatMessagePaginationLimitGuard,
+            pending = _pendingChatMessagePaginationLimit,
+            retry = ::setChatMessagePaginationLimit,
+            error = _chatMessagePaginationLimitError,
+            tag = "FlagsViewModel",
+            errorMsg = "Failed to update message pagination limit"
+        ) {
+            settingsRepository.setChatMessagePaginationLimit(limit)
+        }
+    }
+
+    private fun <T> runGuarded(
+        guard: AtomicBoolean,
+        pending: AtomicReference<T?>,
+        retry: (T) -> Unit,
+        error: MutableStateFlow<String?>,
+        tag: String,
+        errorMsg: String,
+        action: suspend () -> Unit
+    ) {
         viewModelScope.launch {
+            val acquired = guard.compareAndSet(false, true)
+            if (!acquired) {
+                pending.getAndSet(null)?.let { retry(it) }
+                return@launch
+            }
             try {
                 // Skip redundant repository write when the value is already current.
                 val current = settingsRepository.chatMessagePaginationLimit.first()
                 if (current == limit) return@launch
                 settingsRepository.setChatMessagePaginationLimit(limit)
             } catch (e: Exception) {
-                Log.e("FlagsViewModel", "Failed to update message pagination limit", e)
-                _error.value = "Failed to update message pagination limit"
+                Log.e(tag, errorMsg, e)
+                error.value = errorMsg
+                _combinedError.value = errorMsg
             } finally {
-                _isLoading.value = false
+                guard.set(false)
+                if (_inFlightCount.decrementAndGet() == 0) {
+                    _isLoading.value = false
+                }
             }
         }
     }
 
     fun clearError() {
-        _error.value = null
+        _navigationPlacementError.value = null
+        _messageSuggestionError.value = null
+        _chatAvatarDisabledError.value = null
+        _chatMessagePaginationLimitError.value = null
+        _combinedError.value = null
     }
 }

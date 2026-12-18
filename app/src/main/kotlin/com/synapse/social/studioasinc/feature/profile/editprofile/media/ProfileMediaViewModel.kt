@@ -174,6 +174,9 @@ class ProfileMediaViewModel @Inject constructor(
                     }
                 )
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                _uiState.update {
+                    it.copy(avatarUploadState = UploadState.Idle, pendingAvatarUri = null)
+                }
                 throw cancelled
             } catch (e: Exception) {
                 _uiState.update {
@@ -291,6 +294,9 @@ class ProfileMediaViewModel @Inject constructor(
                     }
                 )
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                _uiState.update {
+                    it.copy(coverUploadState = UploadState.Idle, pendingCoverUri = null)
+                }
                 throw cancelled
             } catch (e: Exception) {
                 _uiState.update {

@@ -25,6 +25,9 @@ class AppearanceViewModel @Inject constructor(
     private val _appearanceSettings = MutableStateFlow(AppearanceSettings())
     val appearanceSettings: StateFlow<AppearanceSettings> = _appearanceSettings.asStateFlow()
 
+    @Volatile
+    private var settingsLoaded = false
+
     private val _selectedFontDisplayName = MutableStateFlow("Product Sans")
     val selectedFontDisplayName: StateFlow<String> = _selectedFontDisplayName.asStateFlow()
 
@@ -42,6 +45,12 @@ class AppearanceViewModel @Inject constructor(
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
 
+    // Atomic in-flight guard for appearance settings writes. Per-method guard so independent
+    // appearance operations (theme mode, dynamic color, font scale, post view style) are never
+    // blocked by each other, and each guard is released in finally even if the coroutine is
+    // cancelled before the body runs.
+    private val isLoadingGuard = AtomicBoolean(false)
+
     val isDynamicColorSupported: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
     init {
@@ -53,6 +62,7 @@ class AppearanceViewModel @Inject constructor(
             try {
                 settingsRepository.appearanceSettings.collect { settings ->
                     _appearanceSettings.value = settings
+                    settingsLoaded = true
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -81,7 +91,9 @@ class AppearanceViewModel @Inject constructor(
         // and no error is pending (so a failed write can always be retried).
         if (_error.value == null && _appearanceSettings.value.themeMode == mode) return
         // Guard against duplicate concurrent theme-mode writes from rapid taps.
-        if (_isLoading.value) return
+        // Atomic compare-and-set closes the TOCTOU window where two rapid taps both observe
+        // _isLoading == false before either one sets the flag.
+        if (!isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         _error.value = null
         viewModelScope.launch {
@@ -98,6 +110,7 @@ class AppearanceViewModel @Inject constructor(
             } finally {
                 themeModeGuard.set(false)
                 _isLoading.value = false
+                isLoadingGuard.set(false)
             }
         }
     }
@@ -148,6 +161,7 @@ class AppearanceViewModel @Inject constructor(
             } finally {
                 dynamicColorGuard.set(false)
                 _isLoading.value = false
+                isLoadingGuard.set(false)
             }
         }
     }
@@ -175,6 +189,7 @@ class AppearanceViewModel @Inject constructor(
             } finally {
                 fontScaleGuard.set(false)
                 _isLoading.value = false
+                isLoadingGuard.set(false)
             }
         }
     }
@@ -201,7 +216,9 @@ class AppearanceViewModel @Inject constructor(
         // and no error is pending (so a failed write can always be retried).
         if (_error.value == null && _appearanceSettings.value.postViewStyle == style) return
         // Guard against duplicate concurrent post-view-style writes from rapid taps.
-        if (_isLoading.value) return
+        // Atomic compare-and-set closes the TOCTOU window where two rapid taps both observe
+        // _isLoading == false before either one sets the flag.
+        if (!isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         _error.value = null
         viewModelScope.launch {
@@ -216,6 +233,7 @@ class AppearanceViewModel @Inject constructor(
             } finally {
                 postViewStyleGuard.set(false)
                 _isLoading.value = false
+                isLoadingGuard.set(false)
             }
         }
     }

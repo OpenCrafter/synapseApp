@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
+import java.util.concurrent.atomic.AtomicBoolean
 
 sealed class AutoDownloadRuleStatus {
     object Idle : AutoDownloadRuleStatus()
@@ -35,6 +36,11 @@ class StorageDataViewModel(
     val isSavingAutoDownloadRule: StateFlow<Boolean> = _isSavingAutoDownloadRule.asStateFlow()
 
     private val _isClearingCache = MutableStateFlow(false)
+
+    // Per-method atomic in-flight guards to prevent TOCTOU races from rapid taps.
+    private val mediaUploadQualityGuard = AtomicBoolean(false)
+    private val useLessDataCallsGuard = AtomicBoolean(false)
+    private val setAutoDownloadRuleGuard = AtomicBoolean(false)
 
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
@@ -105,6 +111,8 @@ class StorageDataViewModel(
                 mediaUploadQualityGuard.set(false)
             }
         }
+        // Ensure the guard is released even if the coroutine is cancelled before its body runs.
+        job.invokeOnCompletion { mediaUploadQualityGuard.set(false) }
     }
 
     fun openMediaQualitySheet() {
@@ -133,6 +141,8 @@ class StorageDataViewModel(
                 useLessDataCallsGuard.set(false)
             }
         }
+        // Ensure the guard is released even if the coroutine is cancelled before its body runs.
+        job.invokeOnCompletion { useLessDataCallsGuard.set(false) }
     }
 
     fun setAutoDownloadRule(networkType: String, mediaTypes: Set<MediaType>) {
@@ -140,7 +150,7 @@ class StorageDataViewModel(
         // atomic check-and-set so two rapid taps cannot both pass the guard.
         if (!autoDownloadRuleGuard.compareAndSet(false, true)) return
         _autoDownloadRuleStatus.value = AutoDownloadRuleStatus.Saving
-        viewModelScope.launch {
+        val job = viewModelScope.launch {
             try {
                 settingsRepository.setAutoDownloadRule(networkType, mediaTypes)
                 _autoDownloadRuleStatus.value = AutoDownloadRuleStatus.Success(networkType)
@@ -155,8 +165,11 @@ class StorageDataViewModel(
                 if (_autoDownloadRuleStatus.value is AutoDownloadRuleStatus.Saving) {
                     _autoDownloadRuleStatus.value = AutoDownloadRuleStatus.Idle
                 }
+                setAutoDownloadRuleGuard.set(false)
             }
         }
+        // Ensure the guard is released even if the coroutine is cancelled before its body runs.
+        job.invokeOnCompletion { setAutoDownloadRuleGuard.set(false) }
     }
 
     fun clearAutoDownloadRuleStatus() {

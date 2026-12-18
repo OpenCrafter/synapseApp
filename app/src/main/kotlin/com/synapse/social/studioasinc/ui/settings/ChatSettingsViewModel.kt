@@ -11,6 +11,7 @@ import com.synapse.social.studioasinc.shared.domain.usecase.settings.ObserveChat
 import com.synapse.social.studioasinc.shared.domain.usecase.settings.SyncChatSettingsUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import com.synapse.social.studioasinc.shared.domain.model.settings.ThemeMode
+import kotlin.math.abs
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -134,6 +135,9 @@ class ChatSettingsViewModel @Inject constructor(
         )
 
     fun updateChatFontScale(scale: Float) {
+        // Skip redundant repository write when the font scale is already applied.
+        // Use epsilon comparison for Float to avoid slider/serialization rounding mismatches.
+        if (_error.value == null && abs(chatFontScale.value - scale) < 1e-6f) return
         if (_isUpdatingFontScale.value) return
         // Skip redundant repository write when the font scale is already current.
         if (chatFontScale.value == scale) return
@@ -156,6 +160,8 @@ class ChatSettingsViewModel @Inject constructor(
     }
 
     fun updateChatMessageCornerRadius(radius: Int) {
+        // Skip redundant repository write when the corner radius is already applied.
+        if (_error.value == null && chatMessageCornerRadius.value == radius) return
         if (_isUpdatingMessageCornerRadius.value) return
         // Skip redundant repository write when the corner radius is already current.
         if (chatMessageCornerRadius.value == radius) return
@@ -178,6 +184,8 @@ class ChatSettingsViewModel @Inject constructor(
     }
 
     fun updateChatThemePreset(preset: ChatThemePreset) {
+        // Skip redundant repository write when the theme preset is already applied.
+        if (_error.value == null && chatThemePreset.value == preset) return
         if (_isUpdatingThemePreset.value) return
         // Skip redundant repository write when the theme preset is already current.
         if (chatThemePreset.value == preset) return
@@ -200,6 +208,8 @@ class ChatSettingsViewModel @Inject constructor(
     }
 
     fun updateChatWallpaperType(type: WallpaperType) {
+        // Skip redundant repository write when the wallpaper type is already applied.
+        if (_error.value == null && chatWallpaperType.value == type) return
         if (_isUpdatingWallpaperType.value) return
         // Skip redundant repository write when the wallpaper type is already current.
         if (chatWallpaperType.value == type) return
@@ -223,6 +233,8 @@ class ChatSettingsViewModel @Inject constructor(
 
 
     fun updateChatWallpaperValue(value: String?) {
+        // Skip redundant repository write when the wallpaper value is already applied.
+        if (_error.value == null && chatWallpaperValue.value == value) return
         if (_isUpdatingWallpaperValue.value) return
         // Skip redundant repository write when the wallpaper value is already current.
         if (chatWallpaperValue.value == value) return
@@ -245,6 +257,9 @@ class ChatSettingsViewModel @Inject constructor(
     }
 
     fun updateChatWallpaperBlur(blur: Float) {
+        // Skip redundant repository write when the wallpaper blur is already applied.
+        // Use epsilon comparison for Float to avoid slider rounding mismatches.
+        if (_error.value == null && abs(chatWallpaperBlur.value - blur) < 1e-6f) return
         if (_isUpdatingWallpaperBlur.value) return
         // Skip redundant repository write when the wallpaper blur is already current.
         if (chatWallpaperBlur.value == blur) return
@@ -267,6 +282,8 @@ class ChatSettingsViewModel @Inject constructor(
     }
 
     fun updateChatListLayout(layout: ChatListLayout) {
+        // Skip redundant repository write when the list layout is already applied.
+        if (_error.value == null && chatListLayout.value == layout) return
         if (_isUpdatingListLayout.value) return
         // Skip redundant repository write when the list layout is already current.
         if (chatListLayout.value == layout) return
@@ -289,6 +306,8 @@ class ChatSettingsViewModel @Inject constructor(
     }
 
     fun updateChatSwipeGesture(gesture: ChatSwipeGesture) {
+        // Skip redundant repository write when the swipe gesture is already applied.
+        if (_error.value == null && chatSwipeGesture.value == gesture) return
         if (_isUpdatingSwipeGesture.value) return
         // Skip redundant repository write when the swipe gesture is already current.
         if (chatSwipeGesture.value == gesture) return
@@ -311,6 +330,8 @@ class ChatSettingsViewModel @Inject constructor(
     }
 
     fun updateThemeMode(mode: ThemeMode) {
+        // Skip redundant repository write when the theme mode is already applied.
+        if (_error.value == null && themeMode.value == mode) return
         if (_isUpdatingThemeMode.value) return
         // Skip redundant repository write when the theme mode is already current.
         if (themeMode.value == mode) return
@@ -318,7 +339,11 @@ class ChatSettingsViewModel @Inject constructor(
         viewModelScope.launch {
             _error.value = null
             try {
-                observeChatSettingsUseCase.updateThemeMode(mode)
+                val result = syncChatSettingsUseCase.updateThemeMode(mode)
+                result.onFailure { error ->
+                    _error.value = "Failed to update theme mode"
+                    Log.e("ChatSettingsViewModel", "updateThemeMode failed", error)
+                }
             } catch (e: Exception) {
                 _error.value = "Failed to update theme mode"
                 Log.e("ChatSettingsViewModel", "updateThemeMode failed", e)

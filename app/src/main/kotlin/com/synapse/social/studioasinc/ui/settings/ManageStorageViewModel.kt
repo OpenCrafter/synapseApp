@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.synapse.social.studioasinc.data.repository.SettingsRepository
 import com.synapse.social.studioasinc.core.util.MediaCache
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -52,6 +53,18 @@ class ManageStorageViewModel @Inject constructor(
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
 
+    private var _repositorySynced = false
+
+    // Per-method atomic in-flight guards preventing rapid-tap duplicate storage operations.
+    private val clearEntireCacheGuard = AtomicBoolean(false)
+    private val deleteLargeFileGuard = AtomicBoolean(false)
+    private val setKeepMediaDaysGuard = AtomicBoolean(false)
+    private val setMaxCacheSizeGBGuard = AtomicBoolean(false)
+
+    // AtomicInteger counter tracks in-flight operations across all storage methods so the
+    // loading state is only cleared when the last concurrent operation completes.
+    private val _inFlightCount = AtomicInteger(0)
+
     fun clearError() {
         _error.value = null
     }
@@ -59,10 +72,10 @@ class ManageStorageViewModel @Inject constructor(
     init {
         loadData()
         settingsRepository.keepMediaDays
-            .onEach { _keepMediaDays.value = it }
+            .onEach { _keepMediaDays.value = it; _repositorySynced = true }
             .launchIn(viewModelScope)
         settingsRepository.maxCacheSizeGB
-            .onEach { _maxCacheSizeGB.value = it }
+            .onEach { _maxCacheSizeGB.value = it; _repositorySynced = true }
             .launchIn(viewModelScope)
     }
 
@@ -95,6 +108,8 @@ class ManageStorageViewModel @Inject constructor(
                 settingsRepository.clearCache()
                 mediaCache.clear()
                 refreshStorageData()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 android.util.Log.e("ManageStorageViewModel", "Error clearing cache", e)
                 _error.value = e.message ?: "Failed to clear cache"
@@ -111,17 +126,18 @@ class ManageStorageViewModel @Inject constructor(
             try {
                 _isLoading.value = true
                 withContext(Dispatchers.IO) {
-                    // Delete using direct File and clear from MediaCache if it matches
                     val file = File(fileId)
                     if (file.exists()) {
                         if (file.delete()) {
-                            mediaCache.remove(fileId) // Keep cache in sync
+                            mediaCache.remove(fileId)
                             withContext(Dispatchers.Main) {
                                 refreshStorageData()
                             }
                         }
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 android.util.Log.e("ManageStorageViewModel", "Error deleting large file", e)
                 _error.value = e.message ?: "Failed to delete file"

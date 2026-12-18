@@ -108,6 +108,10 @@ class NotificationSettingsViewModel @Inject constructor(
         if (!isSoundEffectsBusy.compareAndSet(false, true)) return
         viewModelScope.launch {
             try {
+                // Same-value early return: skip redundant DataStore write when value is already current.
+                // Checked after acquiring the busy lock so a rapid A→B→A sequence does not
+                // observe a stale StateFlow value and silently drop the second write.
+                if (soundPreferences.value.masterEnabled == enabled) return@launch
                 soundSettingsRepository.setMasterEnabled(enabled)
             } catch (e: CancellationException) {
                 throw e
@@ -125,6 +129,8 @@ class NotificationSettingsViewModel @Inject constructor(
         if (!isMessageTonesBusy.compareAndSet(false, true)) return
         viewModelScope.launch {
             try {
+                // Same-value early return: skip redundant DataStore write when value is already current.
+                if (soundPreferences.value.messageTonesEnabled == enabled) return@launch
                 soundSettingsRepository.setMessageTonesEnabled(enabled)
             } catch (e: CancellationException) {
                 throw e
@@ -142,6 +148,8 @@ class NotificationSettingsViewModel @Inject constructor(
         if (!isCallTonesBusy.compareAndSet(false, true)) return
         viewModelScope.launch {
             try {
+                // Same-value early return: skip redundant DataStore write when value is already current.
+                if (soundPreferences.value.callTonesEnabled == enabled) return@launch
                 soundSettingsRepository.setCallTonesEnabled(enabled)
             } catch (e: CancellationException) {
                 throw e
@@ -159,6 +167,8 @@ class NotificationSettingsViewModel @Inject constructor(
         if (!isConversationTonesBusy.compareAndSet(false, true)) return
         viewModelScope.launch {
             try {
+                // Same-value early return: skip redundant DataStore write when value is already current.
+                if (soundPreferences.value.conversationTonesEnabled == enabled) return@launch
                 soundSettingsRepository.setConversationTonesEnabled(enabled)
             } catch (e: CancellationException) {
                 throw e

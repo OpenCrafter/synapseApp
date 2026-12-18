@@ -1,6 +1,7 @@
 package com.synapse.social.studioasinc.ui.settings
 import androidx.compose.ui.res.stringResource
 import com.synapse.social.studioasinc.R
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 import androidx.compose.animation.EnterTransition
@@ -587,8 +588,24 @@ fun SettingsNavHost(
         composable(route = SettingsDestination.ROUTE_REGION) {
             val scope = rememberCoroutineScope()
             var isLoading by remember { mutableStateOf(false) }
+            var currentRegion by remember { mutableStateOf("") }
+
+            // Load the current user's saved region so the region picker can highlight it.
+            // Falls back to "" if the repository or user ID is unavailable; the screen then
+            // shows no highlight, matching the previous behavior.
+            LaunchedEffect(editProfileRepository) {
+                editProfileRepository?.let { repo ->
+                    val userId = repo.getCurrentUserId()
+                    if (userId != null) {
+                        repo.getUserProfile(userId).first().getOrNull()?.let { profile ->
+                            currentRegion = profile.region ?: ""
+                        }
+                    }
+                }
+            }
+
             SelectRegionScreen(
-                currentRegion = "",
+                currentRegion = currentRegion,
                 onRegionSelected = { region ->
                     scope.launch {
                         isLoading = true

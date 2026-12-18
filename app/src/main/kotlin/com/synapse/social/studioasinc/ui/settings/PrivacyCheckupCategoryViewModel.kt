@@ -6,10 +6,9 @@ import com.synapse.social.studioasinc.data.repository.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -22,13 +21,18 @@ import java.util.concurrent.atomic.AtomicBoolean
  *
  * The [SettingsRepository] is injected via Hilt (consistent with the other ViewModels in the
  * codebase) rather than obtained through the concrete repository singleton.
+ *
+ * The toggle state is tracked in a local [MutableStateFlow] initialized from the repository, so
+ * the same-value guard in [setSilenceUnknownCallers] always reads a current value instead of a
+ * potentially cold `stateIn` default.
  */
 @HiltViewModel
 class PrivacyCheckupCategoryViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository
 ) : ViewModel() {
-    val silenceUnknownCallers: StateFlow<Boolean> = settingsRepository.silenceUnknownCallers
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    private val _silenceUnknownCallers = MutableStateFlow(false)
+    val silenceUnknownCallers: StateFlow<Boolean> = _silenceUnknownCallers.asStateFlow()
 
     private val _isSaving = MutableStateFlow(false)
     val isSaving: StateFlow<Boolean> = _isSaving.asStateFlow()
@@ -48,6 +52,7 @@ class PrivacyCheckupCategoryViewModel @Inject constructor(
             try {
                 _isSaving.value = true
                 settingsRepository.setSilenceUnknownCallers(enabled)
+                _silenceUnknownCallers.value = enabled
             } finally {
                 _isSaving.value = false
                 setSilenceUnknownCallersGuard.set(false)

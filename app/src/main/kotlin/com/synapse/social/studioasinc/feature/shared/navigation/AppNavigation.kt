@@ -78,6 +78,7 @@ import com.synapse.social.studioasinc.feature.permission.PermissionManagerScreen
 import com.synapse.social.studioasinc.feature.permission.PermissionManagerViewModel
 import com.synapse.social.studioasinc.feature.permission.PermissionOnboardingScreen
 import com.synapse.social.studioasinc.feature.permission.PermissionOnboardingViewModel
+import com.synapse.social.studioasinc.data.repository.EditProfileRepositoryImpl
 import com.synapse.social.studioasinc.ui.settings.SettingsNavHost
 import com.synapse.social.studioasinc.ui.settings.BusinessPlatformScreen
 import com.synapse.social.studioasinc.ui.settings.BusinessPlatformViewModel
@@ -101,6 +102,7 @@ fun AppNavigation(
     reelUploadManager: ReelUploadManager,
     editProfileRepository: EditProfileRepositoryImpl,
     postAuthDestination: () -> Any = { AppDestination.Home() },
+    editProfileRepository: EditProfileRepositoryImpl? = null,
     modifier: Modifier = Modifier
 ) {
     var pendingNotificationRequest by remember { mutableStateOf<NotificationNavigationRequest?>(null) }
@@ -700,8 +702,8 @@ fun NavGraphBuilder.profileGraph(
                 EditProfileScreen(
                     viewModel = viewModel,
                     onNavigateBack = { navController.popBackStack() },
-                    onNavigateToRegionSelection = { _ ->
-                        navController.navigate(AppDestination.Location)
+                    onNavigateToRegionSelection = { currentRegion ->
+                        navController.navigate(AppDestination.RegionSelection(currentRegion))
                     },
                     onNavigateToProfileMedia = {
                         navController.navigate(AppDestination.ProfileMedia)
@@ -796,13 +798,15 @@ fun NavGraphBuilder.profileGraph(
                 com.synapse.social.studioasinc.feature.profile.editprofile.location.LocationScreen(
                     viewModel = viewModel,
                     onNavigateBack = { navController.popBackStack() },
-                    onNavigateToRegionSelection = {
-                        navController.navigate(AppDestination.RegionSelection)
+                    onNavigateToRegionSelection = { currentRegion ->
+                        navController.navigate(AppDestination.RegionSelection(currentRegion))
                     }
                 )
             }
-            composable<AppDestination.RegionSelection> {
+            composable<AppDestination.RegionSelection> { backStackEntry ->
+                val args = backStackEntry.toRoute<AppDestination.RegionSelection>()
                 RegionSelectionScreen(
+                    currentRegion = args.currentRegion,
                     onBackClick = { navController.popBackStack() },
                     onRegionSelected = { region ->
                         navController.previousBackStackEntry?.savedStateHandle?.set("selected_region", region)

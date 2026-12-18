@@ -192,6 +192,10 @@ class LanguageRegionViewModel @Inject constructor(
 
 
     fun setLanguage(languageOption: LanguageOption) {
+        // Guard against redundant same-language selection: tapping the already-selected language
+        // would otherwise rewrite the preference and trigger `setApplicationLocales`, restarting the
+        // app for no user-visible benefit (#2243).
+        if (isLanguageSelected(languageOption)) return
         if (_isLoading.value) return
         // Skip redundant language change when the same language is already active,
         // avoiding an unnecessary repository write and activity recreation.

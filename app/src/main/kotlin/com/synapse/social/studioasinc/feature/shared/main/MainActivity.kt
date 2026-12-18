@@ -78,6 +78,9 @@ class MainActivity : AppCompatActivity() {
     @Inject
     lateinit var chatLockManager: ChatLockManager
 
+    @Inject
+    lateinit var editProfileRepository: EditProfileRepositoryImpl
+
     private val viewModel: MainViewModel by viewModels()
     private lateinit var navController: androidx.navigation.NavHostController
 

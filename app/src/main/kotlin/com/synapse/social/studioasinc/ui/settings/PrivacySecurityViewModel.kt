@@ -55,6 +55,13 @@ class PrivacySecurityViewModel @Inject constructor(
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
 
+    // Atomic in-flight guard for privacy/security settings writes. Guards against rapid-tap
+    // duplicate requests by atomically checking and setting the in-flight flag before launching
+    // the coroutine, closing the TOCTOU window where two rapid taps both observe _isLoading ==
+    // false before either one sets the flag. Released in finally across all success, error, and
+    // early-return paths.
+    private val isLoadingGuard = AtomicBoolean(false)
+
     private val _show2FASetupDialog = MutableStateFlow(false)
 
     private val _twoFactorSetupState = MutableStateFlow(TwoFactorSetupState())
@@ -115,7 +122,9 @@ class PrivacySecurityViewModel @Inject constructor(
         // Skip redundant repository write when already in requested state and no error is pending.
         if (_error.value == null && _privacySettings.value.lastSeenVisibility == visibility) return
         // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
+        // Atomic compare-and-set closes the TOCTOU window where two rapid taps both observe
+        // _isLoading == false before either one sets the flag.
+        if (!isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         _error.value = null
         viewModelScope.launch {
@@ -128,6 +137,7 @@ class PrivacySecurityViewModel @Inject constructor(
             } finally {
                 _setLastSeenVisibilityGuard.set(false)
                 _isLoading.value = false
+                isLoadingGuard.set(false)
             }
         }
     }
@@ -136,7 +146,9 @@ class PrivacySecurityViewModel @Inject constructor(
         // Skip redundant repository write when already in requested state and no error is pending.
         if (_error.value == null && _privacySettings.value.profilePhotoVisibility == visibility) return
         // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
+        // Atomic compare-and-set closes the TOCTOU window where two rapid taps both observe
+        // _isLoading == false before either one sets the flag.
+        if (!isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         _error.value = null
         viewModelScope.launch {
@@ -149,6 +161,7 @@ class PrivacySecurityViewModel @Inject constructor(
             } finally {
                 _setProfilePhotoVisibilityGuard.set(false)
                 _isLoading.value = false
+                isLoadingGuard.set(false)
             }
         }
     }
@@ -157,7 +170,9 @@ class PrivacySecurityViewModel @Inject constructor(
         // Skip redundant repository write when already in requested state and no error is pending.
         if (_error.value == null && _privacySettings.value.aboutVisibility == visibility) return
         // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
+        // Atomic compare-and-set closes the TOCTOU window where two rapid taps both observe
+        // _isLoading == false before either one sets the flag.
+        if (!isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         _error.value = null
         viewModelScope.launch {
@@ -170,6 +185,7 @@ class PrivacySecurityViewModel @Inject constructor(
             } finally {
                 _setAboutVisibilityGuard.set(false)
                 _isLoading.value = false
+                isLoadingGuard.set(false)
             }
         }
     }
@@ -178,7 +194,9 @@ class PrivacySecurityViewModel @Inject constructor(
         // Skip redundant repository write when already in requested state and no error is pending.
         if (_error.value == null && _privacySettings.value.statusVisibility == visibility) return
         // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
+        // Atomic compare-and-set closes the TOCTOU window where two rapid taps both observe
+        // _isLoading == false before either one sets the flag.
+        if (!isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         _error.value = null
         viewModelScope.launch {
@@ -191,6 +209,7 @@ class PrivacySecurityViewModel @Inject constructor(
             } finally {
                 _setStatusVisibilityGuard.set(false)
                 _isLoading.value = false
+                isLoadingGuard.set(false)
             }
         }
     }
@@ -199,7 +218,9 @@ class PrivacySecurityViewModel @Inject constructor(
         // Skip redundant repository write when already in requested state and no error is pending.
         if (_error.value == null && _privacySettings.value.profileVisibility == visibility) return
         // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
+        // Atomic compare-and-set closes the TOCTOU window where two rapid taps both observe
+        // _isLoading == false before either one sets the flag.
+        if (!isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         _error.value = null
         viewModelScope.launch {
@@ -212,6 +233,7 @@ class PrivacySecurityViewModel @Inject constructor(
             } finally {
                 _setProfileVisibilityGuard.set(false)
                 _isLoading.value = false
+                isLoadingGuard.set(false)
             }
         }
     }
@@ -220,7 +242,9 @@ class PrivacySecurityViewModel @Inject constructor(
         // Skip redundant repository write when already in requested state and no error is pending.
         if (_error.value == null && _privacySettings.value.contentVisibility == visibility) return
         // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
+        // Atomic compare-and-set closes the TOCTOU window where two rapid taps both observe
+        // _isLoading == false before either one sets the flag.
+        if (!isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         _error.value = null
         viewModelScope.launch {
@@ -233,6 +257,7 @@ class PrivacySecurityViewModel @Inject constructor(
             } finally {
                 _setContentVisibilityGuard.set(false)
                 _isLoading.value = false
+                isLoadingGuard.set(false)
             }
         }
     }
@@ -241,7 +266,9 @@ class PrivacySecurityViewModel @Inject constructor(
         // Skip redundant repository write when already in requested state and no error is pending.
         if (_error.value == null && _privacySettings.value.groupPrivacy == privacy) return
         // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
+        // Atomic compare-and-set closes the TOCTOU window where two rapid taps both observe
+        // _isLoading == false before either one sets the flag.
+        if (!isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         _error.value = null
         viewModelScope.launch {
@@ -254,6 +281,7 @@ class PrivacySecurityViewModel @Inject constructor(
             } finally {
                 _setGroupPrivacyGuard.set(false)
                 _isLoading.value = false
+                isLoadingGuard.set(false)
             }
         }
     }
@@ -262,7 +290,9 @@ class PrivacySecurityViewModel @Inject constructor(
         // Skip redundant repository write when already in requested state and no error is pending.
         if (_error.value == null && _disappearingMessagesTimer.value == timer) return
         // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
+        // Atomic compare-and-set closes the TOCTOU window where two rapid taps both observe
+        // _isLoading == false before either one sets the flag.
+        if (!isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         _error.value = null
         viewModelScope.launch {
@@ -276,6 +306,7 @@ class PrivacySecurityViewModel @Inject constructor(
             } finally {
                 _setDisappearingMessagesTimerGuard.set(false)
                 _isLoading.value = false
+                isLoadingGuard.set(false)
             }
         }
     }
@@ -284,7 +315,9 @@ class PrivacySecurityViewModel @Inject constructor(
         // Skip redundant repository write when already in requested state and no error is pending.
         if (_error.value == null && _privacySettings.value.twoFactorEnabled == enabled) return
         // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
+        // Atomic compare-and-set closes the TOCTOU window where two rapid taps both observe
+        // _isLoading == false before either one sets the flag.
+        if (!isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         _error.value = null
         viewModelScope.launch {
@@ -302,6 +335,7 @@ class PrivacySecurityViewModel @Inject constructor(
             } finally {
                 _setTwoFactorEnabledGuard.set(false)
                 _isLoading.value = false
+                isLoadingGuard.set(false)
             }
         }
     }
@@ -310,7 +344,9 @@ class PrivacySecurityViewModel @Inject constructor(
         // Skip redundant repository write when already in requested state and no error is pending.
         if (_error.value == null && _privacySettings.value.biometricLockEnabled == enabled) return
         // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
+        // Atomic compare-and-set closes the TOCTOU window where two rapid taps both observe
+        // _isLoading == false before either one sets the flag.
+        if (!isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         _error.value = null
         viewModelScope.launch {
@@ -327,6 +363,7 @@ class PrivacySecurityViewModel @Inject constructor(
             } finally {
                 _setBiometricLockEnabledGuard.set(false)
                 _isLoading.value = false
+                isLoadingGuard.set(false)
             }
         }
     }
@@ -335,7 +372,9 @@ class PrivacySecurityViewModel @Inject constructor(
         // Skip redundant repository write when already in requested state and no error is pending.
         if (_error.value == null && _privacySettings.value.readReceiptsEnabled == enabled) return
         // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
+        // Atomic compare-and-set closes the TOCTOU window where two rapid taps both observe
+        // _isLoading == false before either one sets the flag.
+        if (!isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         _error.value = null
         viewModelScope.launch {
@@ -348,6 +387,7 @@ class PrivacySecurityViewModel @Inject constructor(
             } finally {
                 _setReadReceiptsEnabledGuard.set(false)
                 _isLoading.value = false
+                isLoadingGuard.set(false)
             }
         }
     }
@@ -356,7 +396,9 @@ class PrivacySecurityViewModel @Inject constructor(
         // Skip redundant repository write when already in requested state and no error is pending.
         if (_error.value == null && _privacySettings.value.appLockEnabled == enabled) return
         // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
+        // Atomic compare-and-set closes the TOCTOU window where two rapid taps both observe
+        // _isLoading == false before either one sets the flag.
+        if (!isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         _error.value = null
         viewModelScope.launch {
@@ -372,6 +414,7 @@ class PrivacySecurityViewModel @Inject constructor(
             } finally {
                 _setAppLockEnabledGuard.set(false)
                 _isLoading.value = false
+                isLoadingGuard.set(false)
             }
         }
     }
@@ -380,7 +423,9 @@ class PrivacySecurityViewModel @Inject constructor(
         // Skip redundant repository write when already in requested state and no error is pending.
         if (_error.value == null && _privacySettings.value.chatLockEnabled == enabled) return
         // Guard against duplicate concurrent requests from rapid taps.
-        if (_isLoading.value) return
+        // Atomic compare-and-set closes the TOCTOU window where two rapid taps both observe
+        // _isLoading == false before either one sets the flag.
+        if (!isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         _error.value = null
         viewModelScope.launch {
@@ -396,6 +441,7 @@ class PrivacySecurityViewModel @Inject constructor(
             } finally {
                 _setChatLockEnabledGuard.set(false)
                 _isLoading.value = false
+                isLoadingGuard.set(false)
             }
         }
     }
