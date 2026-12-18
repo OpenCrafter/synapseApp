@@ -647,7 +647,7 @@ val currentUserId = currentUserIdState ?: ""
                                 try { 
                                     uriHandler.openUri(mediaUrl)
                                     messages.find { it.mediaUrl == mediaUrl && it.metadataContainer?.viewOnce?.isConsumed != true }?.id?.let { viewModel.markViewOnceConsumed(it) }
-                                } catch (_: Exception) {} 
+                                } catch (_: Exception) { coroutineScope.launch { snackbarHostState.showSnackbar(message = context.getString(R.string.error_cannot_open_link)) } } 
                             },
                                 onOpenEvent = { eventId -> try { uriHandler.openUri("synapse://event/$eventId") } catch (_: Exception) { coroutineScope.launch { snackbarHostState.showSnackbar(message = context.getString(R.string.error_cannot_open_link)) } } },
                                 onOpenProduct = { productId -> try { uriHandler.openUri("synapse://product/$productId") } catch (_: Exception) { coroutineScope.launch { snackbarHostState.showSnackbar(message = context.getString(R.string.error_cannot_open_link)) } } },
