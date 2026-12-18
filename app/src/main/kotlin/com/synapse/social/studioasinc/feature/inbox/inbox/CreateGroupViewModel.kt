@@ -221,11 +221,13 @@ class CreateGroupViewModel @Inject constructor(
         val name = _groupName.value.trim()
         if (name.isBlank()) { _error.value = GroupCreationError.NAME_REQUIRED; return }
         if (_selectedUsers.value.isEmpty()) { _error.value = GroupCreationError.MEMBER_REQUIRED; return }
+        // Atomic guard against rapid-tap duplicate group creation. compareAndSet closes the TOCTOU
+        // window where two rapid taps both observe _isCreating == false before either sets the flag.
         if (!isCreatingGuard.compareAndSet(false, true)) return
-
         _isCreating.value = true
-        _error.value = null
+
         val job = viewModelScope.launch {
+            _error.value = null
             try {
                 val options = _options.value.copy(description = _groupDescription.value.trim().takeIf { it.isNotBlank() })
                 groupCreationRepository.createGroupChat(
@@ -248,7 +250,9 @@ class CreateGroupViewModel @Inject constructor(
                 _isCreatingGuard.set(false)
             }
         }
-        if (job.isCancelled) {
+        // Guard against scope cancellation before the coroutine body starts:
+        // invokeOnCompletion always runs, even if the coroutine never begins.
+        job.invokeOnCompletion {
             _isCreating.value = false
             isCreatingGuard.set(false)
         }
