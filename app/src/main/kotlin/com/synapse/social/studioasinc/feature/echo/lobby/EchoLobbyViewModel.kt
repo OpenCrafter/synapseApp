@@ -179,8 +179,12 @@ class EchoLobbyViewModel @Inject constructor(
                         }
                     }
             } finally {
-                // Always reset isSubmitting, even if the coroutine is cancelled before onSuccess/onFailure
-                // runs, so the Send button is not bricked and the user can retry or dismiss the sheet.
+                // Always release the isCreatingRoom guard so subsequent room creations are not
+                // blocked, even if the coroutine is cancelled before onSuccess/onFailure runs.
+                isCreatingRoom.set(false)
+                // Always reset isSubmitting, even if the coroutine is cancelled before
+                // onSuccess/onFailure runs, so the Send button is not bricked and the user can
+                // retry or dismiss the sheet.
                 if (_uiState.value.create.isSubmitting) {
                     _uiState.update {
                         it.copy(create = it.create.copy(isSubmitting = false))
