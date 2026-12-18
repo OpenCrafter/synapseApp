@@ -40,7 +40,6 @@ class StorageDataViewModel(
     // Per-method atomic in-flight guards to prevent TOCTOU races from rapid taps.
     private val mediaUploadQualityGuard = AtomicBoolean(false)
     private val useLessDataCallsGuard = AtomicBoolean(false)
-    private val setAutoDownloadRuleGuard = AtomicBoolean(false)
 
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
