@@ -256,25 +256,58 @@ class ChatMediaDelegate(
                 mediaCompressor.compress(filePath, quality).onSuccess { compressedPath ->
                     uploadPath = compressedPath
                 }
+            }
 
-                val fileSize = fileUploader.getFileSize(uploadPath)
-                val maxVideoSize = 50 * 1024 * 1024L // 50MB
-                val maxImageSize = 10 * 1024 * 1024L // 10MB
+            val fileSize = fileUploader.getFileSize(uploadPath)
+            val maxVideoSize = 50 * 1024 * 1024L // 50MB
+            val maxImageSize = 10 * 1024 * 1024L // 10MB
 
-                if (messageType == "video" && fileSize > maxVideoSize) {
-                    onError("Video file size exceeds 50MB limit")
-                    return@launch
+            if (messageType == "video" && fileSize > maxVideoSize) {
+                onError("Video file size exceeds 50MB limit")
+                return@launch
+            }
+            if (messageType == "image" && fileSize > maxImageSize) {
+                onError("Image file size exceeds 10MB limit")
+                return@launch
+            }
+
+            val tempId = UUID.randomUUID().toString()
+
+            val type = when(messageType) {
+                "image" -> MessageType.IMAGE
+                "video" -> MessageType.VIDEO
+                "audio" -> MessageType.AUDIO
+                else -> MessageType.FILE
+            }
+            val newMessage = Message(
+                id = tempId,
+                chatId = chatId,
+                senderId = currentUserIdProvider() ?: "",
+                content = "Uploading...",
+                mediaUrl = filePath,
+                messageType = type,
+                deliveryStatus = DeliveryStatus.SENDING,
+                createdAt = TimeProvider.nowInstant().toString(),
+                replyToId = replyToId
+            )
+            onOptimisticMessageAdded(newMessage, tempId)
+
+            uploadMediaUseCase(
+                chatId = chatId,
+                filePath = uploadPath,
+                fileName = fileName,
+                contentType = contentType,
+                onProgress = { progress ->
+                    uploadProgressManager.updateProgress(chatId, fileName, progress)
+                    onOptimisticMessageUpdated(tempId, "Uploading... $progress%")
                 }
             ).onSuccess { mediaUrl ->
                 val finalContent = if (!caption.isNullOrBlank()) caption else fileName
                 sendMessageUseCase(
                     chatId = chatId,
-                    senderId = currentUserIdProvider() ?: "",
-                    content = "Uploading...",
-                    mediaUrl = filePath,
-                    messageType = type,
-                    deliveryStatus = DeliveryStatus.SENDING,
-                    createdAt = TimeProvider.nowInstant().toString(),
+                    content = finalContent,
+                    mediaUrl = mediaUrl,
+                    messageType = messageType,
                     replyToId = replyToId
                 ).onSuccess { actualMessage ->
                     onOptimisticMessageSuccess(tempId, actualMessage)
@@ -287,37 +320,6 @@ class ChatMediaDelegate(
             }.onFailure { e ->
                 uploadProgressManager.finishProgress(chatId, fileName, false, "Upload Failed")
                 onOptimisticMessageFailed(tempId, "Upload failed: ${e.message}")
-            }
-        }
-                    filePath = uploadPath,
-                    fileName = fileName,
-                    contentType = contentType,
-                    onProgress = { progress ->
-                        uploadProgressManager.updateProgress(chatId, fileName, progress)
-                        onOptimisticMessageUpdated(tempId, "Uploading... $progress%")
-                    }
-                ).onSuccess { mediaUrl ->
-                    val finalContent = if (!caption.isNullOrBlank()) caption else fileName
-                    sendMessageUseCase(
-                        chatId = chatId,
-                        content = finalContent,
-                        mediaUrl = mediaUrl,
-                        messageType = messageType,
-                        replyToId = replyToId
-                    ).onSuccess { actualMessage ->
-                        onOptimisticMessageSuccess(tempId, actualMessage)
-                        onReplyConsumed(replyToId)
-                        uploadProgressManager.dismissProgress(chatId, fileName)
-                    }.onFailure { e ->
-                        uploadProgressManager.finishProgress(chatId, fileName, false, "Upload Failed")
-                        onOptimisticMessageFailed(tempId, "Failed to send: ${e.message}")
-                    }
-                }.onFailure { e ->
-                    uploadProgressManager.finishProgress(chatId, fileName, false, "Upload Failed")
-                    onOptimisticMessageFailed(tempId, "Upload failed: ${e.message}")
-                }
-            } finally {
-                isMediaSending.set(false)
             }
         }
         jobStarted(job)
