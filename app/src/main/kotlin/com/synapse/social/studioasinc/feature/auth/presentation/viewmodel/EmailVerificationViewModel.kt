@@ -75,6 +75,14 @@ class EmailVerificationViewModel @Inject constructor(
                 )
             } finally {
                 isResending.set(false)
+                // Always reset isLoading even if the coroutine is cancelled before
+                // onSuccess/onFailure runs, so the resend button is not bricked and
+                // the user can retry. Matches the established try-finally guard
+                // convention used across the codebase.
+                val currentState = _uiState.value as? AuthUiState.EmailVerification
+                if (currentState != null && currentState.isLoading) {
+                    _uiState.value = currentState.copy(isLoading = false)
+                }
             }
         }
     }
