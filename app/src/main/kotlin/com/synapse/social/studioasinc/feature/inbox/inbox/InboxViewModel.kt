@@ -505,13 +505,16 @@ class InboxViewModel @Inject constructor(
     fun loadArchivedConversations() {
         viewModelScope.launch {
             _isLoadingArchived.value = true
-            chatRepository.getArchivedConversations()
-                // Deduplicated by chat id, exactly like the active list: a repository that reports
-                // the same conversation twice would otherwise hand the archive's lazy list two items
-                // with the same key, which the framework rejects outright.
-                .onSuccess { _archivedConversations.value = it.sortedByDescending { item -> item.lastMessageTime ?: "" }.distinctBy { it.chatId } }
-                .onFailure { _error.value = "Failed to load archived conversations: ${it.message.orEmpty()}" }
-            _isLoadingArchived.value = false
+            try {
+                chatRepository.getArchivedConversations()
+                    // Deduplicated by chat id, exactly like the active list: a repository that reports
+                    // the same conversation twice would otherwise hand the archive's lazy list two items
+                    // with the same key, which the framework rejects outright.
+                    .onSuccess { _archivedConversations.value = it.sortedByDescending { item -> item.lastMessageTime ?: "" }.distinctBy { it.chatId } }
+                    .onFailure { _error.value = "Failed to load archived conversations: ${it.message.orEmpty()}" }
+            } finally {
+                _isLoadingArchived.value = false
+            }
         }
     }
 
