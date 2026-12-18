@@ -71,25 +71,6 @@ class AuthViewModel @Inject constructor(
     // Atomic in-flight guard for password-reset requests, preventing rapid-tap duplicate reset submissions (TOCTOU).
     private val isResettingPassword = AtomicBoolean(false)
 
-    // Atomic in-flight guard for sign-in / passkey sign-in requests, preventing rapid-tap duplicate
-    // authentication requests. compareAndSet closes the TOCTOU window where two rapid taps both
-    // observe isLoading == false before either one sets the flag.
-    private val isSigningIn = AtomicBoolean(false)
-
-    // Atomic in-flight guard for password-reset requests, preventing rapid-tap duplicate reset
-    // attempts. compareAndSet closes the TOCTOU window.
-    private val isResettingPassword = AtomicBoolean(false)
-
-    // Atomic in-flight guard for Google ID token sign-in requests, preventing rapid-tap duplicate
-    // authentication attempts. compareAndSet closes the TOCTOU window where two rapid taps both
-    // observe no in-flight flag before either one sets it.
-    private val isHandlingGoogleIdToken = AtomicBoolean(false)
-
-    // Atomic in-flight guard for resend-verification-email requests, preventing rapid-tap duplicate
-    // resend attempts. compareAndSet closes the TOCTOU window where two rapid taps both pass the
-    // isLoading check before either one sets the flag inside the coroutine launch.
-    private val isResendingVerification = AtomicBoolean(false)
-
     fun onEmailChanged(email: String) {
         val isValid = validateEmailUseCase(email) is ValidationResult.Valid
         _uiState.value = AuthInputHelper.handleEmailChanged(_uiState.value, email, isValid)

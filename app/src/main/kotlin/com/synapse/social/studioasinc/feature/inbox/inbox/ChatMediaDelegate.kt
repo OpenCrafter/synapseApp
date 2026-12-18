@@ -61,6 +61,9 @@ class ChatMediaDelegate(
      *  upload requests from rapid taps. Scoped per file so different files can upload in parallel. */
     private val inFlightUploads = MutableStateFlow<Set<String>>(emptySet())
 
+    /** File paths currently being uploaded, used to guard against duplicate concurrent
+     *  upload requests from rapid taps. Scoped per file so different files can upload in parallel. */
+
     suspend fun uploadAndSendVoiceMessageSuspend(
         audioFile: java.io.File,
         durationMs: Long = 0L,
@@ -250,11 +253,10 @@ class ChatMediaDelegate(
                 mediaCompressor.compress(filePath, quality).onSuccess { compressedPath ->
                     uploadPath = compressedPath
                 }
-            }
 
-            val fileSize = fileUploader.getFileSize(uploadPath)
-            val maxVideoSize = 50 * 1024 * 1024L // 50MB
-            val maxImageSize = 10 * 1024 * 1024L // 10MB
+                val fileSize = fileUploader.getFileSize(uploadPath)
+                val maxVideoSize = 50 * 1024 * 1024L // 50MB
+                val maxImageSize = 10 * 1024 * 1024L // 10MB
 
                 if (messageType == "video" && fileSize > maxVideoSize) {
                     onError("Video file size exceeds 50MB limit")

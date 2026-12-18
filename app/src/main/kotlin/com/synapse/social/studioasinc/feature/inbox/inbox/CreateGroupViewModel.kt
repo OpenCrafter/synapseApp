@@ -72,16 +72,10 @@ class CreateGroupViewModel @Inject constructor(
 
     private val _isLoadingUsers = MutableStateFlow(false)
     val isLoadingUsers: StateFlow<Boolean> = _isLoadingUsers.asStateFlow()
+    /** Atomic in-flight guard for group creation, preventing rapid-tap duplicate creation requests. */
+    private val _isCreatingGuard = AtomicBoolean(false)
     private val _isCreating = MutableStateFlow(false)
     val isCreating: StateFlow<Boolean> = _isCreating.asStateFlow()
-
-    // Atomic in-flight guard preventing rapid-tap duplicate group creation requests.
-    // compareAndSet closes the TOCTOU window where two rapid taps both observe
-    // _isCreating == false before either one sets the flag.
-    private val isCreatingGuard = AtomicBoolean(false)
-
-    // Atomic in-flight guard preventing rapid-tap duplicate invite rotation requests.
-    private val isUpdatingInviteGuard = AtomicBoolean(false)
     private val _isChangingRole = MutableStateFlow(false)
     val isChangingRole: StateFlow<Boolean> = _isChangingRole.asStateFlow()
     private val _error = MutableStateFlow<GroupCreationError?>(null)
@@ -227,11 +221,12 @@ class CreateGroupViewModel @Inject constructor(
         val name = _groupName.value.trim()
         if (name.isBlank()) { _error.value = GroupCreationError.NAME_REQUIRED; return }
         if (_selectedUsers.value.isEmpty()) { _error.value = GroupCreationError.MEMBER_REQUIRED; return }
-        if (!isCreatingGuard.compareAndSet(false, true)) return
+        if (!_isCreatingGuard.compareAndSet(false, true)) return
+
         _isCreating.value = true
+        _error.value = null
 
         viewModelScope.launch {
-            _error.value = null
             try {
                 val options = _options.value.copy(description = _groupDescription.value.trim().takeIf { it.isNotBlank() })
                 groupCreationRepository.createGroupChat(
@@ -251,7 +246,7 @@ class CreateGroupViewModel @Inject constructor(
                 _error.value = GroupCreationError.CREATE_FAILED
             } finally {
                 _isCreating.value = false
-                isCreatingGuard.set(false)
+                _isCreatingGuard.set(false)
             }
         }
         // Guard against scope cancellation before the coroutine body starts:
