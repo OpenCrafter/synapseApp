@@ -389,6 +389,7 @@ private fun SimpleDetailItem(
 private fun LinkedAccountChip(account: LinkedAccount) {
     val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
+    val cannotOpenLink = stringResource(R.string.error_cannot_open_link)
     AssistChip(
         onClick = {
             val url = getPlatformUrl(account.platform, account.username)
@@ -396,7 +397,7 @@ private fun LinkedAccountChip(account: LinkedAccount) {
                 try {
                     uriHandler.openUri(url)
                 } catch (e: Exception) {
-                    android.widget.Toast.makeText(context, stringResource(R.string.error_cannot_open_link), android.widget.Toast.LENGTH_LONG).show()
+                    android.widget.Toast.makeText(context, cannotOpenLink, android.widget.Toast.LENGTH_LONG).show()
                 }
             }
         },
