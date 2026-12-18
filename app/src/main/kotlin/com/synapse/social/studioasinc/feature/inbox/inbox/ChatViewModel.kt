@@ -1247,17 +1247,28 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
         if (!_isMuteUpdating.compareAndSet(false, true)) return
         val newMutedState = !_isMuted.value
         viewModelScope.launch {
-            setConversationMuteStatusUseCase(chatId, newMutedState)
-                .onSuccess {
-                    _isMuted.value = newMutedState
-                    _isMuteUpdating.set(false)
-                    _isMuteUpdatingFlow.value = false
-                }
-                .onFailure {
-                    _isMuteUpdating.set(false)
-                    _isMuteUpdatingFlow.value = false
-                    _error.value = "Failed to update mute status"
-                }
+            try {
+                setConversationMuteStatusUseCase(chatId, newMutedState)
+                    .onSuccess {
+                        _isMuted.value = newMutedState
+                        _isMuteUpdating.set(false)
+                        _isMuteUpdatingFlow.value = false
+                    }
+                    .onFailure {
+                        _isMuteUpdating.set(false)
+                        _isMuteUpdatingFlow.value = false
+                        _error.value = "Failed to update mute status"
+                    }
+            } finally {
+                // Always release the mute-updating flag so the user can retry after success,
+                // failure, or coroutine cancellation (e.g. navigation away, ViewModel cleared).
+                // Without this, a cancelled coroutine leaves isMuteUpdating=true permanently,
+                // blocking all future mute/unmute operations. Matches the established
+                // convention used by LockProfileViewModel.save, EmailVerificationViewModel,
+                // and other ViewModels.
+                _isMuteUpdating.set(false)
+                _isMuteUpdatingFlow.value = false
+            }
         }
     }
 
