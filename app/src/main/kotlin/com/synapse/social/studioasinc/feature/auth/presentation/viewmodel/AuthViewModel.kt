@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
@@ -310,6 +311,13 @@ class AuthViewModel @Inject constructor(
     fun onResendVerificationEmail() {
         val state = _uiState.value as? AuthUiState.EmailVerification ?: return
         if (!state.canResend) return
+        // Atomic in-flight guard: close the TOCTOU window where two rapid taps both see
+        // canResend == true before either sets the flag, firing duplicate resend requests.
+        if (!isResending.compareAndSet(false, true)) return
+
+        // Mark loading synchronously before launching so the UI reflects the in-flight state
+        // immediately and a second tap cannot slip through before the flag is raised.
+        _uiState.value = state.copy(isLoading = true)
 
         // Atomic in-flight guard: close the TOCTOU window where two rapid taps both pass the
         // isLoading check before either one sets the flag inside the coroutine launch.
@@ -416,6 +424,7 @@ class AuthViewModel @Inject constructor(
     }
     
     fun handleGoogleSignInError(errorMessage: String) {
+        isOAuthInFlight.set(false)
         _uiState.value = AuthInputHelper.handleGoogleSignInError(_uiState.value, errorMessage)
     }
 

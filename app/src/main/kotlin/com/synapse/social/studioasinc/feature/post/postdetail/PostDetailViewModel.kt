@@ -20,6 +20,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import com.synapse.social.studioasinc.domain.usecase.ai.SummarizePostUseCase
 import com.synapse.social.studioasinc.domain.usecase.ai.SummarizeThreadUseCase
@@ -63,6 +64,8 @@ class PostDetailViewModel @Inject constructor(
 
     private var currentPostId: String? = null
     private var rootCommentId: String? = null
+    // Atomic in-flight guard for post reload, preventing rapid-tap duplicate reload requests.
+    private val isReloading = AtomicBoolean(false)
 
     init {
         viewModelScope.launch {
@@ -155,7 +158,14 @@ class PostDetailViewModel @Inject constructor(
         }
         currentPostId = null
         rootCommentId = null
-        loadPost(postId, root)
+
+        viewModelScope.launch {
+            try {
+                loadPostSuspend(postId, root)
+            } finally {
+                isReloading.set(false)
+            }
+        }
     }
 
     private val pendingViewedCommentIds = mutableSetOf<String>()

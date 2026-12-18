@@ -192,6 +192,7 @@ class ProfileAppearanceViewModel @Inject constructor(
                                         uploadState = UploadState.Success
                                     )
                                 }
+                                _isSavingGuard.set(false)
                             },
                             onFailure = { saveError ->
                                 _uiState.update {
@@ -202,6 +203,7 @@ class ProfileAppearanceViewModel @Inject constructor(
                                         )
                                     )
                                 }
+                                _isSavingGuard.set(false)
                             }
                         )
                     },
@@ -212,9 +214,11 @@ class ProfileAppearanceViewModel @Inject constructor(
                                 uploadState = UploadState.Error(error.message ?: "Cover upload failed")
                             )
                         }
+                        _isSavingGuard.set(false)
                     }
                 )
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                _isSavingGuard.set(false)
                 throw cancelled
             } catch (e: Exception) {
                 _uiState.update {

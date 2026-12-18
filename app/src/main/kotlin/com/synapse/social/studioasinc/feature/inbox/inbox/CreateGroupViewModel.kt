@@ -251,6 +251,12 @@ class CreateGroupViewModel @Inject constructor(
                 isCreatingGuard.set(false)
             }
         }
+        // Guard against scope cancellation before the coroutine body starts:
+        // invokeOnCompletion always runs, even if the coroutine never begins.
+        job.invokeOnCompletion {
+            _isCreating.value = false
+            isCreatingGuard.set(false)
+        }
     }
 
     private suspend fun loadGroupMembers(chatId: String) {

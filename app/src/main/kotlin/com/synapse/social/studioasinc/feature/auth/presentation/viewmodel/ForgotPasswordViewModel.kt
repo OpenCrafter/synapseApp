@@ -39,13 +39,13 @@ class ForgotPasswordViewModel @Inject constructor(
     }
 
     fun onSubmitNewPassword() {
-         val state = _uiState.value as? AuthUiState.ForgotPassword ?: return
-         val validation = validateResetPasswordEmailUseCase(state.email)
+        val state = _uiState.value as? AuthUiState.ForgotPassword ?: return
+        val validation = validateResetPasswordEmailUseCase(state.email)
 
-         if (!validation.isValid) {
-             _uiState.value = state.copy(validationErrors = mapOf(AuthField.EMAIL to validation.emailError))
-             return
-         }
+        if (!validation.isValid) {
+            _uiState.value = state.copy(validationErrors = mapOf(AuthField.EMAIL to validation.emailError))
+            return
+        }
 
          // Atomic guard against rapid-tap duplicate requests: ignore a second submit while a
          // reset-link request is already in flight. compareAndSet closes the TOCTOU window

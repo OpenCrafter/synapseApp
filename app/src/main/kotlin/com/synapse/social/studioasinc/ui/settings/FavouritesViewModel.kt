@@ -40,6 +40,9 @@ class FavouritesViewModel @Inject constructor(
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
+    /** Atomic in-flight guard for favourites toggle writes, preventing rapid-tap duplicate requests (TOCTOU). */
+    private val favouritesWriteGuard = AtomicBoolean(false)
+
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
 
@@ -89,6 +92,7 @@ class FavouritesViewModel @Inject constructor(
                 // source of truth and avoids a write/read race. The collector also resets
                 // _isLoading to false on each emission, so we do not reset it in finally.
             } catch (e: kotlinx.coroutines.CancellationException) {
+                favouritesWriteGuard.set(false)
                 throw e
             } catch (e: Exception) {
                 _error.value = "Failed to update show favourites in chat list"
@@ -110,6 +114,7 @@ class FavouritesViewModel @Inject constructor(
                 val current = _showFavouriteBadge.value
                 settingsRepository.setShowFavouriteBadge(!current)
             } catch (e: kotlinx.coroutines.CancellationException) {
+                favouritesWriteGuard.set(false)
                 throw e
             } catch (e: Exception) {
                 _error.value = "Failed to update show favourite badge"

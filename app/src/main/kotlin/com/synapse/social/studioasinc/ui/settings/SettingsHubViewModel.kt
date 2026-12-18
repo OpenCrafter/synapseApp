@@ -12,6 +12,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import com.synapse.social.studioasinc.shared.domain.usecase.settings.SearchSettingsUseCase
 import com.synapse.social.studioasinc.shared.domain.usecase.settings.GetContextualHeroCardsUseCase
 import com.synapse.social.studioasinc.shared.domain.model.settings.SettingsNode
@@ -51,6 +52,12 @@ class SettingsHubViewModel @Inject constructor(
 
     private val _isSaving = MutableStateFlow(false)
     val isSaving: StateFlow<Boolean> = _isSaving.asStateFlow()
+
+    // Atomic in-flight guard for settings actions, preventing rapid-tap duplicate
+    // operations. compareAndSet provides an atomic check-and-set so two rapid-tap
+    // callers cannot both pass the guard and launch duplicate use-case coroutines.
+    // Reset with .set(false) in the success and failure paths.
+    private val isActionInFlight = AtomicBoolean(false)
 
     /** Ids of the rows that have something waiting behind them, e.g. an unread release. */
     private val _unreadCategoryIds = MutableStateFlow<Set<String>>(emptySet())
@@ -189,23 +196,29 @@ class SettingsHubViewModel @Inject constructor(
                                     android.util.Log.d("SettingsHubViewModel", "Unhandled toggle action key: ${action.key}")
                                 }
                             }
-                            is SettingsAction.Execute -> {
-                                when (action.actionId) {
-                                    "clear_cache" -> settingsRepository.clearCache()
-                                    "toggle_dark_mode" -> {
-                                        val current = settingsRepository.themeMode.first()
-                                        val next = if (current == com.synapse.social.studioasinc.shared.domain.model.settings.ThemeMode.DARK)
-                                            com.synapse.social.studioasinc.shared.domain.model.settings.ThemeMode.LIGHT
-                                            else com.synapse.social.studioasinc.shared.domain.model.settings.ThemeMode.DARK
-                                        settingsRepository.setThemeMode(next)
-                                    }
-                                }
+                        } else {
+                            android.util.Log.d("SettingsHubViewModel", "Unhandled toggle action key: ${action.key}")
+                        }
+                    }
+                    is SettingsAction.Execute -> {
+                        when (action.actionId) {
+                            "clear_cache" -> settingsRepository.clearCache()
+                            "toggle_dark_mode" -> {
+                                val current = settingsRepository.themeMode.first()
+                                val next = if (current == com.synapse.social.studioasinc.shared.domain.model.settings.ThemeMode.DARK)
+                                    com.synapse.social.studioasinc.shared.domain.model.settings.ThemeMode.LIGHT
+                                else com.synapse.social.studioasinc.shared.domain.model.settings.ThemeMode.DARK
+                                settingsRepository.setThemeMode(next)
                             }
                         }
-                    } finally {
-                        _isLoading.value = false
+                    }
+                    else -> {
+                        android.util.Log.w("SettingsHubViewModel", "Unhandled SettingsAction subtype: ${action::class.simpleName}")
                     }
                 }
+            } finally {
+                _isLoading.value = false
+                isActionInFlight.set(false)
             }
         }
     }

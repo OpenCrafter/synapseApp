@@ -170,6 +170,7 @@ class BusinessPlatformViewModel @Inject constructor(
             } finally {
                 applyForVerificationGuard.set(false)
                 _isLoading.value = false
+                isApplyingVerificationGuard.set(false)
             }
         }
     }
