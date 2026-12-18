@@ -92,6 +92,15 @@ class ResetPasswordViewModel @Inject constructor(
                     }
                 )
             } finally {
+                // Always release the loading flag so the user can retry after success,
+                // failure, or coroutine cancellation. Matches the established convention
+                // used by WorkEducationViewModel, InterestsSkillsViewModel, etc.
+                _uiState.update { current: AuthUiState ->
+                    when (current) {
+                        is AuthUiState.ResetPassword -> current.copy(isLoading = false)
+                        else -> current
+                    }
+                }
                 // Always reset the rapid-tap guard so the user can retry after success or failure.
                 // Without this, a failed (or successful) reset leaves isResettingPassword == true
                 // forever, permanently blocking any subsequent password-reset attempt.
