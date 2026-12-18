@@ -65,19 +65,25 @@ class AboutOpenSourceViewModel @Inject constructor(
     private fun loadLicenses() {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, loadFailed = false) }
-            val result = try {
-                getOpenSourceLicensesUseCase()
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            }
-            result.fold(
-                onSuccess = { licenses ->
-                    _uiState.update { it.copy(entries = licenses, isLoading = false) }
-                },
-                onFailure = {
-                    _uiState.update { it.copy(entries = emptyList(), isLoading = false, loadFailed = true) }
+            try {
+                val result = try {
+                    getOpenSourceLicensesUseCase()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 }
-            )
+                result.fold(
+                    onSuccess = { licenses ->
+                        _uiState.update { it.copy(entries = licenses, isLoading = false) }
+                    },
+                    onFailure = {
+                        _uiState.update { it.copy(entries = emptyList(), isLoading = false, loadFailed = true) }
+                    }
+                )
+            } finally {
+                // Guarantee the loading flag is reset even when the coroutine is cancelled before
+                // the use case completes, preventing a stuck loading spinner on the About screen.
+                _uiState.update { it.copy(isLoading = false) }
+            }
         }
     }
 }
