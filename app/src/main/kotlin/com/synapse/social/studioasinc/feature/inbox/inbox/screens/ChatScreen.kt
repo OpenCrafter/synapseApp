@@ -642,17 +642,17 @@ val currentUserId = currentUserIdState ?: ""
                                 onOpenBatchGallery = { batchGalleryMessage = it },
                                 onVoteOption = { messageId, optionId -> viewModel.voteInPoll(messageId, optionId) },
                                 onOpenPost = onOpenPost,
-                                onOpenStory = { storyId -> try { uriHandler.openUri("synapse://story/$storyId") } catch (_: Exception) {} },
+                                onOpenStory = { storyId -> try { uriHandler.openUri("synapse://story/$storyId") } catch (_: Exception) { coroutineScope.launch { snackbarHostState.showSnackbar(message = context.getString(R.string.error_cannot_open_link)) } } },
                                 onOpenEphemeralMedia = { mediaUrl -> 
                                 try { 
                                     uriHandler.openUri(mediaUrl)
                                     messages.find { it.mediaUrl == mediaUrl && it.metadataContainer?.viewOnce?.isConsumed != true }?.id?.let { viewModel.markViewOnceConsumed(it) }
-                                } catch (_: Exception) {} 
+                                } catch (_: Exception) { coroutineScope.launch { snackbarHostState.showSnackbar(message = context.getString(R.string.error_cannot_open_link)) } } 
                             },
-                                onOpenEvent = { eventId -> try { uriHandler.openUri("synapse://event/$eventId") } catch (_: Exception) {} },
-                                onOpenProduct = { productId -> try { uriHandler.openUri("synapse://product/$productId") } catch (_: Exception) {} },
-                                onOpenMap = { lat, lon -> try { uriHandler.openUri("https://maps.google.com/?q=$lat,$lon") } catch (_: Exception) {} },
-                                onContactAction = { phone -> try { uriHandler.openUri("tel:$phone") } catch (_: Exception) {} },
+                                onOpenEvent = { eventId -> try { uriHandler.openUri("synapse://event/$eventId") } catch (_: Exception) { coroutineScope.launch { snackbarHostState.showSnackbar(message = context.getString(R.string.error_cannot_open_link)) } } },
+                                onOpenProduct = { productId -> try { uriHandler.openUri("synapse://product/$productId") } catch (_: Exception) { coroutineScope.launch { snackbarHostState.showSnackbar(message = context.getString(R.string.error_cannot_open_link)) } } },
+                                onOpenMap = { lat, lon -> try { uriHandler.openUri("https://maps.google.com/?q=$lat,$lon") } catch (_: Exception) { coroutineScope.launch { snackbarHostState.showSnackbar(message = context.getString(R.string.error_cannot_open_link)) } } },
+                                onContactAction = { phone -> try { uriHandler.openUri("tel:$phone") } catch (_: Exception) { coroutineScope.launch { snackbarHostState.showSnackbar(message = context.getString(R.string.error_cannot_open_link)) } } },
                                 onRetryClick = viewModel::retrySendMessage
                             )
                         }
