@@ -98,9 +98,20 @@ class PasskeysViewModel @Inject constructor(
     }
 
     fun removePasskey(id: String, onResult: (Boolean) -> Unit) {
-        if (_uiState.value.removingIds.contains(id)) {
-            // Guard against concurrent invocations (e.g. rapid double-tap): multiple in-flight
-            // removals would each refresh passkeys and could leave state inconsistent.
+        // Atomically claim the id before launching so two rapid taps cannot both pass the guard
+        // and launch duplicate removals for the same passkey (TOCTOU). Mirrors addPasskey()'s
+        // check-and-set convention.
+        var alreadyRemoving = false
+        _uiState.update { state ->
+            if (state.removingIds.contains(id)) {
+                alreadyRemoving = true
+                state
+            } else {
+                alreadyRemoving = false
+                state.copy(removingIds = state.removingIds + id, error = null)
+            }
+        }
+        if (alreadyRemoving) {
             onResult(false)
             return
         }

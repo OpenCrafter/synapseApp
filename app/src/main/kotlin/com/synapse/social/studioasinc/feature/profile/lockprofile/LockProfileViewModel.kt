@@ -53,22 +53,26 @@ class LockProfileViewModel @Inject constructor(
 
     private fun loadCurrentProfile() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
-            val userId = getCurrentUserIdUseCase()
-            currentUserId = userId
+            try {
+                _uiState.update { it.copy(isLoading = true) }
+                val userId = getCurrentUserIdUseCase()
+                currentUserId = userId
 
-            if (userId != null) {
-                getProfileUseCase(userId).take(1).collect { result ->
-                    result.onSuccess { profile ->
-                        persistedIsPrivate = profile.isPrivate
-                        _uiState.update { it.copy(isPrivate = profile.isPrivate, isLoading = false, isProfileLoaded = true, error = null) }
-                        if (profile.isPrivate) loadPendingRequests()
-                    }.onFailure { error ->
-                        _uiState.update { it.copy(error = error.message, isLoading = false) }
+                if (userId != null) {
+                    getProfileUseCase(userId).take(1).collect { result ->
+                        result.onSuccess { profile ->
+                            persistedIsPrivate = profile.isPrivate
+                            _uiState.update { it.copy(isPrivate = profile.isPrivate, isLoading = false, isProfileLoaded = true, error = null) }
+                            if (profile.isPrivate) loadPendingRequests()
+                        }.onFailure { error ->
+                            _uiState.update { it.copy(error = error.message, isLoading = false) }
+                        }
                     }
+                } else {
+                    _uiState.update { it.copy(error = "User not logged in", isLoading = false) }
                 }
-            } else {
-                _uiState.update { it.copy(error = "User not logged in", isLoading = false) }
+            } finally {
+                _uiState.update { it.copy(isLoading = false) }
             }
         }
     }
@@ -76,10 +80,18 @@ class LockProfileViewModel @Inject constructor(
     fun loadPendingRequests() {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoadingRequests = true, requestsError = null) }
-            getPendingFollowRequestsUseCase().onSuccess { requests ->
-                _uiState.update { it.copy(followRequests = requests, isLoadingRequests = false) }
-            }.onFailure { error ->
-                _uiState.update { it.copy(isLoadingRequests = false, requestsError = error.message) }
+            try {
+                getPendingFollowRequestsUseCase().onSuccess { requests ->
+                    _uiState.update { it.copy(followRequests = requests, isLoadingRequests = false) }
+                }.onFailure { error ->
+                    _uiState.update { it.copy(isLoadingRequests = false, requestsError = error.message) }
+                }
+            } finally {
+                // Always reset isLoadingRequests, even if the coroutine is cancelled before
+                // onSuccess/onFailure runs, so the follow-requests list can be reloaded.
+                if (_uiState.value.isLoadingRequests) {
+                    _uiState.update { it.copy(isLoadingRequests = false) }
+                }
             }
         }
     }

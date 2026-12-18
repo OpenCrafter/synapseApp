@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 
 
 @HiltViewModel
@@ -38,6 +39,11 @@ class LanguageRegionViewModel @Inject constructor(
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
+    // Atomic in-flight guard preventing rapid-tap duplicate language change requests.
+    // compareAndSet closes the TOCTOU window where two rapid taps both observe
+    // _isLoading == false before either one sets the flag.
+    private val isLanguageChangingGuard = AtomicBoolean(false)
 
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
@@ -232,6 +238,7 @@ class LanguageRegionViewModel @Inject constructor(
                 _error.value = "Failed to change language"
             } finally {
                 _isLoading.value = false
+                isLanguageChangingGuard.set(false)
             }
         }
     }

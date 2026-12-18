@@ -145,47 +145,51 @@ class PhotoHistoryViewModel @Inject constructor(
         // pass the guard before the flag is raised (TOCTOU).
         _uiState.update { it.copy(isDeleting = true, deleteError = null) }
         viewModelScope.launch {
-            val type = _uiState.value.photoType
-            val userId = repository.getCurrentUserId()
-            if (userId == null) {
-                 _uiState.update { it.copy(isDeleting = false, deleteError = "User not logged in") }
-                 return@launch
-            }
-
-            if (storageObjectKey(item.imageUrl) == storageObjectKey(_uiState.value.currentPhotoUrl)) {
-                 val updateData = mutableMapOf<String, Any?>()
-                 when (type) {
-                    PhotoType.PROFILE -> updateData["avatar"] = null
-                    PhotoType.COVER -> updateData["profile_cover_image"] = null
-                 }
-                 val updateResult = repository.updateProfile(userId, updateData)
-                 if (updateResult.isFailure) {
-                     _uiState.update { it.copy(
-                         isDeleting = false,
-                         deleteError = "Failed to update profile: ${updateResult.exceptionOrNull()?.message ?: "unknown error"}"
-                     )}
+            try {
+                val type = _uiState.value.photoType
+                val userId = repository.getCurrentUserId()
+                if (userId == null) {
+                     _uiState.update { it.copy(isDeleting = false, deleteError = "User not logged in") }
                      return@launch
-                 }
-                 _uiState.update { it.copy(currentPhotoUrl = null) }
-            }
-
-            val result = when (type) {
-                PhotoType.PROFILE -> repository.deleteProfileHistoryItem(item.id)
-                PhotoType.COVER -> repository.deleteCoverHistoryItem(item.id)
-            }
-
-            result.fold(
-                onSuccess = {
-                    // Keep isDeleting true until the refreshed history arrives so the delete
-                    // button stays disabled and the dialog cannot re-open a duplicate request.
-                    loadHistory(type) {
-                        _uiState.update { it.copy(isDeleting = false, deleteError = null) }
-                    }
-                },
-                onFailure = { error ->
-                    _uiState.update { it.copy(isDeleting = false, deleteError = "Failed to delete item: ${error.message}") }
                 }
-            )
+
+                if (storageObjectKey(item.imageUrl) == storageObjectKey(_uiState.value.currentPhotoUrl)) {
+                     val updateData = mutableMapOf<String, Any?>()
+                     when (type) {
+                        PhotoType.PROFILE -> updateData["avatar"] = null
+                        PhotoType.COVER -> updateData["profile_cover_image"] = null
+                     }
+                     val updateResult = repository.updateProfile(userId, updateData)
+                     if (updateResult.isFailure) {
+                         _uiState.update { it.copy(
+                             isDeleting = false,
+                             deleteError = "Failed to update profile: ${updateResult.exceptionOrNull()?.message ?: "unknown error"}"
+                         )}
+                         return@launch
+                     }
+                     _uiState.update { it.copy(currentPhotoUrl = null) }
+                }
+
+                val result = when (type) {
+                    PhotoType.PROFILE -> repository.deleteProfileHistoryItem(item.id)
+                    PhotoType.COVER -> repository.deleteCoverHistoryItem(item.id)
+                }
+
+                result.fold(
+                    onSuccess = {
+                        // Keep isDeleting true until the refreshed history arrives so the delete
+                        // button stays disabled and the dialog cannot re-open a duplicate request.
+                        loadHistory(type) {
+                            _uiState.update { it.copy(isDeleting = false, deleteError = null) }
+                        }
+                    },
+                    onFailure = { error ->
+                        _uiState.update { it.copy(isDeleting = false, deleteError = "Failed to delete item: ${error.message}") }
+                    }
+                )
+            } finally {
+                _uiState.update { it.copy(isDeleting = false) }
+            }
         }
     }
 }

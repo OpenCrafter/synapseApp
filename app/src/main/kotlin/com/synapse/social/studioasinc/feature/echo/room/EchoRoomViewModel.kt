@@ -405,36 +405,39 @@ class EchoRoomViewModel @Inject constructor(
         }
         viewModelScope.launch {
             _uiState.update { it.copy(busy = true, error = null) }
-            val result = if (tokenAllowsPublish) {
-                audioEngine.setMicrophoneEnabled(true)
-            } else {
-                // Promoted after connecting: the grant only exists in a new token. connect()
-                // swallows a mic failure to keep listening, so open it explicitly for a real result.
-                val reconnected = selfReconnect { ReconnectPlan(publish = true, grantsPublish = true) }
-                if (reconnected == null) {
-                    _uiState.update { it.copy(busy = false) }
-                    return@launch
-                }
-                if (reconnected.isSuccess) audioEngine.setMicrophoneEnabled(true) else reconnected
-            }
-            result
-                .onSuccess {
-                    _uiState.update {
-                        it.copy(
-                            busy = false,
-                            micEnabled = true,
-                            micBlocked = false,
-                            hasUsedMicrophone = true
-                        )
+            try {
+                val result = if (tokenAllowsPublish) {
+                    audioEngine.setMicrophoneEnabled(true)
+                } else {
+                    // Promoted after connecting: the grant only exists in a new token. connect()
+                    // swallows a mic failure to keep listening, so open it explicitly for a real result.
+                    val reconnected = selfReconnect { ReconnectPlan(publish = true, grantsPublish = true) }
+                    if (reconnected == null) {
+                        return@launch
                     }
-                    refreshHold()
+                    if (reconnected.isSuccess) audioEngine.setMicrophoneEnabled(true) else reconnected
                 }
-                .onFailure { error ->
-                    Napier.w("Echo microphone could not be opened: ${error.message}", tag = TAG)
-                    _uiState.update { it.copy(busy = false, error = error.toEchoErrorKind()) }
-                    // A failed promotion reconnect leaves no connection; startRecovery() no-ops otherwise.
-                    startRecovery()
-                }
+                result
+                    .onSuccess {
+                        _uiState.update {
+                            it.copy(
+                                busy = false,
+                                micEnabled = true,
+                                micBlocked = false,
+                                hasUsedMicrophone = true
+                            )
+                        }
+                        refreshHold()
+                    }
+                    .onFailure { error ->
+                        Napier.w("Echo microphone could not be opened: ${error.message}", tag = TAG)
+                        _uiState.update { it.copy(busy = false, error = error.toEchoErrorKind()) }
+                        // A failed promotion reconnect leaves no connection; startRecovery() no-ops otherwise.
+                        startRecovery()
+                    }
+            } finally {
+                _uiState.update { if (it.busy) it.copy(busy = false) else it }
+            }
         }
     }
 
@@ -465,12 +468,16 @@ class EchoRoomViewModel @Inject constructor(
         val raised = !state.handRaised
         _uiState.update { it.copy(busy = true, error = null) }
         viewModelScope.launch {
-            setHandRaised(roomId, raised)
-                .onSuccess { _uiState.update { it.copy(handRaised = raised, busy = false) } }
-                .onFailure { error ->
-                    Napier.w("Echo hand could not be lowered or raised: ${error.message}", tag = TAG)
-                    _uiState.update { it.copy(error = error.toEchoErrorKind(), busy = false) }
-                }
+            try {
+                setHandRaised(roomId, raised)
+                    .onSuccess { _uiState.update { it.copy(handRaised = raised, busy = false) } }
+                    .onFailure { error ->
+                        Napier.w("Echo hand could not be lowered or raised: ${error.message}", tag = TAG)
+                        _uiState.update { it.copy(error = error.toEchoErrorKind(), busy = false) }
+                    }
+            } finally {
+                _uiState.update { if (it.busy) it.copy(busy = false) else it }
+            }
         }
     }
 
@@ -514,16 +521,19 @@ class EchoRoomViewModel @Inject constructor(
         if (audioEngine.state.value != EchoAudioConnection.CONNECTED) return
         _uiState.update { it.copy(busy = true, error = null) }
         viewModelScope.launch {
-            showReaction(
-                EchoReaction(
-                    userId = state.detail?.viewerId.orEmpty(),
-                    emoji = emoji
+            try {
+                showReaction(
+                    EchoReaction(
+                        userId = state.detail?.viewerId.orEmpty(),
+                        emoji = emoji
+                    )
                 )
-            )
-            audioEngine.sendReaction(emoji).onFailure { error ->
-                Napier.w("Echo reaction could not be sent: ${error.message}", tag = TAG)
+                audioEngine.sendReaction(emoji).onFailure { error ->
+                    Napier.w("Echo reaction could not be sent: ${error.message}", tag = TAG)
+                }
+            } finally {
+                _uiState.update { if (it.busy) it.copy(busy = false) else it }
             }
-            _uiState.update { it.copy(busy = false) }
         }
     }
 
@@ -537,14 +547,18 @@ class EchoRoomViewModel @Inject constructor(
         // coroutine would leave a dispatch-delay window where duplicate `endRoom()` calls slip through.
         _uiState.update { it.copy(busy = true, error = null) }
         viewModelScope.launch {
-            endRoom(roomId)
-                .onSuccess { finishEnded() }
-                .onFailure { error ->
-                    Napier.w("Echo room could not be ended: ${error.message}", tag = TAG)
-                    _uiState.update {
-                        it.copy(busy = false, error = error.toEchoErrorKind())
+            try {
+                endRoom(roomId)
+                    .onSuccess { finishEnded() }
+                    .onFailure { error ->
+                        Napier.w("Echo room could not be ended: ${error.message}", tag = TAG)
+                        _uiState.update {
+                            it.copy(busy = false, error = error.toEchoErrorKind())
+                        }
                     }
-                }
+            } finally {
+                _uiState.update { if (it.busy) it.copy(busy = false) else it }
+            }
         }
     }
 

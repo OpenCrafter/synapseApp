@@ -1283,17 +1283,25 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
         }
         _isSearching.value = true
         viewModelScope.launch {
-            searchMessagesUseCase(chatId, query)
-                .onSuccess { results ->
-                    if (activeSearchQuery != query) return@onSuccess
-                    _searchResults.value = results
-                    _isSearching.value = false
-                }
-                .onFailure {
-                    if (activeSearchQuery != query) return@onFailure
-                    _error.value = "Failed to search messages"
-                    _isSearching.value = false
-                }
+            try {
+                searchMessagesUseCase(chatId, query)
+                    .onSuccess { results ->
+                        if (activeSearchQuery != query) return@onSuccess
+                        _searchResults.value = results
+                        _isSearching.value = false
+                    }
+                    .onFailure {
+                        if (activeSearchQuery != query) return@onFailure
+                        _error.value = "Failed to search messages"
+                        _isSearching.value = false
+                    }
+            } finally {
+                // Always reset the searching flag so a cancelled coroutine (e.g. navigation away,
+                // ViewModel cleared, or a replacement search) cannot leave the UI stuck in a
+                // perpetual searching state. Matches the defensive finally pattern used by
+                // exportChat(), loadMoreMessages(), and other ViewModel methods in this class.
+                _isSearching.value = false
+            }
         }
     }
 

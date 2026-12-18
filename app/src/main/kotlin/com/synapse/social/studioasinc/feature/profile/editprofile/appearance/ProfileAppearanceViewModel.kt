@@ -39,6 +39,8 @@ class ProfileAppearanceViewModel @Inject constructor(
     val navigationEvents: SharedFlow<ProfileAppearanceNavigation> = _navigationEvents.asSharedFlow()
 
     private var lastCoverUri: Uri? = null
+    /** Atomic in-flight guard for cover apply/remove operations to prevent rapid-tap duplicates. */
+    private val coverOperationGuard = AtomicBoolean(false)
 
     // Atomic in-flight guard for cover operations, preventing rapid-tap duplicate uploads/removals.
     // compareAndSet closes the TOCTOU window where two rapid taps both observe isSaving == false
@@ -51,29 +53,33 @@ class ProfileAppearanceViewModel @Inject constructor(
 
     fun loadProfileAppearance() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
-            val userId = repository.getCurrentUserId()
-            if (userId == null) {
-                _uiState.update { it.copy(isLoading = false, error = "User not logged in") }
-                return@launch
-            }
+            try {
+                _uiState.update { it.copy(isLoading = true, error = null) }
+                val userId = repository.getCurrentUserId()
+                if (userId == null) {
+                    _uiState.update { it.copy(isLoading = false, error = "User not logged in") }
+                    return@launch
+                }
 
-            repository.getUserProfile(userId).collect { result ->
-                result.fold(
-                    onSuccess = { profile ->
-                        _uiState.update { currentState ->
-                            currentState.copy(
-                                isLoading = false,
-                                profile = profile,
-                                avatarUrl = profile.avatar?.ifBlank { null },
-                                coverUrl = profile.profileCoverImage?.ifBlank { null }
-                            )
+                repository.getUserProfile(userId).collect { result ->
+                    result.fold(
+                        onSuccess = { profile ->
+                            _uiState.update { currentState ->
+                                currentState.copy(
+                                    isLoading = false,
+                                    profile = profile,
+                                    avatarUrl = profile.avatar?.ifBlank { null },
+                                    coverUrl = profile.profileCoverImage?.ifBlank { null }
+                                )
+                            }
+                        },
+                        onFailure = { error ->
+                            _uiState.update { it.copy(isLoading = false, error = error.message) }
                         }
-                    },
-                    onFailure = { error ->
-                        _uiState.update { it.copy(isLoading = false, error = error.message) }
-                    }
-                )
+                    )
+                }
+            } finally {
+                _uiState.update { if (it.isLoading) it.copy(isLoading = false) else it }
             }
         }
     }

@@ -217,24 +217,28 @@ class WordEffectsViewModel @Inject constructor(
         _uiState.update { it.copy(deletingIds = it.deletingIds + effectId, errorMessageRes = null) }
 
         viewModelScope.launch {
-            deleteWordEffectUseCase(chatId, effectId)
-                .onSuccess {
-                    _uiState.update { state ->
-                        state.copy(
-                            effects = state.effects.filterNot { it.id == effectId },
-                            deletingIds = state.deletingIds - effectId
-                        )
+            try {
+                deleteWordEffectUseCase(chatId, effectId)
+                    .onSuccess {
+                        _uiState.update { state ->
+                            state.copy(
+                                effects = state.effects.filterNot { it.id == effectId },
+                                deletingIds = state.deletingIds - effectId
+                            )
+                        }
+                        resolvePreview()
+                        onResult(true)
                     }
-                    resolvePreview()
-                    onResult(true)
-                }
-                .onFailure {
-                    _uiState.update { it.copy(
-                        deletingIds = it.deletingIds - effectId,
-                        errorMessageRes = R.string.word_effects_error_delete
-                    )}
-                    onResult(false)
-                }
+                    .onFailure {
+                        _uiState.update { it.copy(
+                            deletingIds = it.deletingIds - effectId,
+                            errorMessageRes = R.string.word_effects_error_delete
+                        )}
+                        onResult(false)
+                    }
+            } finally {
+                _uiState.update { it.copy(deletingIds = it.deletingIds - effectId) }
+            }
         }
     }
 

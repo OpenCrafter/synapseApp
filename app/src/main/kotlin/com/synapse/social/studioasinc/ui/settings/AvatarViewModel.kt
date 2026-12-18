@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 @HiltViewModel
@@ -35,6 +36,11 @@ class AvatarViewModel @Inject constructor(
 
     private val _isRemoving = MutableStateFlow(false)
     val isRemoving: StateFlow<Boolean> = _isRemoving.asStateFlow()
+
+    // Atomic in-flight guard preventing rapid-tap duplicate profile photo removal requests.
+    // compareAndSet closes the TOCTOU window where two rapid taps both observe
+    // _isRemoving == false before either one sets the flag.
+    private val isRemovingGuard = AtomicBoolean(false)
 
     init {
         loadCurrentAvatar()
@@ -206,7 +212,7 @@ class AvatarViewModel @Inject constructor(
     }
 
     fun removeProfilePhoto(onSuccess: () -> Unit, onError: (String) -> Unit) {
-        if (_isRemoving.value) return
+        if (!isRemovingGuard.compareAndSet(false, true)) return
         // Mark removing synchronously before launching so a near-simultaneous second tap cannot
         // pass the guard before the flag is raised (TOCTOU). Matches the guard convention used
         // by updatePhotoProvider/updateVideoProvider/updateOtherProvider in SettingsViewModel.
@@ -232,6 +238,7 @@ class AvatarViewModel @Inject constructor(
                 onError(e.message ?: "An unexpected error occurred")
             } finally {
                 _isRemoving.value = false
+                isRemovingGuard.set(false)
             }
         }
     }

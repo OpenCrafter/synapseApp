@@ -53,21 +53,25 @@ class ProfileMediaViewModel @Inject constructor(
                 return@launch
             }
 
-            repository.getUserProfile(userId).collect { result ->
-                result.fold(
-                    onSuccess = { profile ->
-                        _uiState.update { currentState ->
-                            currentState.copy(
-                                isLoading = false,
-                                avatarUrl = profile.avatar?.ifBlank { null },
-                                coverUrl = profile.profileCoverImage?.ifBlank { null }
-                            )
+            try {
+                repository.getUserProfile(userId).collect { result ->
+                    result.fold(
+                        onSuccess = { profile ->
+                            _uiState.update { currentState ->
+                                currentState.copy(
+                                    isLoading = false,
+                                    avatarUrl = profile.avatar?.ifBlank { null },
+                                    coverUrl = profile.profileCoverImage?.ifBlank { null }
+                                )
+                            }
+                        },
+                        onFailure = { error ->
+                            _uiState.update { it.copy(isLoading = false, error = error.message) }
                         }
-                    },
-                    onFailure = { error ->
-                        _uiState.update { it.copy(isLoading = false, error = error.message) }
-                    }
-                )
+                    )
+                }
+            } finally {
+                _uiState.update { it.copy(isLoading = false) }
             }
         }
     }

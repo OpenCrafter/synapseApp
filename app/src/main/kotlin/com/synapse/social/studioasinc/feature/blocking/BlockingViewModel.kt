@@ -131,17 +131,25 @@ class BlockingViewModel @Inject constructor(
     fun loadBlockedUsers() {
         viewModelScope.launch {
             _uiState.value = BlockingUiState.Loading
-            
-            getBlockedUsersUseCase()
-                .onSuccess { users ->
-                    _blockedUsers.value = users
+            try {
+                getBlockedUsersUseCase()
+                    .onSuccess { users ->
+                        _blockedUsers.value = users
+                        _uiState.value = BlockingUiState.Idle
+                    }
+                    .onFailure { error ->
+                        _uiState.value = BlockingUiState.Error(
+                            message = error.message ?: "Failed to load blocked users"
+                        )
+                    }
+            } finally {
+                // Guarantee the loading state resolves even if the coroutine is cancelled
+                // before onSuccess/onFailure run, so the blocked-users list is not left
+                // stuck showing a perpetual loading spinner.
+                if (_uiState.value == BlockingUiState.Loading) {
                     _uiState.value = BlockingUiState.Idle
                 }
-                .onFailure { error ->
-                    _uiState.value = BlockingUiState.Error(
-                        message = error.message ?: "Failed to load blocked users"
-                    )
-                }
+            }
         }
     }
     
