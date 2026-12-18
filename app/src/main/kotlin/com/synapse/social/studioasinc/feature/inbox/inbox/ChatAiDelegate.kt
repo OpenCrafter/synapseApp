@@ -97,15 +97,14 @@ class ChatAiDelegate(
     }
 
     fun summarizeChat(currentMessages: List<Message>) {
+        if (currentMessages.isEmpty()) {
+            _chatSummary.value = "No messages to summarize."
+            return
+        }
         // Guard against duplicate concurrent chat-summarization requests from rapid taps.
         if (!isSummarizingChatGuard.compareAndSet(false, true)) return
         val job = viewModelScope.launch {
             try {
-                if (currentMessages.isEmpty()) {
-                    _chatSummary.value = "No messages to summarize."
-                    return@launch
-                }
-
                 onLoading(true)
 
                 // Consider recent messages to avoid prompt limits
@@ -146,6 +145,8 @@ class ChatAiDelegate(
                     .onSuccess { _messageSummary.value = it }
                     .onFailure { _messageSummary.value = "Failed to summarize: ${it.message}" }
             } finally {
+                // Always reset the in-flight flag so coroutine cancellation cannot
+                // permanently lock out future summarizeMessage calls.
                 _isSummarizingMessage.value = false
                 isSummarizingMessageGuard.set(false)
             }
