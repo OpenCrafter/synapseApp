@@ -92,6 +92,12 @@ class ResetPasswordViewModel @Inject constructor(
                 )
             } finally {
                 isResettingPassword.set(false)
+                // Always reset isLoading even if the coroutine is cancelled before
+                // onSuccess/onFailure runs, so the submit button is not bricked and the user can retry.
+                val currentState = _uiState.value as? AuthUiState.ResetPassword
+                if (currentState != null && currentState.isLoading) {
+                    _uiState.value = currentState.copy(isLoading = false)
+                }
             }
         }
     }
