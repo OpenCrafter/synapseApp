@@ -17,7 +17,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
-import java.util.concurrent.atomic.AtomicBoolean
 
 @HiltViewModel
 class ForgotPasswordViewModel @Inject constructor(
@@ -36,7 +35,7 @@ class ForgotPasswordViewModel @Inject constructor(
     // sendPasswordResetUseCase calls. compareAndSet provides an atomic check-and-set so
     // two rapid-tap callers cannot both pass the guard and launch duplicate use-case
     // coroutines. Reset with .set(false) in both success and failure paths.
-    private val isSendingReset = AtomicBoolean(false)
+    private val isSubmitting = AtomicBoolean(false)
 
     fun onEmailChanged(email: String) {
         val isValid = validateEmailUseCase(email) is ValidationResult.Valid

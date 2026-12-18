@@ -74,6 +74,7 @@ class CreateGroupViewModel @Inject constructor(
     val isLoadingUsers: StateFlow<Boolean> = _isLoadingUsers.asStateFlow()
     /** Atomic in-flight guard for group creation, preventing rapid-tap duplicate creation requests. */
     private val _isCreatingGuard = AtomicBoolean(false)
+    private val __isUpdatingInviteGuard = AtomicBoolean(false)
     private val _isCreating = MutableStateFlow(false)
     val isCreating: StateFlow<Boolean> = _isCreating.asStateFlow()
     private val _isChangingRole = MutableStateFlow(false)
@@ -223,7 +224,7 @@ class CreateGroupViewModel @Inject constructor(
         if (_selectedUsers.value.isEmpty()) { _error.value = GroupCreationError.MEMBER_REQUIRED; return }
         // Atomic guard against rapid-tap duplicate group creation. compareAndSet closes the TOCTOU
         // window where two rapid taps both observe _isCreating == false before either sets the flag.
-        if (!isCreatingGuard.compareAndSet(false, true)) return
+        if (!_isCreatingGuard.compareAndSet(false, true)) return
         _isCreating.value = true
 
         val job = viewModelScope.launch {
@@ -254,7 +255,7 @@ class CreateGroupViewModel @Inject constructor(
         // invokeOnCompletion always runs, even if the coroutine never begins.
         job.invokeOnCompletion {
             _isCreating.value = false
-            isCreatingGuard.set(false)
+            _isCreatingGuard.set(false)
         }
     }
 
@@ -280,7 +281,7 @@ class CreateGroupViewModel @Inject constructor(
 
     fun regenerateInvite() {
         val chatId = _createdChatId.value ?: return
-        if (!isUpdatingInviteGuard.compareAndSet(false, true)) return
+        if (!_isUpdatingInviteGuard.compareAndSet(false, true)) return
         _isUpdatingInvite.value = true
         viewModelScope.launch {
             try {

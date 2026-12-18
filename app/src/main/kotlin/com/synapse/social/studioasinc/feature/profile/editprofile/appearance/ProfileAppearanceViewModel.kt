@@ -42,11 +42,6 @@ class ProfileAppearanceViewModel @Inject constructor(
     /** Atomic in-flight guard for cover apply/remove operations to prevent rapid-tap duplicates. */
     private val coverOperationGuard = AtomicBoolean(false)
 
-    // Atomic in-flight guard for cover operations, preventing rapid-tap duplicate uploads/removals.
-    // compareAndSet closes the TOCTOU window where two rapid taps both observe isSaving == false
-    // before either one sets the flag.
-    private val coverOperationGuard = AtomicBoolean(false)
-
     init {
         loadProfileAppearance()
     }
@@ -198,7 +193,7 @@ class ProfileAppearanceViewModel @Inject constructor(
                                         uploadState = UploadState.Success
                                     )
                                 }
-                                _isSavingGuard.set(false)
+                                coverOperationGuard.set(false)
                             },
                             onFailure = { saveError ->
                                 _uiState.update {
@@ -209,7 +204,7 @@ class ProfileAppearanceViewModel @Inject constructor(
                                         )
                                     )
                                 }
-                                _isSavingGuard.set(false)
+                                coverOperationGuard.set(false)
                             }
                         )
                     },
@@ -220,11 +215,11 @@ class ProfileAppearanceViewModel @Inject constructor(
                                 uploadState = UploadState.Error(error.message ?: "Cover upload failed")
                             )
                         }
-                        _isSavingGuard.set(false)
+                        coverOperationGuard.set(false)
                     }
                 )
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                _isSavingGuard.set(false)
+                coverOperationGuard.set(false)
                 throw cancelled
             } catch (e: Exception) {
                 _uiState.update {

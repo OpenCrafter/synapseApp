@@ -170,43 +170,10 @@ class PersonalInformationViewModel @Inject constructor(
                     _uiState.update { it.copy(isSaving = false, error = error.message ?: "Failed to save personal information") }
                     _isSavingGuard.set(false)
                 }
-
-                val updateData = mutableMapOf<String, Any?>()
-
-                if (state.pronouns.isNotBlank()) {
-                    updateData["pronouns"] = state.pronouns
-                } else {
-                    updateData["pronouns"] = null
-                }
-
-                if (state.birthday.isNotBlank()) {
-                    updateData["birthday"] = state.birthday
-                } else {
-                    updateData["birthday"] = null
-                }
-
-                updateData["gender"] = state.gender.name.lowercase()
-
-                if (state.relationshipStatus != null) {
-                    updateData["relationship_status"] = state.relationshipStatus.displayName
-                } else {
-                    updateData["relationship_status"] = null
-                }
-
-                val result = repository.updateProfile(userId, updateData)
-                result.fold(
-                    onSuccess = {
-                        _uiState.update { it.copy(isSaving = false, hasChanges = false, saveSuccess = true) }
-                        _navigationEvents.emit(PersonalInformationNavigation.NavigateBack)
-                    },
-                    onFailure = { error ->
-                        _uiState.update { it.copy(isSaving = false, error = error.message ?: "Failed to save personal information") }
-                    }
-                )
-            } finally {
-                _uiState.update { if (it.isSaving) it.copy(isSaving = false) else it }
-                isSavingGuard.set(false)
-            }
+            )
+        } finally {
+            _uiState.update { if (it.isSaving) it.copy(isSaving = false) else it }
+            _isSavingGuard.set(false)
         }
     }
 

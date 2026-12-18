@@ -98,13 +98,6 @@ class FeaturedContentViewModel @Inject constructor(
                 if (_uiState.value.isLoading) {
                     _uiState.update { it.copy(isLoading = false) }
                 }
-            )
-            } finally {
-                // Guarantee isLoading is reset even if the coroutine is cancelled before
-                // onSuccess/onFailure runs, preventing a stuck loading indicator.
-                if (_uiState.value.isLoading) {
-                    _uiState.update { it.copy(isLoading = false) }
-                }
             }
         }
     }

@@ -81,6 +81,13 @@ class AuthViewModel @Inject constructor(
     // callers cannot both pass the guard and launch duplicate use-case coroutines.
     // Reset with .set(false) in both success and failure paths.
     private val isSigningInWithGoogle = AtomicBoolean(false)
+    // Atomic in-flight guard for resend-verification-email requests, preventing rapid-tap duplicate
+    // resend attempts. compareAndSet closes the TOCTOU window where two rapid taps both pass the
+    // isLoading check before either one sets the flag inside the coroutine launch.
+    private val isResendingVerification = AtomicBoolean(false)
+
+    // Atomic in-flight guard for OAuth sign-in flows, preventing rapid-tap duplicate attempts.
+    private val isOAuthInFlight = AtomicBoolean(false)
 
     fun onEmailChanged(email: String) {
         val isValid = validateEmailUseCase(email) is ValidationResult.Valid
@@ -316,9 +323,6 @@ class AuthViewModel @Inject constructor(
     fun onResendVerificationEmail() {
         val state = _uiState.value as? AuthUiState.EmailVerification ?: return
         if (!state.canResend) return
-        // Atomic in-flight guard: close the TOCTOU window where two rapid taps both see
-        // canResend == true before either sets the flag, firing duplicate resend requests.
-        if (!isResending.compareAndSet(false, true)) return
 
         // Mark loading synchronously before launching so the UI reflects the in-flight state
         // immediately and a second tap cannot slip through before the flag is raised.

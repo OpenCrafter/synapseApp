@@ -152,6 +152,6 @@ class LockProfileViewModel @Inject constructor(
             } finally {
                 saveGuard.set(false)
             }
-        }.invokeOnCompletion { isSaving.set(false) }
+        }
     }
 }
