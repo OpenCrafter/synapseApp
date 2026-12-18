@@ -67,11 +67,6 @@ class PostDetailViewModel @Inject constructor(
     // Atomic in-flight guard for post reload, preventing rapid-tap duplicate reload requests.
     private val isReloading = AtomicBoolean(false)
 
-    // Atomic in-flight guard for post reload, preventing rapid-tap duplicate loadPost requests.
-    // compareAndSet closes the TOCTOU window where two rapid taps both observe isLoading == false
-    // before either one sets the flag. Reset in loadPost() completion paths.
-    private val isReloading = AtomicBoolean(false)
-
     init {
         viewModelScope.launch {
             val currentUserId = authRepository.getCurrentUserId()
@@ -145,13 +140,15 @@ class PostDetailViewModel @Inject constructor(
     }
 
     fun retryLoadPost() {
+        // Guard against duplicate concurrent reload requests from rapid taps.
+        // Atomically check-and-set the in-flight flag before launching to avoid a TOCTOU race
+        // where two rapid taps both observe isLoading == false before either sets it to true.
         if (!isReloading.compareAndSet(false, true)) return
-        _uiState.update { it.copy(error = null, isLoading = true) }
+        _uiState.update { it.copy(error = null) }
         val postId = currentPostId
         val root = rootCommentId
         if (postId == null) {
             isReloading.set(false)
-            _uiState.update { it.copy(isLoading = false) }
             return
         }
         currentPostId = null
@@ -159,7 +156,7 @@ class PostDetailViewModel @Inject constructor(
 
         viewModelScope.launch {
             try {
-                loadPostSuspend(postId, root)
+                loadPost(postId, root)
             } finally {
                 isReloading.set(false)
             }
