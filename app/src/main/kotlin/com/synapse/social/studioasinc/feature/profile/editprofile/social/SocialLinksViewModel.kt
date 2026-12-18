@@ -40,8 +40,8 @@ class SocialLinksViewModel @Inject constructor(
 
     fun loadProfile() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
             try {
+                _uiState.update { it.copy(isLoading = true, error = null) }
                 val userId = repository.getCurrentUserId()
                 if (userId == null) {
                     _uiState.update { it.copy(isLoading = false, error = "User not logged in") }
@@ -78,8 +78,6 @@ class SocialLinksViewModel @Inject constructor(
                     )
                 }
             } finally {
-                // Always reset isLoading so a cancelled coroutine cannot leave the
-                // social links screen stuck in a loading state.
                 if (_uiState.value.isLoading) {
                     _uiState.update { it.copy(isLoading = false) }
                 }
