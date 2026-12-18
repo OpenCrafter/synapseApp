@@ -46,6 +46,7 @@ import kotlinx.coroutines.launch
 import com.synapse.social.studioasinc.shared.domain.repository.AuthRepository
 import com.synapse.social.studioasinc.data.repository.EditProfileRepositoryImpl
 import com.synapse.social.studioasinc.data.repository.UserRepositoryImpl
+import com.synapse.social.studioasinc.data.repository.EditProfileRepositoryImpl
 import com.synapse.social.studioasinc.feature.shared.theme.SynapseTheme
 import com.synapse.social.studioasinc.ui.navigation.AppNavigation
 import com.synapse.social.studioasinc.ui.navigation.AppDestination

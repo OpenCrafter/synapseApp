@@ -79,6 +79,7 @@ import com.synapse.social.studioasinc.feature.permission.PermissionOnboardingScr
 import com.synapse.social.studioasinc.feature.permission.PermissionOnboardingViewModel
 import com.synapse.social.studioasinc.data.repository.EditProfileRepositoryImpl
 import com.synapse.social.studioasinc.ui.settings.SettingsNavHost
+import com.synapse.social.studioasinc.data.repository.EditProfileRepositoryImpl
 import com.synapse.social.studioasinc.ui.settings.BusinessPlatformScreen
 import com.synapse.social.studioasinc.ui.settings.BusinessPlatformViewModel
 import com.synapse.social.studioasinc.ui.settings.ScheduledPostsScreen
@@ -97,9 +98,9 @@ import kotlinx.coroutines.flow.collect
 @Composable
 fun AppNavigation(
     navController: NavHostController,
-    startDestination: Any = AppDestination.Auth,
     reelUploadManager: ReelUploadManager,
     editProfileRepository: EditProfileRepositoryImpl,
+    startDestination: Any = AppDestination.Auth,
     postAuthDestination: () -> Any = { AppDestination.Home() },
     editProfileRepository: EditProfileRepositoryImpl? = null,
     modifier: Modifier = Modifier
