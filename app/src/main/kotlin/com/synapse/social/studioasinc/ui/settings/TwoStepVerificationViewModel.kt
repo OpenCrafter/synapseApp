@@ -67,6 +67,7 @@ class TwoStepVerificationViewModel @Inject constructor(
             try {
                 _isLoading.value = true
                 settingsRepository.setTwoFactorEnabled(true)
+                _twoFactorEnabled.value = true
                 Log.d("TwoStepVerificationViewModel", "Two-factor authentication enabled")
             } catch (e: Exception) {
                 Log.e("TwoStepVerificationViewModel", "Failed to enable two-factor authentication", e)
