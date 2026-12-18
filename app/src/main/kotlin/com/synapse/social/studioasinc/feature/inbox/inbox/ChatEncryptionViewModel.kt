@@ -37,11 +37,19 @@ class ChatEncryptionViewModel @Inject constructor(
     fun load(chatId: String) {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, failure = null, feedback = ChatVerificationFeedback.NONE) }
-            loadChatVerification(chatId)
-                .onSuccess { info -> _uiState.update { it.copy(isLoading = false, info = info, failure = null) } }
-                .onFailure { error ->
-                    _uiState.update { it.copy(isLoading = false, info = null, failure = (error as? ChatVerificationException)?.reason ?: ChatVerificationFailureReason.GENERAL) }
+            try {
+                loadChatVerification(chatId)
+                    .onSuccess { info -> _uiState.update { it.copy(isLoading = false, info = info, failure = null) } }
+                    .onFailure { error ->
+                        _uiState.update { it.copy(isLoading = false, info = null, failure = (error as? ChatVerificationException)?.reason ?: ChatVerificationFailureReason.GENERAL) }
+                    }
+            } finally {
+                // Guarantee the loading flag is reset even when the coroutine is cancelled before the
+                // suspend call completes, preventing a stuck loading indicator on the encryption screen.
+                if (_uiState.value.isLoading) {
+                    _uiState.update { it.copy(isLoading = false) }
                 }
+            }
         }
     }
 
