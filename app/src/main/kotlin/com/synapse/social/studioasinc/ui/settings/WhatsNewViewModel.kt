@@ -110,6 +110,9 @@ class WhatsNewViewModel @Inject constructor(
                     it.copy(isLoading = false, isRefreshing = false)
                 }
                 isLoadInFlight.set(false)
+                // Always reset the UI loading flags even if the coroutine is cancelled before
+                // acknowledgeNewest()/onFailure runs, so the What's New screen is not left
+                // stuck in a loading state. Mirrors the established try/finally guard pattern.
                 _uiState.update { it.copy(isLoading = false, isRefreshing = false) }
             }
         }
