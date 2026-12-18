@@ -216,7 +216,8 @@ class ProfileViewModel @Inject constructor(
         contentJob?.cancel()
         storyJob?.cancel()
         viewModelScope.launch {
-            val currentUserUid = getCurrentUserIdUseCase().orEmpty()
+            try {
+                val currentUserUid = getCurrentUserIdUseCase().orEmpty()
             val isOwnProfile = currentUserUid == userId
             val followOpInProgress = isFollowOperationInProgress.get()
             _state.update {
@@ -269,6 +270,11 @@ class ProfileViewModel @Inject constructor(
                 }.onFailure { error ->
                     _state.update { it.copy(profileState = ProfileUiState.Error(error.message ?: "Unknown error")) }
                 }
+                _state.update { it.copy(isRefreshing = false) }
+            }
+            } finally {
+                // Guarantee the refresh flag is reset even when the coroutine is cancelled before the
+                // collect completes, preventing a stuck refresh spinner on the profile screen.
                 _state.update { it.copy(isRefreshing = false) }
             }
         }
