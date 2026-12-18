@@ -271,17 +271,11 @@ class ProfileViewModel @Inject constructor(
                     }.onFailure { error ->
                         _state.update { it.copy(profileState = ProfileUiState.Error(error.message ?: "Unknown error")) }
                     }
-                }
-            } finally {
-                // Reset isRefreshing even if the coroutine is cancelled before collect completes,
-                // preventing a stuck profile refresh spinner (e.g. navigation away mid-request).
-                if (_state.value.isRefreshing) {
                     _state.update { it.copy(isRefreshing = false) }
                 }
-            }
             } finally {
-                // Guarantee the refresh flag is reset even when the coroutine is cancelled before the
-                // collect completes, preventing a stuck refresh spinner on the profile screen.
+                // Guarantee isRefreshing is reset even if the coroutine is cancelled before
+                // onSuccess/onFailure runs, preventing a stuck refresh spinner.
                 _state.update { it.copy(isRefreshing = false) }
             }
         }
