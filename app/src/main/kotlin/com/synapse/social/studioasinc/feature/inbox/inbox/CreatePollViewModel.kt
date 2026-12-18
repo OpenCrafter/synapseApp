@@ -110,9 +110,9 @@ class CreatePollViewModel @Inject constructor(
                 }
             } finally {
                 // Always reset isSending, even if the coroutine is cancelled before onSuccess/onFailure
-                // runs, so the send button is not bricked and the user can retry.
+                // runs, so the Send button is not bricked and the user can retry.
                 if (_uiState.value.isSending) {
-                    _uiState.value = _uiState.value.copy(isSending = false)
+                    _uiState.update { it.copy(isSending = false) }
                 }
             }
         }
