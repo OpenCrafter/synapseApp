@@ -274,6 +274,12 @@ class ProfileViewModel @Inject constructor(
                     _state.update { it.copy(isRefreshing = false) }
                 }
             } finally {
+                _state.update { it.copy(isRefreshing = false) }
+                if (_state.value.profileState is ProfileUiState.Loading) {
+                    _state.update { it.copy(profileState = ProfileUiState.Error("Profile load was cancelled")) }
+                }
+            }
+            } finally {
                 // Guarantee isRefreshing is reset even if the coroutine is cancelled before
                 // onSuccess/onFailure runs, preventing a stuck refresh spinner.
                 _state.update { it.copy(isRefreshing = false) }
