@@ -42,6 +42,10 @@ class AppearanceViewModel @Inject constructor(
     private val fontScaleGuard = AtomicBoolean(false)
     private val postViewStyleGuard = AtomicBoolean(false)
 
+    /** True once the first appearance settings emission has been received from the repository. */
+    private val _settingsLoaded = MutableStateFlow(false)
+    val settingsLoaded: StateFlow<Boolean> = _settingsLoaded.asStateFlow()
+
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
 
@@ -62,7 +66,7 @@ class AppearanceViewModel @Inject constructor(
             try {
                 settingsRepository.appearanceSettings.collect { settings ->
                     _appearanceSettings.value = settings
-                    settingsLoaded = true
+                    _settingsLoaded.value = true
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -91,9 +95,12 @@ class AppearanceViewModel @Inject constructor(
         // and no error is pending (so a failed write can always be retried).
         if (_error.value == null && _appearanceSettings.value.themeMode == mode) return
         // Guard against duplicate concurrent theme-mode writes from rapid taps.
-        // Atomic compare-and-set closes the TOCTOU window where two rapid taps both observe
-        // _isLoading == false before either one sets the flag.
-        if (!isLoadingGuard.compareAndSet(false, true)) return
+        if (_isLoading.value) return
+        // Skip redundant theme change when the same mode is already active,
+        // but only after settings have been loaded from the repository. On a fresh
+        // launch, _appearanceSettings holds the in-memory default until the async
+        // collector emits, so we must not short-circuit before the real value is known.
+        if (_settingsLoaded.value && _appearanceSettings.value.themeMode == mode) return
         _isLoading.value = true
         _error.value = null
         viewModelScope.launch {
