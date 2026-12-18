@@ -1307,7 +1307,7 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
         viewModelScope.launch {
             if (!exportChatGuard.compareAndSet(false, true)) return@launch
             try {
-                _isExportingChat.value = true
+                _isExportingChat.set(true)
                 exportChatUseCase(chatId)
                     .onSuccess { formattedText ->
                         onSuccess(formattedText)
