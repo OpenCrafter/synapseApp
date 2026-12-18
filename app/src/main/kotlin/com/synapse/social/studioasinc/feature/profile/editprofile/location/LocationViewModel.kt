@@ -35,37 +35,45 @@ class LocationViewModel @Inject constructor(
     fun loadProfile() {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
-            val userId = repository.getCurrentUserId()
-            if (userId == null) {
-                _uiState.update { it.copy(isLoading = false, error = "User not logged in") }
-                return@launch
-            }
+            try {
+                val userId = repository.getCurrentUserId()
+                if (userId == null) {
+                    _uiState.update { it.copy(isLoading = false, error = "User not logged in") }
+                    return@launch
+                }
 
-            repository.getUserProfile(userId).collect { result ->
-                result.fold(
-                    onSuccess = { profile ->
-                        val reg = profile.region ?: ""
-                        val city = profile.currentCity ?: ""
-                        val home = profile.hometown ?: ""
+                repository.getUserProfile(userId).collect { result ->
+                    result.fold(
+                        onSuccess = { profile ->
+                            val reg = profile.region ?: ""
+                            val city = profile.currentCity ?: ""
+                            val home = profile.hometown ?: ""
 
-                        _uiState.update { currentState ->
-                            currentState.copy(
-                                isLoading = false,
-                                profile = profile,
-                                selectedRegion = reg,
-                                currentCity = city,
-                                hometown = home,
-                                initialSelectedRegion = reg,
-                                initialCurrentCity = city,
-                                initialHometown = home,
-                                error = null
-                            )
+                            _uiState.update { currentState ->
+                                currentState.copy(
+                                    isLoading = false,
+                                    profile = profile,
+                                    selectedRegion = reg,
+                                    currentCity = city,
+                                    hometown = home,
+                                    initialSelectedRegion = reg,
+                                    initialCurrentCity = city,
+                                    initialHometown = home,
+                                    error = null
+                                )
+                            }
+                        },
+                        onFailure = { error ->
+                            _uiState.update { it.copy(isLoading = false, error = error.message ?: "Failed to load profile") }
                         }
-                    },
-                    onFailure = { error ->
-                        _uiState.update { it.copy(isLoading = false, error = error.message ?: "Failed to load profile") }
-                    }
-                )
+                    )
+                }
+            } finally {
+                // Always reset isLoading even if the coroutine is cancelled before completion,
+                // so the loading spinner is not stuck and the user can retry.
+                if (_uiState.value.isLoading) {
+                    _uiState.update { it.copy(isLoading = false) }
+                }
             }
         }
     }
