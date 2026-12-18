@@ -38,6 +38,7 @@ import com.synapse.social.studioasinc.ui.navigation.AppDestination
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.aakira.napier.Napier
 import javax.inject.Inject
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -91,6 +92,9 @@ class CallViewModel @Inject constructor(
     private var sessionJob: Job? = null
     private var tickerJob: Job? = null
 
+    /** Atomic in-flight guard for endAndClose(), preventing rapid-tap duplicate end calls. */
+    private val isEndingCallGuard = AtomicBoolean(false)
+
     /** The frame cues were last decided from: a cue is a difference between two frames, not a phase name. */
     private var lastSoundedSession: CallSession? = null
 
@@ -136,9 +140,11 @@ class CallViewModel @Inject constructor(
     /** Ends the live session before leaving so no ghost call survives the screen. */
     fun endAndClose() {
         val session = currentSession() ?: return
-        // Guard against rapid-tap duplicate end-call requests. Cross-check both in-flight flags so
-        // a concurrent plain end() call (guarded by isCallControlInFlight) cannot bypass this guard.
-        if (_uiState.value.isEndingCall || _uiState.value.isCallControlInFlight) return
+        // Cross-guard: a call-control operation in flight blocks endAndClose().
+        if (_uiState.value.isCallControlInFlight) return
+        // Atomic guard: only one endAndClose at a time. compareAndSet closes the TOCTOU window
+        // where two rapid taps both observe isEndingCall == false before either sets the flag.
+        if (!isEndingCallGuard.compareAndSet(false, true)) return
         _uiState.update { it.copy(isEndingCall = true, endError = null) }
         viewModelScope.launch {
             try {
@@ -152,10 +158,15 @@ class CallViewModel @Inject constructor(
                     }
                 )
             } finally {
-                // Always reset isEndingCall, even if the coroutine is cancelled before onSuccess/onFailure
-                // runs, so the End Call button is not bricked and the user can retry.
-                if (_uiState.value.isEndingCall) {
-                    _uiState.update { it.copy(isEndingCall = false) }
+                isEndingCallGuard.set(false)
+                // Always reset isEndingCall even if the coroutine is cancelled before
+                // onSuccess/onFailure runs, so the end button is not bricked and the user can retry.
+                _uiState.update { state ->
+                    if (state.isEndingCall) {
+                        state.copy(isEndingCall = false)
+                    } else {
+                        state
+                    }
                 }
             }
         }
