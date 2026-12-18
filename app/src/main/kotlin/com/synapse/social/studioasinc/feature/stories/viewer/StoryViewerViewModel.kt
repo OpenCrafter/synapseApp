@@ -262,9 +262,11 @@ class StoryViewerViewModel @Inject constructor(
                     )
                 }
             } finally {
-                // Guarantee isLoadingViewers is reset even if the coroutine is cancelled
-                // before the result is processed, preventing a stuck loading indicator.
-                _uiState.update { if (it.isLoadingViewers) it.copy(isLoadingViewers = false) else it }
+                // Always reset isLoadingViewers so a cancelled coroutine cannot
+                // leave the viewers sheet stuck in a loading state.
+                if (_uiState.value.isLoadingViewers) {
+                    _uiState.update { it.copy(isLoadingViewers = false) }
+                }
             }
         }
     }
