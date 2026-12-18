@@ -79,11 +79,11 @@ class ResetPasswordViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 resetPasswordUseCase(state.password, resetToken).fold(
-                    onSuccess = {
-                        _uiState.value = state.copy(isLoading = false)
-                        resetToken = ""
-                        _navigationEvent.emit(AuthNavigationEvent.NavigateToSignIn)
-                    },
+                onSuccess = {
+                    _uiState.value = state.copy(isLoading = false)
+                    resetToken = ""
+                    _navigationEvent.emit(AuthNavigationEvent.NavigateToSignIn)
+                },
                     onFailure = { error ->
                         _uiState.value = state.copy(
                             isLoading = false,
@@ -92,15 +92,9 @@ class ResetPasswordViewModel @Inject constructor(
                     }
                 )
             } finally {
-                // Reset isLoading if the coroutine didn't already handle it (e.g., cancellation path).
-                // Preserves generalError set by onFailure.
-                _uiState.update { current ->
-                    if (current is AuthUiState.ResetPassword && current.isLoading) {
-                        current.copy(isLoading = false)
-                    } else {
-                        current
-                    }
-                }
+                // Always reset the rapid-tap guard so the user can retry after success or failure.
+                // Without this, a failed (or successful) reset leaves isResettingPassword == true
+                // forever, permanently blocking any subsequent password-reset attempt.
                 isResettingPassword.set(false)
             }
         }

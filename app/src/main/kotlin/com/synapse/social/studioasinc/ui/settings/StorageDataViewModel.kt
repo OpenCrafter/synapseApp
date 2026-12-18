@@ -97,6 +97,9 @@ class StorageDataViewModel(
     private val setMediaUploadQualityGuard = AtomicBoolean(false)
 
     fun setMediaUploadQuality(quality: MediaUploadQuality) {
+        // Skip redundant repository write when the media upload quality is already applied
+        // and no error is pending (so a failed write can always be retried).
+        if (_error.value == null && mediaUploadQuality.value == quality) return
         // Guard against duplicate concurrent media-quality write requests from rapid taps.
         viewModelScope.launch {
             if (!setMediaUploadQualityGuard.compareAndSet(false, true)) return@launch
@@ -131,6 +134,9 @@ class StorageDataViewModel(
     private val setUseLessDataCallsGuard = AtomicBoolean(false)
 
     fun setUseLessDataCalls(enabled: Boolean) {
+        // Skip redundant repository write when the data saver setting is already applied
+        // and no error is pending (so a failed write can always be retried).
+        if (_error.value == null && useLessDataCalls.value == enabled) return
         // Guard against duplicate concurrent data-saver write requests from rapid taps.
         viewModelScope.launch {
             if (!setUseLessDataCallsGuard.compareAndSet(false, true)) return@launch
