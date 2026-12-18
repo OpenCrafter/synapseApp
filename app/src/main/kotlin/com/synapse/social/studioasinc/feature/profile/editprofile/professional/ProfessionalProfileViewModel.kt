@@ -36,13 +36,11 @@ class ProfessionalProfileViewModel @Inject constructor(
     private fun loadData() {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null, switchAccountError = null) }
-
             val userId = editProfileRepository.getCurrentUserId()
             if (userId == null) {
                 _uiState.update { it.copy(isLoading = false, error = "User not logged in") }
                 return@launch
             }
-
             try {
                 val businessAccountResult = businessRepository.getBusinessAccount(userId)
                 val businessAccount = businessAccountResult.getOrNull()
@@ -77,6 +75,8 @@ class ProfessionalProfileViewModel @Inject constructor(
                 )
             } catch (e: Exception) {
                 _uiState.update { it.copy(isLoading = false, error = e.message) }
+            } finally {
+                _uiState.update { if (it.isLoading) it.copy(isLoading = false) else it }
             }
         }
     }

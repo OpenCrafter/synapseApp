@@ -87,6 +87,11 @@ class NotificationsViewModel @Inject constructor(
                 if (_uiState.value.isLoading) {
                     _uiState.update { it.copy(isLoading = false) }
                 }
+            } finally {
+                // Always resolve the loading state so the spinner cannot remain stuck when the
+                // coroutine is cancelled (e.g. loadNotifications re-invoked while a load is in
+                // flight, or the ViewModel scope is cancelled mid-collection).
+                _uiState.update { it.copy(isLoading = false) }
             }
         }
     }

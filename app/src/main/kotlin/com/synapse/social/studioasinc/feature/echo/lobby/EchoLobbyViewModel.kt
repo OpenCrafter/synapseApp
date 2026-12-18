@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * The lobby's one source of truth.
@@ -36,14 +37,48 @@ class EchoLobbyViewModel @Inject constructor(
 
     private var loadJob: Job? = null
 
+    // Atomic in-flight guard for room creation, preventing rapid-tap duplicate create requests.
+    private val isCreatingRoom = AtomicBoolean(false)
+
     fun refresh() {
         // A pull while the first read is still in flight replaces it; two interleaved responses
         // would let the older one land last.
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
-            val hadLoaded = _uiState.value.hasLoaded
-            _uiState.update {
-                it.copy(isLoading = !hadLoaded, isRefreshing = hadLoaded, error = null)
+            try {
+                val hadLoaded = _uiState.value.hasLoaded
+                _uiState.update {
+                    it.copy(isLoading = !hadLoaded, isRefreshing = hadLoaded, error = null)
+                }
+                loadLobby()
+                    .onSuccess { rooms ->
+                        _uiState.update {
+                            it.copy(
+                                rooms = rooms,
+                                isLoading = false,
+                                isRefreshing = false,
+                                hasLoaded = true,
+                                error = null
+                            )
+                        }
+                    }
+                    .onFailure { error ->
+                        Napier.w("Echo lobby load failed: ${error.message}", tag = TAG)
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                isRefreshing = false,
+                                hasLoaded = true,
+                                error = error.toEchoErrorKind()
+                            )
+                        }
+                    }
+            } finally {
+                // Always reset isLoading / isRefreshing even on coroutine cancellation so the echo
+                // lobby is not left in a perpetual loading state.
+                _uiState.update {
+                    it.copy(isLoading = false, isRefreshing = false)
+                }
             }
             try {
                 loadLobby()
@@ -109,13 +144,14 @@ class EchoLobbyViewModel @Inject constructor(
 
     fun submitCreate() {
         val create = _uiState.value.create
-        if (create.isSubmitting) return
         if (create.title.isBlank()) {
             _uiState.update { it.copy(create = it.create.copy(error = EchoErrorKind.INVALID_INPUT)) }
             return
         }
-        // Mark submitting synchronously before launching to prevent a TOCTOU race: a rapid
-        // second tap could otherwise pass the guard before the flag is raised.
+        // Atomic in-flight guard: close the TOCTOU window where two rapid taps both pass the
+        // isSubmitting check before either one sets the flag inside the coroutine launch.
+        if (!isCreatingRoom.compareAndSet(false, true)) return
+
         _uiState.update { it.copy(create = it.create.copy(isSubmitting = true, error = null)) }
         viewModelScope.launch {
             try {

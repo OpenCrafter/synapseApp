@@ -65,7 +65,6 @@ class WordEffectsViewModel @Inject constructor(
     fun loadEffects(chatId: String, force: Boolean = false) {
         if (!force && initializedChatId == chatId) return
         initializedChatId = chatId
-        _uiState.update { it.copy(isLoading = true, canRetry = false, errorMessageRes = null) }
 
         viewModelScope.launch {
             try {

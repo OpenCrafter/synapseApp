@@ -108,6 +108,7 @@ class GroupInfoViewModel @Inject constructor(
     private val isLeavingGuard = AtomicBoolean(false)
     private val isDeletingGuard = AtomicBoolean(false)
     private val isReportingGuard = AtomicBoolean(false)
+    private val isAvatarUploadingGuard = AtomicBoolean(false)
 
     // region Loading
 
@@ -304,29 +305,37 @@ class GroupInfoViewModel @Inject constructor(
      */
     fun onGroupAvatarPicked(uri: Uri) {
         val chatId = currentChatId ?: return
-        if (_uiState.value.isAvatarUploading) return
-        // Mark uploading synchronously before launching so a near-simultaneous second tap cannot
-        // pass the guard before the flag is raised (TOCTOU).
+        // Atomic in-flight guard: close the TOCTOU window where two rapid taps both pass the
+        // isAvatarUploading check before either one sets the flag inside the coroutine launch.
+        if (!isAvatarUploadingGuard.compareAndSet(false, true)) return
+
         _uiState.value = _uiState.value.copy(isAvatarUploading = true, errorRes = null)
         viewModelScope.launch {
-            val file = copyUriToCache(uri)
-            if (file == null) {
-                _uiState.value = _uiState.value.copy(isAvatarUploading = false, errorRes = R.string.group_avatar_upload_failed)
-                return@launch
-            }
-            uploadMediaUseCase(
-                filePath = file.absolutePath,
-                mediaType = MediaType.IMAGE,
-                bucketName = GROUP_AVATAR_BUCKET,
-                requirePrivateStorage = true,
-                onProgress = { }
-            ).onSuccess { result ->
+            try {
+                val file = copyUriToCache(uri)
+                if (file == null) {
+                    _uiState.value = _uiState.value.copy(isAvatarUploading = false, errorRes = R.string.group_avatar_upload_failed)
+                    return@launch
+                }
+                uploadMediaUseCase(
+                    filePath = file.absolutePath,
+                    mediaType = MediaType.IMAGE,
+                    bucketName = GROUP_AVATAR_BUCKET,
+                    requirePrivateStorage = true,
+                    onProgress = { }
+                ).onSuccess { result ->
+                    _uiState.value = _uiState.value.copy(isAvatarUploading = false)
+                    chatRepository.updateGroupInfo(chatId, avatarUrl = result.url)
+                        .onSuccess { updated -> _uiState.value = _uiState.value.copy(groupInfo = updated, errorRes = null) }
+                        .onFailure { _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_create) }
+                }.onFailure {
+                    _uiState.value = _uiState.value.copy(isAvatarUploading = false, errorRes = R.string.group_avatar_upload_failed)
+                }
+            } finally {
+                // Always release the in-flight guard and reset the uploading flag so a cancelled
+                // coroutine cannot leave `isAvatarUploading` stuck at `true`.
+                isAvatarUploadingGuard.set(false)
                 _uiState.value = _uiState.value.copy(isAvatarUploading = false)
-                chatRepository.updateGroupInfo(chatId, avatarUrl = result.url)
-                    .onSuccess { updated -> _uiState.value = _uiState.value.copy(groupInfo = updated, errorRes = null) }
-                    .onFailure { _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_create) }
-            }.onFailure {
-                _uiState.value = _uiState.value.copy(isAvatarUploading = false, errorRes = R.string.group_avatar_upload_failed)
             }
         }
     }
@@ -566,24 +575,32 @@ class GroupInfoViewModel @Inject constructor(
     /** Loads the following list, minus current members and self, as the add-member picker source. */
     fun loadAddableContacts() {
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoadingContacts = true)
-            val userId = chatRepository.getCurrentUserId()
-            if (userId == null) {
-                _uiState.value = _uiState.value.copy(isLoadingContacts = false)
-                return@launch
-            }
-            getFollowingUseCase(userId).onSuccess { result ->
-                val memberIds = _uiState.value.members.map { it.first.uid }.toSet()
-                addableContactsCache = result.distinctBy { it.uid }
-                    .filterNot { it.uid == userId || memberIds.contains(it.uid) }
-                _uiState.value = _uiState.value.copy(
-                    isLoadingContacts = false,
-                    addableUsers = addableContactsCache,
-                    addMemberSearchQuery = "",
-                    selectedUsersToAdd = emptyList()
-                )
-            }.onFailure {
-                _uiState.value = _uiState.value.copy(isLoadingContacts = false, errorRes = R.string.group_error_member_update)
+            try {
+                _uiState.value = _uiState.value.copy(isLoadingContacts = true)
+                val userId = chatRepository.getCurrentUserId()
+                if (userId == null) {
+                    _uiState.value = _uiState.value.copy(isLoadingContacts = false)
+                    return@launch
+                }
+                getFollowingUseCase(userId).onSuccess { result ->
+                    val memberIds = _uiState.value.members.map { it.first.uid }.toSet()
+                    addableContactsCache = result.distinctBy { it.uid }
+                        .filterNot { it.uid == userId || memberIds.contains(it.uid) }
+                    _uiState.value = _uiState.value.copy(
+                        isLoadingContacts = false,
+                        addableUsers = addableContactsCache,
+                        addMemberSearchQuery = "",
+                        selectedUsersToAdd = emptyList()
+                    )
+                }.onFailure {
+                    _uiState.value = _uiState.value.copy(isLoadingContacts = false, errorRes = R.string.group_error_member_update)
+                }
+            } finally {
+                // Always reset isLoadingContacts, even if the coroutine is cancelled before
+                // onSuccess/onFailure runs, so the contacts list is not stuck loading.
+                if (_uiState.value.isLoadingContacts) {
+                    _uiState.value = _uiState.value.copy(isLoadingContacts = false)
+                }
             }
         }
     }
@@ -642,15 +659,23 @@ class GroupInfoViewModel @Inject constructor(
         if (_uiState.value.isAddingMembers) return
         _uiState.value = _uiState.value.copy(isAddingMembers = true, errorRes = null)
         viewModelScope.launch {
-            chatRepository.addGroupMembers(chatId, ids)
-                .onSuccess {
-                    _uiState.value = _uiState.value.copy(selectedUsersToAdd = emptyList(), errorRes = null, isAddingMembers = false)
-                    reloadMembers(chatId)
-                    onDone()
+            try {
+                chatRepository.addGroupMembers(chatId, ids)
+                    .onSuccess {
+                        _uiState.value = _uiState.value.copy(selectedUsersToAdd = emptyList(), errorRes = null, isAddingMembers = false)
+                        reloadMembers(chatId)
+                        onDone()
+                    }
+                    .onFailure {
+                        _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_member_update, isAddingMembers = false)
+                    }
+            } finally {
+                // Always reset isAddingMembers, even if the coroutine is cancelled before
+                // onSuccess/onFailure runs, so the confirm button is not bricked.
+                if (_uiState.value.isAddingMembers) {
+                    _uiState.value = _uiState.value.copy(isAddingMembers = false)
                 }
-                .onFailure {
-                    _uiState.value = _uiState.value.copy(errorRes = R.string.group_error_member_update, isAddingMembers = false)
-                }
+            }
         }
     }
 

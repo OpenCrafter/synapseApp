@@ -505,6 +505,8 @@ class CreatePostViewModel @Inject constructor(
                 if (_uiState.value.isSearchLoading) {
                     _uiState.update { it.copy(isSearchLoading = false) }
                 }
+            } finally {
+                _uiState.update { it.copy(isSearchLoading = false) }
             }
         }
     }
@@ -529,6 +531,8 @@ class CreatePostViewModel @Inject constructor(
                 if (_uiState.value.isSearchLoading) {
                     _uiState.update { it.copy(isSearchLoading = false) }
                 }
+            } finally {
+                _uiState.update { it.copy(isSearchLoading = false) }
             }
         }
     }
