@@ -52,41 +52,43 @@ class ForgotPasswordViewModel @Inject constructor(
             return
         }
 
-         // Atomic guard against rapid-tap duplicate requests: ignore a second submit while a
-         // reset-link request is already in flight. compareAndSet closes the TOCTOU window so
-         // two rapid taps cannot both launch duplicate sendPasswordResetUseCase coroutines.
-         if (!isSendingReset.compareAndSet(false, true)) return
+        // Atomic guard against duplicate concurrent reset-link requests from rapid taps.
+        // compareAndSet is performed synchronously before launching to close the TOCTOU window
+        // where two rapid taps could both pass an isLoading check before either sets the flag.
+        if (!isSubmitting.compareAndSet(false, true)) return
 
-         viewModelScope.launch {
-             // Read current state inside the coroutine to avoid a stale snapshot overwriting
-             // concurrent changes (e.g. from onEmailChanged) made between the guard and launch.
-             val currentState = _uiState.value as? AuthUiState.ForgotPassword ?: return@launch
-             _uiState.value = currentState.copy(isLoading = true, generalError = null)
-             try {
-                 sendPasswordResetUseCase(currentState.email).fold(
-                     onSuccess = {
-                         val s = _uiState.value as? AuthUiState.ForgotPassword ?: return@fold
-                         _uiState.value = s.copy(isLoading = false, isEmailSent = true, generalError = null)
-                     },
-                     onFailure = { error ->
-                         val s = _uiState.value as? AuthUiState.ForgotPassword ?: return@fold
-                         _uiState.value = s.copy(
-                             isLoading = false,
-                             generalError = error.message ?: "Failed to send reset link. Please try again."
-                         )
-                     }
-                 )
-             } catch (e: Exception) {
-                 val s = _uiState.value as? AuthUiState.ForgotPassword ?: return@launch
-                 _uiState.value = s.copy(
-                     isLoading = false,
-                     generalError = e.message ?: "Failed to send reset link. Please try again."
-                 )
-             } finally {
-                 isSendingReset.set(false)
-             }
-         }
-     }
+        viewModelScope.launch {
+            try {
+                // Read current state inside the coroutine to avoid a stale snapshot overwriting
+                // concurrent changes (e.g. from onEmailChanged) made between the guard and launch.
+                val currentState = _uiState.value as? AuthUiState.ForgotPassword ?: return@launch
+                _uiState.value = currentState.copy(isLoading = true, generalError = null)
+                sendPasswordResetUseCase(currentState.email).fold(
+                    onSuccess = {
+                        val s = _uiState.value as? AuthUiState.ForgotPassword ?: return@fold
+                        _uiState.value = s.copy(isLoading = false, isEmailSent = true, generalError = null)
+                    },
+                    onFailure = { error ->
+                        val s = _uiState.value as? AuthUiState.ForgotPassword ?: return@fold
+                        _uiState.value = s.copy(
+                            isLoading = false,
+                            generalError = error.message ?: "Failed to send reset link. Please try again."
+                        )
+                    }
+                )
+            } catch (e: Exception) {
+                val s = _uiState.value as? AuthUiState.ForgotPassword
+                if (s != null) {
+                    _uiState.value = s.copy(
+                        isLoading = false,
+                        generalError = e.message ?: "Failed to send reset link. Please try again."
+                    )
+                }
+            } finally {
+                isSubmitting.set(false)
+            }
+        }
+    }
 
     fun onDismissError() {
         val state = _uiState.value as? AuthUiState.ForgotPassword ?: return
