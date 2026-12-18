@@ -76,22 +76,30 @@ class ResetPasswordViewModel @Inject constructor(
         _uiState.value = state.copy(isLoading = true, generalError = null)
 
         viewModelScope.launch {
-            val currentState = _uiState.value as? AuthUiState.ResetPassword ?: return@launch
             try {
-                resetPasswordUseCase(currentState.password, resetToken).fold(
-                onSuccess = {
-                    _uiState.value = currentState.copy(isLoading = false)
-                    resetToken = ""
-                    _navigationEvent.emit(AuthNavigationEvent.NavigateToSignIn)
-                },
+                resetPasswordUseCase(state.password, resetToken).fold(
+                    onSuccess = {
+                        _uiState.value = state.copy(isLoading = false)
+                        resetToken = ""
+                        _navigationEvent.emit(AuthNavigationEvent.NavigateToSignIn)
+                    },
                     onFailure = { error ->
-                        _uiState.value = currentState.copy(
+                        _uiState.value = state.copy(
                             isLoading = false,
                             generalError = error.message ?: "Failed to reset password. Please try again."
                         )
                     }
                 )
             } finally {
+                // Reset isLoading if the coroutine didn't already handle it (e.g., cancellation path).
+                // Preserves generalError set by onFailure.
+                _uiState.update { current ->
+                    if (current is AuthUiState.ResetPassword && current.isLoading) {
+                        current.copy(isLoading = false)
+                    } else {
+                        current
+                    }
+                }
                 isResettingPassword.set(false)
             }
         }
