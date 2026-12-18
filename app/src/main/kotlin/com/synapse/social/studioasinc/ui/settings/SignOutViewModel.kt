@@ -18,18 +18,14 @@ class SignOutViewModel @Inject constructor(
 
     private val _isSigningOut = MutableStateFlow(false)
     val isSigningOut: StateFlow<Boolean> = _isSigningOut.asStateFlow()
-    /** Atomic in-flight guard for signOut() against rapid-tap duplicate requests (TOCTOU on _isSigningOut). */
-    private val isSigningOutGuard = AtomicBoolean(false)
-
-    /** Atomic in-flight guard for sign-out, preventing rapid-tap duplicate sign-out requests (TOCTOU). */
+    /** Atomic in-flight guard closing the TOCTOU window where two rapid taps both see
+     *  _isSigningOut == false before either assignment lands. */
     private val isSigningOutGuard = AtomicBoolean(false)
 
     fun signOut(onSignedOut: () -> Unit) {
-        // Atomic guard against duplicate concurrent sign-out requests from rapid taps.
         if (!isSigningOutGuard.compareAndSet(false, true)) return
         _isSigningOut.value = true
-        var completedSuccessfully = false
-        viewModelScope.launch {
+        val job = viewModelScope.launch {
             try {
                 authRepository.signOut()
                 completedSuccessfully = true
@@ -46,5 +42,9 @@ class SignOutViewModel @Inject constructor(
             // guard, and only when the sign-out completed successfully.
             if (completedSuccessfully) onSignedOut()
         }
+        // Safety net: reset the atomic guard even if the coroutine is cancelled
+        // before it ever runs (e.g. ViewModel torn down), so the guard cannot
+        // be permanently stuck and block future sign-out attempts.
+        job.invokeOnCompletion { isSigningOutGuard.set(false) }
     }
 }
