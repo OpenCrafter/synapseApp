@@ -84,8 +84,9 @@ class NetworkUsageViewModel @Inject constructor(
                 lastResetTime = lastResetTime
             )
         } finally {
-            // Always reset isLoading so the network usage screen is not stuck showing a
-            // perpetual loading spinner after a cancelled or failed data load.
+            // Always reset isLoading so a cancelled or failed load never leaves the
+            // loading spinner stuck indefinitely. Matches the try-finally convention
+            // used across the codebase (e.g. AppearanceViewModel, AvatarViewModel).
             _uiState.value = _uiState.value.copy(isLoading = false)
         }
     }
