@@ -116,38 +116,46 @@ class GroupInfoViewModel @Inject constructor(
         currentChatId = chatId
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, errorRes = null)
-            val userId = chatRepository.getCurrentUserId()
+            try {
+                val userId = chatRepository.getCurrentUserId()
 
-            val infoDeferred = async { chatRepository.getChatInfo(chatId) }
-            val membersDeferred = async { chatRepository.getGroupMembers(chatId) }
-            val inviteDeferred = async { groupCreationRepository.getGroupInviteCode(chatId) }
-            val muteDeferred = async { chatRepository.getConversationMuteStatus(chatId) }
-            val requestsDeferred = async { groupCreationRepository.getPendingGroupJoinRequests(chatId) }
+                val infoDeferred = async { chatRepository.getChatInfo(chatId) }
+                val membersDeferred = async { chatRepository.getGroupMembers(chatId) }
+                val inviteDeferred = async { groupCreationRepository.getGroupInviteCode(chatId) }
+                val muteDeferred = async { chatRepository.getConversationMuteStatus(chatId) }
+                val requestsDeferred = async { groupCreationRepository.getPendingGroupJoinRequests(chatId) }
 
-            val info = infoDeferred.await().getOrNull()
-            val members = membersDeferred.await().getOrNull()?.distinctBy { it.first.uid } ?: emptyList()
-            val inviteCode = inviteDeferred.await().getOrNull()
-            val isMuted = muteDeferred.await().getOrNull() ?: false
-            val requests = requestsDeferred.await().getOrNull() ?: emptyList()
+                val info = infoDeferred.await().getOrNull()
+                val members = membersDeferred.await().getOrNull()?.distinctBy { it.first.uid } ?: emptyList()
+                val inviteCode = inviteDeferred.await().getOrNull()
+                val isMuted = muteDeferred.await().getOrNull() ?: false
+                val requests = requestsDeferred.await().getOrNull() ?: emptyList()
 
-            val createdBy = info?.createdBy
-            val isCreator = createdBy != null && createdBy == userId
-            val isAdmin = members.find { it.first.uid == userId }?.second == true || isCreator
+                val createdBy = info?.createdBy
+                val isCreator = createdBy != null && createdBy == userId
+                val isAdmin = members.find { it.first.uid == userId }?.second == true || isCreator
 
-            _uiState.value = _uiState.value.copy(
-                isLoading = false,
-                isUpdatingSettings = false,
-                groupInfo = info,
-                members = members,
-                filteredMembers = members,
-                pendingRequests = requests,
-                inviteCode = inviteCode,
-                isMuted = isMuted,
-                currentUserIsAdmin = isAdmin,
-                currentUserIsCreator = isCreator,
-                currentUserId = userId,
-                canEditGroupInfo = isAdmin || info?.allowMemberSettingsEdits == true
-            )
+                _uiState.value = _uiState.value.copy(
+                    isLoading = false,
+                    isUpdatingSettings = false,
+                    groupInfo = info,
+                    members = members,
+                    filteredMembers = members,
+                    pendingRequests = requests,
+                    inviteCode = inviteCode,
+                    isMuted = isMuted,
+                    currentUserIsAdmin = isAdmin,
+                    currentUserIsCreator = isCreator,
+                    currentUserId = userId,
+                    canEditGroupInfo = isAdmin || info?.allowMemberSettingsEdits == true
+                )
+            } finally {
+                // Guarantee isLoading is reset even if the coroutine is cancelled before
+                // the result is applied, preventing a stuck loading spinner on the group info screen.
+                if (_uiState.value.isLoading) {
+                    _uiState.value = _uiState.value.copy(isLoading = false)
+                }
+            }
         }
     }
 
@@ -159,23 +167,31 @@ class GroupInfoViewModel @Inject constructor(
         currentChatId = chatId
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, errorRes = null)
-            val userId = chatRepository.getCurrentUserId()
-            val info = chatRepository.getChatInfo(chatId).getOrNull()
-            val members = chatRepository.getGroupMembers(chatId).getOrNull()?.distinctBy { it.first.uid } ?: emptyList()
-            val isCreator = info?.createdBy != null && info.createdBy == userId
-            val isAdmin = members.find { it.first.uid == userId }?.second == true || isCreator
+            try {
+                val userId = chatRepository.getCurrentUserId()
+                val info = chatRepository.getChatInfo(chatId).getOrNull()
+                val members = chatRepository.getGroupMembers(chatId).getOrNull()?.distinctBy { it.first.uid } ?: emptyList()
+                val isCreator = info?.createdBy != null && info.createdBy == userId
+                val isAdmin = members.find { it.first.uid == userId }?.second == true || isCreator
 
-            _uiState.value = _uiState.value.copy(
-                isLoading = false,
-                isUpdatingSettings = false,
-                groupInfo = info,
-                members = members,
-                filteredMembers = members,
-                currentUserIsAdmin = isAdmin,
-                currentUserIsCreator = isCreator,
-                currentUserId = userId,
-                canEditGroupInfo = isAdmin || info?.allowMemberSettingsEdits == true
-            )
+                _uiState.value = _uiState.value.copy(
+                    isLoading = false,
+                    isUpdatingSettings = false,
+                    groupInfo = info,
+                    members = members,
+                    filteredMembers = members,
+                    currentUserIsAdmin = isAdmin,
+                    currentUserIsCreator = isCreator,
+                    currentUserId = userId,
+                    canEditGroupInfo = isAdmin || info?.allowMemberSettingsEdits == true
+                )
+            } finally {
+                // Guarantee isLoading is reset even if the coroutine is cancelled before
+                // the result is applied, preventing a stuck loading spinner on the group info screen.
+                if (_uiState.value.isLoading) {
+                    _uiState.value = _uiState.value.copy(isLoading = false)
+                }
+            }
         }
     }
 
