@@ -41,32 +41,38 @@ class PersonalInformationViewModel @Inject constructor(
 
     fun loadProfile() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
-            val userId = repository.getCurrentUserId()
-            if (userId == null) {
-                _uiState.update { it.copy(isLoading = false, error = "User not logged in") }
-                return@launch
-            }
+            try {
+                _uiState.update { it.copy(isLoading = true, error = null) }
+                val userId = repository.getCurrentUserId()
+                if (userId == null) {
+                    _uiState.update { it.copy(isLoading = false, error = "User not logged in") }
+                    return@launch
+                }
 
-            repository.getUserProfile(userId).collect { result ->
-                result.fold(
-                    onSuccess = { profile ->
-                        val relStatus = RelationshipStatus.fromDisplayName(profile.relationshipStatus)
-                        _uiState.update { currentState ->
-                            currentState.copy(
-                                isLoading = false,
-                                pronouns = profile.pronouns ?: "",
-                                birthday = profile.birthday ?: "",
-                                gender = profile.safeGender,
-                                relationshipStatus = relStatus,
-                                hasChanges = false
-                            )
+                repository.getUserProfile(userId).collect { result ->
+                    result.fold(
+                        onSuccess = { profile ->
+                            val relStatus = RelationshipStatus.fromDisplayName(profile.relationshipStatus)
+                            _uiState.update { currentState ->
+                                currentState.copy(
+                                    isLoading = false,
+                                    pronouns = profile.pronouns ?: "",
+                                    birthday = profile.birthday ?: "",
+                                    gender = profile.safeGender,
+                                    relationshipStatus = relStatus,
+                                    hasChanges = false
+                                )
+                            }
+                        },
+                        onFailure = { error ->
+                            _uiState.update { it.copy(isLoading = false, error = error.message ?: "Failed to load profile") }
                         }
-                    },
-                    onFailure = { error ->
-                        _uiState.update { it.copy(isLoading = false, error = error.message ?: "Failed to load profile") }
-                    }
-                )
+                    )
+                }
+            } finally {
+                // Guarantee isLoading is reset even if the coroutine is cancelled before
+                // onSuccess/onFailure runs, preventing a perpetual loading spinner.
+                _uiState.update { if (it.isLoading) it.copy(isLoading = false) else it }
             }
         }
     }
