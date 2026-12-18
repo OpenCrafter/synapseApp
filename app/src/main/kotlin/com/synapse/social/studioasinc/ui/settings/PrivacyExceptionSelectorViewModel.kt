@@ -38,10 +38,11 @@ class PrivacyExceptionSelectorViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(PrivacyExceptionSelectorUiState())
     val uiState: StateFlow<PrivacyExceptionSelectorUiState> = _uiState.asStateFlow()
 
-    // Atomic in-flight guard for save selection requests, preventing rapid-tap duplicate writes.
-    // compareAndSet closes the TOCTOU window where two rapid taps both observe isSaving == false
-    // before either one sets the flag.
-    private val saveSelectionGuard = AtomicBoolean(false)
+    // Atomic in-flight guard for privacy-exception saves. Replaces the non-atomic
+    // `isSaving` flag check so two rapid taps cannot both observe `isSaving == false`
+    // and fire duplicate save requests (TOCTOU). Reset in `finally` so coroutine
+    // cancellation (e.g. navigation away) cannot leave the guard permanently stuck.
+    private val isSaveInProgress = AtomicBoolean(false)
 
     fun initialize(settingKey: String) {
         _uiState.value = _uiState.value.copy(settingKey = settingKey, isLoading = true, error = null)
@@ -107,12 +108,13 @@ class PrivacyExceptionSelectorViewModel @Inject constructor(
     }
 
     fun saveSelection(onSuccess: () -> Unit) {
-        // Atomic check-and-set: only one tap may pass while a save is in flight, closing the
-        // TOCTOU window where two rapid taps both observe isSaving == false before either sets it.
-        if (!saveSelectionGuard.compareAndSet(false, true)) return
-        _uiState.value = _uiState.value.copy(isSaving = true)
+        // Atomic in-flight guard: close the TOCTOU window where two rapid taps both see
+        // isSaving == false before either sets it to true, firing duplicate save requests.
+        if (!isSaveInProgress.compareAndSet(false, true)) return
+
         viewModelScope.launch {
             try {
+                _uiState.value = _uiState.value.copy(isSaving = true)
                 val selected = _uiState.value.selectedUserIds
                 when (_uiState.value.settingKey) {
                     "last_seen" -> settingsRepository.setLastSeenExcludedUserIds(selected)
@@ -129,8 +131,7 @@ class PrivacyExceptionSelectorViewModel @Inject constructor(
                     error = "Failed to save selection: ${e.message}"
                 )
             } finally {
-                _uiState.value = _uiState.value.copy(isSaving = false)
-                saveSelectionGuard.set(false)
+                isSaveInProgress.set(false)
             }
         }
     }
