@@ -62,8 +62,7 @@ class NotificationsViewModel @Inject constructor(
         loadJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
             try {
-                getNotificationsUseCase().collect { result ->
-                result.onSuccess { notifications ->
+                getNotificationsUseCase().collect { notifications ->
                     val filteredNotifications = notifications.filter { isEligibleNotification(it) }
                     val uiNotifications = filteredNotifications.map { mapDomainToUi(it) }
                     _uiState.update {
