@@ -78,12 +78,14 @@ class SettingsViewModel @Inject constructor(
     val isUpdatingOtherProvider: StateFlow<Boolean> = _isUpdatingOtherProvider.asStateFlow()
     private val _isUpdatingOtherProviderGuard = AtomicBoolean(false)
 
+    private val _isResettingE2EEGuard = AtomicBoolean(false)
+
     private val _clearingProviders = MutableStateFlow(emptySet<StorageProvider>())
     val clearingProviders: StateFlow<Set<StorageProvider>> = _clearingProviders.asStateFlow()
 
     fun resetE2EE() {
         // Atomic guard against duplicate concurrent reset requests from rapid taps.
-        if (!isResettingE2EGuard.compareAndSet(false, true)) return
+        if (!_isResettingE2EEGuard.compareAndSet(false, true)) return
         _isResettingE2EE.value = true
         viewModelScope.launch {
             try {
@@ -97,7 +99,6 @@ class SettingsViewModel @Inject constructor(
             } finally {
                 _isResettingE2EEGuard.set(false)
                 _isResettingE2EE.value = false
-                isResettingE2EGuard.set(false)
             }
         }
     }

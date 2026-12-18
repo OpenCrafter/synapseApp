@@ -41,38 +41,32 @@ class PersonalInformationViewModel @Inject constructor(
 
     fun loadProfile() {
         viewModelScope.launch {
-            try {
-                _uiState.update { it.copy(isLoading = true, error = null) }
-                val userId = repository.getCurrentUserId()
-                if (userId == null) {
-                    _uiState.update { it.copy(isLoading = false, error = "User not logged in") }
-                    return@launch
-                }
+            _uiState.update { it.copy(isLoading = true, error = null) }
+            val userId = repository.getCurrentUserId()
+            if (userId == null) {
+                _uiState.update { it.copy(isLoading = false, error = "User not logged in") }
+                return@launch
+            }
 
-                repository.getUserProfile(userId).collect { result ->
-                    result.fold(
-                        onSuccess = { profile ->
-                            val relStatus = RelationshipStatus.fromDisplayName(profile.relationshipStatus)
-                            _uiState.update { currentState ->
-                                currentState.copy(
-                                    isLoading = false,
-                                    pronouns = profile.pronouns ?: "",
-                                    birthday = profile.birthday ?: "",
-                                    gender = profile.safeGender,
-                                    relationshipStatus = relStatus,
-                                    hasChanges = false
-                                )
-                            }
-                        },
-                        onFailure = { error ->
-                            _uiState.update { it.copy(isLoading = false, error = error.message ?: "Failed to load profile") }
+            repository.getUserProfile(userId).collect { result ->
+                result.fold(
+                    onSuccess = { profile ->
+                        val relStatus = RelationshipStatus.fromDisplayName(profile.relationshipStatus)
+                        _uiState.update { currentState ->
+                            currentState.copy(
+                                isLoading = false,
+                                pronouns = profile.pronouns ?: "",
+                                birthday = profile.birthday ?: "",
+                                gender = profile.safeGender,
+                                relationshipStatus = relStatus,
+                                hasChanges = false
+                            )
                         }
-                    )
-                }
-            } finally {
-                // Guarantee isLoading is reset even if the coroutine is cancelled before
-                // onSuccess/onFailure paths run, preventing a stuck loading indicator.
-                _uiState.update { if (it.isLoading) it.copy(isLoading = false) else it }
+                    },
+                    onFailure = { error ->
+                        _uiState.update { it.copy(isLoading = false, error = error.message ?: "Failed to load profile") }
+                    }
+                )
             }
         }
     }
@@ -122,53 +116,18 @@ class PersonalInformationViewModel @Inject constructor(
     }
 
     private fun saveProfile() {
-        val state = _uiState.value
-        if (!state.hasChanges || !_isSavingGuard.compareAndSet(false, true)) return
-
-        // Mark saving synchronously before launching so a near-simultaneous second tap cannot
-        // pass the guard before the flag is raised (atomic TOCTOU).
-        _uiState.update { it.copy(isSaving = true, error = null) }
+        if (!_isSavingGuard.compareAndSet(false, true)) return
 
         viewModelScope.launch {
-            val userId = repository.getCurrentUserId()
-            if (userId == null) {
-                _uiState.update { it.copy(isSaving = false, error = "User not logged in") }
-                _isSavingGuard.set(false)
-                return@launch
-            }
+            try {
+                val state = _uiState.value
+                if (!state.hasChanges) return@launch
 
-            val updateData = mutableMapOf<String, Any?>()
-
-            if (state.pronouns.isNotBlank()) {
-                updateData["pronouns"] = state.pronouns
-            } else {
-                updateData["pronouns"] = null
-            }
-
-            if (state.birthday.isNotBlank()) {
-                updateData["birthday"] = state.birthday
-            } else {
-                updateData["birthday"] = null
-            }
-
-            updateData["gender"] = state.gender.name.lowercase()
-
-            if (state.relationshipStatus != null) {
-                updateData["relationship_status"] = state.relationshipStatus.displayName
-            } else {
-                updateData["relationship_status"] = null
-            }
-
-            val result = repository.updateProfile(userId, updateData)
-            result.fold(
-                onSuccess = {
-                    _uiState.update { it.copy(isSaving = false, hasChanges = false, saveSuccess = true) }
-                    _isSavingGuard.set(false)
-                    _navigationEvents.emit(PersonalInformationNavigation.NavigateBack)
-                },
-                onFailure = { error ->
-                    _uiState.update { it.copy(isSaving = false, error = error.message ?: "Failed to save personal information") }
-                    _isSavingGuard.set(false)
+                _uiState.update { it.copy(isSaving = true, error = null) }
+                val userId = repository.getCurrentUserId()
+                if (userId == null) {
+                    _uiState.update { it.copy(isSaving = false, error = "User not logged in") }
+                    return@launch
                 }
 
                 val updateData = mutableMapOf<String, Any?>()
@@ -197,15 +156,17 @@ class PersonalInformationViewModel @Inject constructor(
                 result.fold(
                     onSuccess = {
                         _uiState.update { it.copy(isSaving = false, hasChanges = false, saveSuccess = true) }
+                        _isSavingGuard.set(false)
                         _navigationEvents.emit(PersonalInformationNavigation.NavigateBack)
                     },
                     onFailure = { error ->
                         _uiState.update { it.copy(isSaving = false, error = error.message ?: "Failed to save personal information") }
+                        _isSavingGuard.set(false)
                     }
                 )
             } finally {
                 _uiState.update { if (it.isSaving) it.copy(isSaving = false) else it }
-                isSavingGuard.set(false)
+                _isSavingGuard.set(false)
             }
         }
     }

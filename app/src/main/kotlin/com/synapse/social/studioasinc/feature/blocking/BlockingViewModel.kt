@@ -47,6 +47,8 @@ class BlockingViewModel @Inject constructor(
     // can retry after a failed attempt.
     private val _isBlocking = AtomicBoolean(false)
     private val _isUnblocking = AtomicBoolean(false)
+    private val blockUserGuard = AtomicBoolean(false)
+    private val unblockUserGuard = AtomicBoolean(false)
     
     /**
      * Blocks a user by their ID.
@@ -67,7 +69,6 @@ class BlockingViewModel @Inject constructor(
             if (!blockUserGuard.compareAndSet(false, true)) return@launch
             try {
                 _uiState.value = BlockingUiState.Loading
-                _isBlocking.value = true
 
                 val result = blockUserUseCase(userId)
                 if (result.isSuccess) {
@@ -100,7 +101,6 @@ class BlockingViewModel @Inject constructor(
             if (!unblockUserGuard.compareAndSet(false, true)) return@launch
             try {
                 _uiState.value = BlockingUiState.Loading
-                _isUnblocking.value = true
                 
                 val result = unblockUserUseCase(userId)
                 result.onSuccess {

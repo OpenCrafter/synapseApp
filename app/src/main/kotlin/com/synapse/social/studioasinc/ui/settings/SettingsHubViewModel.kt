@@ -171,30 +171,24 @@ class SettingsHubViewModel @Inject constructor(
         if (_isLoading.value) return
         _isLoading.value = true
         viewModelScope.launch {
-            when (action) {
-                is SettingsAction.Navigate -> {
-                    _isLoading.value = false
-                    // Handled by UI navigation
-                }
-                else -> {
-                    try {
-                        when (action) {
-                            is SettingsAction.Toggle -> {
-                                if (action.key == "notifications_global") {
-                                    // Read the persisted state instead of the stale snapshot captured in
-                                    // SettingsAction.Toggle.currentValue. The search-results flow is not
-                                    // re-triggered after a toggle, so action.currentValue never reflects the
-                                    // current preference and the toggle would write the wrong value / appear
-                                    // unresponsive. Mirrors the toggle_dark_mode branch below.
-                                    val current = settingsRepository.notificationPreferences.first().globalEnabled
-                                    try {
-                                        settingsRepository.setGlobalNotificationsEnabled(!current)
-                                    } catch (_: Exception) {
-                                        android.util.Log.e("SettingsHubViewModel", "Failed to update global notifications preference.")
-                                    }
-                                } else {
-                                    android.util.Log.d("SettingsHubViewModel", "Unhandled toggle action key: ${action.key}")
-                                }
+            try {
+                when (action) {
+                    is SettingsAction.Navigate -> {
+                        _isLoading.value = false
+                        // Handled by UI navigation
+                    }
+                    is SettingsAction.Toggle -> {
+                        if (action.key == "notifications_global") {
+                            // Read the persisted state instead of the stale snapshot captured in
+                            // SettingsAction.Toggle.currentValue. The search-results flow is not
+                            // re-triggered after a toggle, so action.currentValue never reflects the
+                            // current preference and the toggle would write the wrong value / appear
+                            // unresponsive. Mirrors the toggle_dark_mode branch below.
+                            val current = settingsRepository.notificationPreferences.first().globalEnabled
+                            try {
+                                settingsRepository.setGlobalNotificationsEnabled(!current)
+                            } catch (_: Exception) {
+                                android.util.Log.e("SettingsHubViewModel", "Failed to update global notifications preference.")
                             }
                         } else {
                             android.util.Log.d("SettingsHubViewModel", "Unhandled toggle action key: ${action.key}")

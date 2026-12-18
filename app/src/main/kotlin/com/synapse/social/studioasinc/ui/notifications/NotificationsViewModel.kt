@@ -63,34 +63,25 @@ class NotificationsViewModel @Inject constructor(
             _uiState.update { it.copy(isLoading = true, error = null) }
             try {
                 getNotificationsUseCase().collect { result ->
-                result.onSuccess { notifications ->
-                    val filteredNotifications = notifications.filter { isEligibleNotification(it) }
-                    val uiNotifications = filteredNotifications.map { mapDomainToUi(it) }
-                    _uiState.update {
-                        it.copy(
-                            notifications = uiNotifications,
-                            isLoading = false,
-                            unreadCount = uiNotifications.count { notification -> !notification.isRead },
-                            groupedNotifications = uiNotifications.groupBy { notification -> formatDateHeader(notification.timestamp) }
-                        )
+                    result.onSuccess { notifications ->
+                        val filteredNotifications = notifications.filter { isEligibleNotification(it) }
+                        val uiNotifications = filteredNotifications.map { mapDomainToUi(it) }
+                        _uiState.update {
+                            it.copy(
+                                notifications = uiNotifications,
+                                isLoading = false,
+                                unreadCount = uiNotifications.count { notification -> !notification.isRead },
+                                groupedNotifications = uiNotifications.groupBy { notification -> formatDateHeader(notification.timestamp) }
+                            )
+                        }
+                    }.onFailure { error ->
+                        Napier.e("Failed to load notifications", error)
                     }
                 }
             } finally {
                 // Always reset the loading flag so the UI is not left stuck showing a loading
                 // spinner if the coroutine is cancelled (e.g. loadNotifications re-invoked or
                 // ViewModel cleared) before onSuccess/onFailure run.
-                _uiState.update { it.copy(isLoading = false) }
-            }
-            } finally {
-                // Guarantee isLoading is reset even if the coroutine is cancelled before
-                // onSuccess/onFailure runs, preventing a stuck loading indicator.
-                if (_uiState.value.isLoading) {
-                    _uiState.update { it.copy(isLoading = false) }
-                }
-            } finally {
-                // Always resolve the loading state so the spinner cannot remain stuck when the
-                // coroutine is cancelled (e.g. loadNotifications re-invoked while a load is in
-                // flight, or the ViewModel scope is cancelled mid-collection).
                 _uiState.update { it.copy(isLoading = false) }
             }
         }

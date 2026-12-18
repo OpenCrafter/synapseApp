@@ -69,7 +69,7 @@ class AccountSettingsViewModel @Inject constructor(
 
     fun toggleSecurityNotifications(enabled: Boolean) {
         if (_isLoading.value) return
-        _isLoading.update { true }
+        _isLoading.value = true
         viewModelScope.launch {
             if (!toggleSecurityNotificationsGuard.compareAndSet(false, true)) return@launch
             try {
@@ -118,7 +118,7 @@ class AccountSettingsViewModel @Inject constructor(
 
     fun connectSocialAccount(provider: SocialProvider) {
         if (_isLoading.value) return
-        _isLoading.update { true }
+        _isLoading.value = true
         viewModelScope.launch {
             if (!connectSocialAccountGuard.compareAndSet(false, true)) return@launch
             try {
@@ -142,7 +142,7 @@ class AccountSettingsViewModel @Inject constructor(
 
     fun disconnectSocialAccount(provider: SocialProvider) {
         if (_isLoading.value) return
-        _isLoading.update { true }
+        _isLoading.value = true
         viewModelScope.launch {
             if (!disconnectSocialAccountGuard.compareAndSet(false, true)) return@launch
             try {
@@ -175,7 +175,7 @@ class AccountSettingsViewModel @Inject constructor(
 
     fun changeEmail(newEmail: String, password: String) {
         if (_isLoading.value) return
-        _isLoading.update { true }
+        _isLoading.value = true
         viewModelScope.launch {
             if (!changeEmailGuard.compareAndSet(false, true)) return@launch
             try {
@@ -238,7 +238,7 @@ class AccountSettingsViewModel @Inject constructor(
 
     fun changePassword(currentPassword: String, newPassword: String, confirmPassword: String) {
         if (_isLoading.value) return
-        _isLoading.update { true }
+        _isLoading.value = true
         viewModelScope.launch {
             if (!changePasswordGuard.compareAndSet(false, true)) return@launch
             try {
@@ -316,7 +316,7 @@ class AccountSettingsViewModel @Inject constructor(
 
     fun deleteAccount(confirmationText: String) {
         if (_isLoading.value) return
-        _isLoading.update { true }
+        _isLoading.value = true
         viewModelScope.launch {
             if (!deleteAccountGuard.compareAndSet(false, true)) return@launch
             try {

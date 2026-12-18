@@ -41,8 +41,8 @@ import com.synapse.social.studioasinc.core.navigation.NotificationNavigationCoor
 import com.synapse.social.studioasinc.core.navigation.NotificationNavigationRequest
 import com.synapse.social.studioasinc.data.repository.EditProfileRepositoryImpl
 import com.synapse.social.studioasinc.feature.auth.ui.AuthScreen
-import com.synapse.social.studioasinc.ui.home.HomeScreen
 import com.synapse.social.studioasinc.feature.profile.profile.ProfileScreen
+import com.synapse.social.studioasinc.ui.home.HomeScreen
 import com.synapse.social.studioasinc.feature.inbox.inbox.InboxScreen
 import com.synapse.social.studioasinc.feature.call.CallScreen
 import com.synapse.social.studioasinc.feature.call.IncomingCallViewModel
@@ -77,9 +77,7 @@ import com.synapse.social.studioasinc.feature.permission.PermissionManagerScreen
 import com.synapse.social.studioasinc.feature.permission.PermissionManagerViewModel
 import com.synapse.social.studioasinc.feature.permission.PermissionOnboardingScreen
 import com.synapse.social.studioasinc.feature.permission.PermissionOnboardingViewModel
-import com.synapse.social.studioasinc.data.repository.EditProfileRepositoryImpl
 import com.synapse.social.studioasinc.ui.settings.SettingsNavHost
-import com.synapse.social.studioasinc.data.repository.EditProfileRepositoryImpl
 import com.synapse.social.studioasinc.ui.settings.BusinessPlatformScreen
 import com.synapse.social.studioasinc.ui.settings.BusinessPlatformViewModel
 import com.synapse.social.studioasinc.ui.settings.ScheduledPostsScreen
@@ -102,7 +100,6 @@ fun AppNavigation(
     editProfileRepository: EditProfileRepositoryImpl,
     startDestination: Any = AppDestination.Auth,
     postAuthDestination: () -> Any = { AppDestination.Home() },
-    editProfileRepository: EditProfileRepositoryImpl? = null,
     modifier: Modifier = Modifier
 ) {
     var pendingNotificationRequest by remember { mutableStateOf<NotificationNavigationRequest?>(null) }
