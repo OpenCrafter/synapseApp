@@ -23,17 +23,20 @@ class DesktopAuthViewModel(
 
     fun signIn(email: String, password: String) {
         viewModelScope.launch {
-            _isLoading.value = true
-            _error.value = null
-            signInUseCase(email, password)
-                .onSuccess {
-                    Napier.d("Successfully signed in")
-                }
-                .onFailure { e ->
-                    Napier.e("Failed to sign in", e)
-                    _error.value = e.message ?: "An unknown error occurred"
-                }
-            _isLoading.value = false
+            try {
+                _isLoading.value = true
+                _error.value = null
+                signInUseCase(email, password)
+                    .onSuccess {
+                        Napier.d("Successfully signed in")
+                    }
+                    .onFailure { e ->
+                        Napier.e("Failed to sign in", e)
+                        _error.value = e.message ?: "An unknown error occurred"
+                    }
+            } finally {
+                _isLoading.value = false
+            }
         }
     }
 
