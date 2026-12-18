@@ -1317,6 +1317,7 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
                     }
             } finally {
                 _isExportingChat.set(false)
+                exportChatGuard.set(false)
             }
         }
     }
@@ -1348,6 +1349,7 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
             } finally {
                 _reportLoading.set(false)
                 _reportLoadingFlow.value = false
+                reportChatGuard.set(false)
             }
         }
     }
@@ -1382,6 +1384,7 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
                 onResult(result)
             } finally {
                 _isBlocking.set(false)
+                blockChatGuard.set(false)
             }
         }
     }
@@ -1422,6 +1425,7 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
                 onResult(result)
             } finally {
                 _isUnblocking.set(false)
+                unblockChatGuard.set(false)
             }
         }
     }
