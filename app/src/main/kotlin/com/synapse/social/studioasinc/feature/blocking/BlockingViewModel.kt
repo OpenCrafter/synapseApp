@@ -83,6 +83,7 @@ class BlockingViewModel @Inject constructor(
                 }
             } finally {
                 _isBlocking.set(false)
+                blockUserGuard.set(false)
             }
         }
     }
@@ -117,6 +118,7 @@ class BlockingViewModel @Inject constructor(
                 }
             } finally {
                 _isUnblocking.set(false)
+                unblockUserGuard.set(false)
             }
         }
     }
