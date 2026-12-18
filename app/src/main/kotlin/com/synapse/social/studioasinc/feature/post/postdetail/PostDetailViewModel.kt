@@ -67,6 +67,11 @@ class PostDetailViewModel @Inject constructor(
     // Atomic in-flight guard for post reload, preventing rapid-tap duplicate reload requests.
     private val isReloading = AtomicBoolean(false)
 
+    // Atomic in-flight guard for post reload, preventing rapid-tap duplicate loadPost requests.
+    // compareAndSet closes the TOCTOU window where two rapid taps both observe isLoading == false
+    // before either one sets the flag. Reset in loadPost() completion paths.
+    private val isReloading = AtomicBoolean(false)
+
     init {
         viewModelScope.launch {
             val currentUserId = authRepository.getCurrentUserId()
@@ -120,39 +125,32 @@ class PostDetailViewModel @Inject constructor(
                         onFailure = { error ->
                             _uiState.update { it.copy(isLoading = false, error = error.message ?: "Failed to load post") }
                         }
-                    )
-                }.onFailure { e ->
-                    _uiState.update { it.copy(isLoading = false, error = e.message ?: "Failed to load post") }
-                }
-                runCatching { postDetailRepository.incrementViewCount(postId) }
-                if (rootCommentId != null) {
-                    runCatching { postDetailRepository.incrementCommentViewCount(rootCommentId) }
-                }
-            } finally {
-                // Guarantee isLoading is reset even if the coroutine is cancelled before
-                // completion, preventing a stuck loading indicator on the post detail screen.
-                if (_uiState.value.isLoading) {
-                    _uiState.update { it.copy(isLoading = false) }
-                }
+                        _uiState.update { it.copy(isLoading = false) }
+                        isReloading.set(false)
+                    },
+                    onFailure = { error ->
+                        _uiState.update { it.copy(isLoading = false, error = error.message ?: "Failed to load post") }
+                        isReloading.set(false)
+                    }
+                )
+            }.onFailure { e ->
+                _uiState.update { it.copy(isLoading = false, error = e.message ?: "Failed to load post") }
+                isReloading.set(false)
+            }
+            runCatching { postDetailRepository.incrementViewCount(postId) }
+            if (rootCommentId != null) {
+                runCatching { postDetailRepository.incrementCommentViewCount(rootCommentId) }
             }
         }
     }
 
     fun retryLoadPost() {
-        var alreadyLoading = false
-        _uiState.update { state ->
-            if (state.isLoading) {
-                alreadyLoading = true
-                state
-            } else {
-                alreadyLoading = false
-                state.copy(error = null, isLoading = true)
-            }
-        }
-        if (alreadyLoading) return
+        if (!isReloading.compareAndSet(false, true)) return
+        _uiState.update { it.copy(error = null, isLoading = true) }
         val postId = currentPostId
         val root = rootCommentId
         if (postId == null) {
+            isReloading.set(false)
             _uiState.update { it.copy(isLoading = false) }
             return
         }
