@@ -534,8 +534,8 @@ class GroupInfoViewModel @Inject constructor(
                         onResult(false)
                     }
             } finally {
-                // Always reset isRevokingInvite, even if the coroutine is cancelled, so the
-                // invite rotation button is not permanently disabled.
+                // Always reset isRevokingInvite, even if the coroutine is cancelled before onSuccess/onFailure
+                // runs, so the rotate-invite button is not bricked and the user can retry.
                 if (_uiState.value.isRevokingInvite) {
                     _uiState.value = _uiState.value.copy(isRevokingInvite = false)
                 }
