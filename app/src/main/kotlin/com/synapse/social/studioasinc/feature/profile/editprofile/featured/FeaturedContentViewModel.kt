@@ -35,7 +35,8 @@ class FeaturedContentViewModel @Inject constructor(
     fun loadUserContent() {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
-            val userId = editProfileRepository.getCurrentUserId()
+            try {
+                val userId = editProfileRepository.getCurrentUserId()
             if (userId == null) {
                 _uiState.update { it.copy(isLoading = false, error = "User not logged in") }
                 return@launch
@@ -89,7 +90,13 @@ class FeaturedContentViewModel @Inject constructor(
                         it.copy(isLoading = false, error = error.message ?: "Failed to load candidate content")
                     }
                 }
-            )
+            } finally {
+                // Guarantee isLoading is reset even if the coroutine is cancelled before
+                // onSuccess/onFailure runs, preventing a stuck loading indicator.
+                if (_uiState.value.isLoading) {
+                    _uiState.update { it.copy(isLoading = false) }
+                }
+            }
         }
     }
 
