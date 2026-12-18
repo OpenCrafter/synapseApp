@@ -83,6 +83,7 @@ class NotificationsViewModel @Inject constructor(
                     }
                     _uiState.update { it.copy(isLoading = false, error = uiError) }
                 }
+            }
             } finally {
                 // Guarantee isLoading is reset even if the coroutine is cancelled before
                 // onSuccess/onFailure runs, preventing a stuck loading indicator.
