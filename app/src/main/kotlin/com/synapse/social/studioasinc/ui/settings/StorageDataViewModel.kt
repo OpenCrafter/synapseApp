@@ -93,13 +93,15 @@ class StorageDataViewModel(
         calculateCacheSize()
     }
 
+    // Atomic in-flight guard for media-upload-quality writes, preventing rapid-tap duplicate requests (TOCTOU).
+    private val setMediaUploadQualityGuard = AtomicBoolean(false)
+
     fun setMediaUploadQuality(quality: MediaUploadQuality) {
-        // Guard against duplicate concurrent media-quality write requests from rapid taps using an
-        // atomic check-and-set so two rapid taps cannot both pass the guard.
-        if (!mediaUploadQualityGuard.compareAndSet(false, true)) return
-        startLoading()
+        // Guard against duplicate concurrent media-quality write requests from rapid taps.
         viewModelScope.launch {
+            if (!setMediaUploadQualityGuard.compareAndSet(false, true)) return@launch
             try {
+                _isLoading.value = true
                 settingsRepository.setMediaUploadQuality(quality)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -107,8 +109,8 @@ class StorageDataViewModel(
                 _error.value = e.message ?: "Failed to set media upload quality"
             } finally {
                 _showMediaQualitySheet.value = false
-                stopLoading()
-                mediaUploadQualityGuard.set(false)
+                _isLoading.value = false
+                setMediaUploadQualityGuard.set(false)
             }
         }
         // Ensure the guard is released even if the coroutine is cancelled before its body runs.
@@ -123,35 +125,39 @@ class StorageDataViewModel(
         _showMediaQualitySheet.value = false
     }
 
+    // Atomic in-flight guard for data-saver writes, preventing rapid-tap duplicate requests (TOCTOU).
+    private val setUseLessDataCallsGuard = AtomicBoolean(false)
+
     fun setUseLessDataCalls(enabled: Boolean) {
-        // Guard against duplicate concurrent data-saver write requests from rapid taps using an
-        // atomic check-and-set so two rapid taps cannot both pass the guard.
-        if (!useLessDataCallsGuard.compareAndSet(false, true)) return
-        startLoading()
+        // Guard against duplicate concurrent data-saver write requests from rapid taps.
         viewModelScope.launch {
+            if (!setUseLessDataCallsGuard.compareAndSet(false, true)) return@launch
             clearError()
             try {
+                _isLoading.value = true
                 settingsRepository.setUseLessDataCalls(enabled)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
                 _error.value = e.message ?: "Failed to update data saver setting"
             } finally {
-                stopLoading()
-                useLessDataCallsGuard.set(false)
+                _isLoading.value = false
+                setUseLessDataCallsGuard.set(false)
             }
         }
         // Ensure the guard is released even if the coroutine is cancelled before its body runs.
         job.invokeOnCompletion { useLessDataCallsGuard.set(false) }
     }
 
+    // Atomic in-flight guard for auto-download-rule writes, preventing rapid-tap duplicate requests (TOCTOU).
+    private val setAutoDownloadRuleGuard = AtomicBoolean(false)
+
     fun setAutoDownloadRule(networkType: String, mediaTypes: Set<MediaType>) {
-        // Guard against duplicate concurrent auto-download rule writes from rapid taps using an
-        // atomic check-and-set so two rapid taps cannot both pass the guard.
-        if (!autoDownloadRuleGuard.compareAndSet(false, true)) return
-        _autoDownloadRuleStatus.value = AutoDownloadRuleStatus.Saving
-        val job = viewModelScope.launch {
+        // Guard against duplicate concurrent auto-download rule writes from rapid taps.
+        viewModelScope.launch {
+            if (!setAutoDownloadRuleGuard.compareAndSet(false, true)) return@launch
             try {
+                _autoDownloadRuleStatus.value = AutoDownloadRuleStatus.Saving
                 settingsRepository.setAutoDownloadRule(networkType, mediaTypes)
                 _autoDownloadRuleStatus.value = AutoDownloadRuleStatus.Success(networkType)
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -199,8 +205,12 @@ class StorageDataViewModel(
         }
     }
 
+    // Atomic in-flight guard for cache-size calculation, preventing rapid-tap duplicate requests (TOCTOU).
+    private val calculateCacheSizeGuard = AtomicBoolean(false)
+
     fun calculateCacheSize() {
         viewModelScope.launch {
+            if (!calculateCacheSizeGuard.compareAndSet(false, true)) return@launch
             _isLoading.value = true
             _error.value = null
             try {
@@ -215,16 +225,18 @@ class StorageDataViewModel(
                 _error.value = "Failed to calculate cache size"
             } finally {
                 _isLoading.value = false
+                calculateCacheSizeGuard.set(false)
             }
         }
     }
 
+    // Atomic in-flight guard for cache-clear operations, preventing rapid-tap duplicate requests (TOCTOU).
+    private val clearCacheGuard = AtomicBoolean(false)
+
     fun clearCache() {
-        // Guard against duplicate concurrent cache-clear requests from rapid taps using an
-        // atomic check-and-set so two rapid taps cannot both pass the guard.
-        if (!clearingCacheGuard.compareAndSet(false, true)) return
-        _isClearingCache.value = true
+        // Guard against duplicate concurrent cache-clear requests from rapid taps.
         viewModelScope.launch {
+            if (!clearCacheGuard.compareAndSet(false, true)) return@launch
             _error.value = null
             _cacheClearedMessage.value = null
             try {
@@ -250,7 +262,7 @@ class StorageDataViewModel(
                 _error.value = "Failed to clear cache"
             } finally {
                 _isClearingCache.value = false
-                clearingCacheGuard.set(false)
+                clearCacheGuard.set(false)
             }
         }
     }
