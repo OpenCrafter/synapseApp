@@ -70,6 +70,9 @@ class PostDetailViewModel @Inject constructor(
     // Atomic in-flight guard preventing rapid-tap duplicate report submissions and TOCTOU races.
     private val reportGuard = AtomicBoolean(false)
 
+    // Atomic in-flight guard preventing rapid-tap duplicate delete requests and TOCTOU races.
+    private val deleteGuard = AtomicBoolean(false)
+
     init {
         viewModelScope.launch {
             val currentUserId = authRepository.getCurrentUserId()
@@ -686,21 +689,25 @@ class PostDetailViewModel @Inject constructor(
     }
 
     suspend fun deletePost(postId: String): Result<Unit> {
-        // Guard against duplicate concurrent delete requests from rapid taps.
-        if (_uiState.value.isDeletingPost) return Result.failure(IllegalStateException("Delete already in progress"))
+        // Atomic check-and-set: only one delete request may pass while a delete is in flight,
+        // closing the TOCTOU window where two concurrent calls both observe isDeletingPost == false.
+        if (!deleteGuard.compareAndSet(false, true)) return Result.failure(IllegalStateException("Delete already in progress"))
 
         _uiState.update { it.copy(deleteSuccess = false, deleteError = null, isDeletingPost = true) }
-        return postDetailRepository.deletePost(postId).also { result ->
-            result.onSuccess {
-                _uiState.update { it.copy(deleteSuccess = true) }
-            }
-            result.onFailure { error ->
-                _uiState.update {
-                    it.copy(deleteError = error.message ?: "Failed to delete post")
+        return try {
+            postDetailRepository.deletePost(postId).also { result ->
+                result.onSuccess {
+                    _uiState.update { it.copy(deleteSuccess = true) }
+                }
+                result.onFailure { error ->
+                    _uiState.update {
+                        it.copy(deleteError = error.message ?: "Failed to delete post")
+                    }
                 }
             }
-        }.also {
+        } finally {
             _uiState.update { it.copy(isDeletingPost = false) }
+            deleteGuard.set(false)
         }
     }
 
