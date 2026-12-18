@@ -44,8 +44,8 @@ class ChatEncryptionViewModel @Inject constructor(
                         _uiState.update { it.copy(isLoading = false, info = null, failure = (error as? ChatVerificationException)?.reason ?: ChatVerificationFailureReason.GENERAL) }
                     }
             } finally {
-                // Guarantee isLoading is reset even if the coroutine is cancelled before
-                // onSuccess/onFailure runs, preventing a stuck loading indicator.
+                // Guarantee the loading flag is reset even when the coroutine is cancelled before the
+                // suspend call completes, preventing a stuck loading indicator on the encryption screen.
                 if (_uiState.value.isLoading) {
                     _uiState.update { it.copy(isLoading = false) }
                 }
