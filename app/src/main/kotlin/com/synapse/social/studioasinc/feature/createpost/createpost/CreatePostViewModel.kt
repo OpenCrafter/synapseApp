@@ -783,6 +783,9 @@ class CreatePostViewModel @Inject constructor(
                 }
             }
             } finally {
+                // Always release the isPosting guard so subsequent submissions are not blocked,
+                // even if the coroutine is cancelled before onSuccess/onFailure runs.
+                isPosting.set(false)
                 _uiState.update { it.copy(isLoading = false) }
             }
         }
