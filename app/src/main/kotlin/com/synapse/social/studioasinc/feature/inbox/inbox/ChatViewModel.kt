@@ -56,6 +56,7 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 
@@ -174,8 +175,7 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
-    private val _reportLoading = MutableStateFlow(false)
-    val reportLoading: StateFlow<Boolean> = _reportLoading.asStateFlow()
+    private val _reportLoading = AtomicBoolean(false)
 
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
@@ -247,20 +247,17 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
     private val _isMuted = MutableStateFlow(false)
     val isMuted: StateFlow<Boolean> = _isMuted.asStateFlow()
 
-    private val _isMuteUpdating = MutableStateFlow(false)
-    val isMuteUpdating: StateFlow<Boolean> = _isMuteUpdating.asStateFlow()
+    private val _isMuteUpdating = AtomicBoolean(false)
 
     // True while `deleteCurrentChat` is in flight. Used by ChatScreen to keep the delete
     // confirmation dialog open (and the confirm button disabled) until the async delete result
     // is known, so a backdrop/back tap cannot dismiss it mid-operation and hide a failure.
-    private val _isDeletingChat = MutableStateFlow(false)
-    val isDeletingChat: StateFlow<Boolean> = _isDeletingChat.asStateFlow()
+    private val _isDeletingChat = AtomicBoolean(false)
     // True while clearCurrentChat is in flight; guards against duplicate concurrent
     // clear-history requests from rapid taps. Set synchronously before the coroutine
     // launches to avoid a TOCTOU race; cleared in a finally block on both success
     // and failure so the UI can always re-enable the clear button.
-    private val _isClearingChat = MutableStateFlow(false)
-    val isClearingChat: StateFlow<Boolean> = _isClearingChat.asStateFlow()
+    private val _isClearingChat = AtomicBoolean(false)
 
     private val _searchResults = MutableStateFlow<List<com.synapse.social.studioasinc.shared.domain.model.chat.Message>>(emptyList())
     val searchResults: StateFlow<List<com.synapse.social.studioasinc.shared.domain.model.chat.Message>> = _searchResults.asStateFlow()
@@ -311,27 +308,13 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
     private val markViewOnceConsumedInFlight = ConcurrentHashMap<String, Unit>()
     // True while blockCurrentChatParticipant is in flight; guards against duplicate concurrent
     // block requests on rapid tap. Set before the coroutine launches to avoid a TOCTOU race.
-    private val _isBlocking = MutableStateFlow(false)
-    val isBlocking: StateFlow<Boolean> = _isBlocking.asStateFlow()
+    private val _isBlocking = AtomicBoolean(false)
     // True while unblockCurrentChatParticipant is in flight; guards against duplicate concurrent
     // unblock requests on rapid tap. Set before the coroutine launches to avoid a TOCTOU race.
-    private val _isUnblocking = MutableStateFlow(false)
-    val isUnblocking: StateFlow<Boolean> = _isUnblocking.asStateFlow()
+    private val _isUnblocking = AtomicBoolean(false)
     // True while exportChat is in flight; guards against duplicate concurrent export requests on
     // rapid tap. Set before the coroutine launches to avoid a TOCTOU race.
-    private val _isExportingChat = MutableStateFlow(false)
-    val isExportingChat: StateFlow<Boolean> = _isExportingChat.asStateFlow()
-    // Atomic in-flight guards for rapid-tap protection. The AtomicBoolean.compareAndSet provides
-    // an atomic check-and-set that prevents TOCTOU races where two rapid taps both pass a
-    // non-atomic MutableStateFlow guard check. The MutableStateFlow flags remain for UI
-    // observation only; the AtomicBoolean is the authoritative in-flight marker.
-    private val muteUpdatingGuard = AtomicBoolean(false)
-    private val exportChatGuard = AtomicBoolean(false)
-    private val reportChatGuard = AtomicBoolean(false)
-    private val blockChatGuard = AtomicBoolean(false)
-    private val unblockChatGuard = AtomicBoolean(false)
-    private val deleteChatGuard = AtomicBoolean(false)
-    private val clearChatGuard = AtomicBoolean(false)
+    private val _isExportingChat = AtomicBoolean(false)
     private val historyPaginationMutex = Mutex()
     private val activeMessageSyncs = ConcurrentHashMap<String, Deferred<Unit>>()
     private val emptyChatSyncCursors = ConcurrentHashMap<String, Pair<String, String>>()
@@ -373,7 +356,7 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
             currentUserIsAdmin = _isCurrentUserAdmin.value,
             isParticipantActive = _isParticipantActive.value,
             isMuted = _isMuted.value,
-            isMuteUpdating = _isMuteUpdating.value,
+            isMuteUpdating = _isMuteUpdating.get(),
             canSendMessage = canSendMessage.value,
             isMediaUploading = isMediaUploading.value,
             chatWallpaperType = chatWallpaperType.value,
@@ -1252,23 +1235,18 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
 
     fun toggleMuteNotifications() {
         val chatId = currentChatId ?: return
+        if (!_isMuteUpdating.compareAndSet(false, true)) return
+        val newMutedState = !_isMuted.value
         viewModelScope.launch {
-            if (!muteUpdatingGuard.compareAndSet(false, true)) return@launch
-            try {
-                val newMutedState = !_isMuted.value
-                _isMuteUpdating.value = true
-                setConversationMuteStatusUseCase(chatId, newMutedState)
-                    .onSuccess {
-                        _isMuted.value = newMutedState
-                        _isMuteUpdating.value = false
-                    }
-                    .onFailure {
-                        _isMuteUpdating.value = false
-                        _error.value = "Failed to update mute status"
-                    }
-            } finally {
-                muteUpdatingGuard.set(false)
-            }
+            setConversationMuteStatusUseCase(chatId, newMutedState)
+                .onSuccess {
+                    _isMuted.value = newMutedState
+                    _isMuteUpdating.set(false)
+                }
+                .onFailure {
+                    _isMuteUpdating.set(false)
+                    _error.value = "Failed to update mute status"
+                }
         }
     }
 
@@ -1313,6 +1291,8 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
 
     fun exportChat(onSuccess: (String) -> Unit, onError: (String) -> Unit) {
         val chatId = currentChatId ?: return
+        // Guard against duplicate concurrent export requests from rapid taps.
+        if (!_isExportingChat.compareAndSet(false, true)) return
         viewModelScope.launch {
             if (!exportChatGuard.compareAndSet(false, true)) return@launch
             try {
@@ -1325,8 +1305,7 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
                         onError("Failed to export chat")
                     }
             } finally {
-                _isExportingChat.value = false
-                exportChatGuard.set(false)
+                _isExportingChat.set(false)
             }
         }
     }
@@ -1337,6 +1316,8 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
         if (reason.isBlank()) {
             return onResult(Result.failure(IllegalArgumentException("A report reason is required")))
         }
+        // Guard against duplicate concurrent report submissions from rapid taps.
+        if (!_reportLoading.compareAndSet(false, true)) return onResult(Result.failure(IllegalStateException("Report already in progress")))
         viewModelScope.launch {
             if (!reportChatGuard.compareAndSet(false, true)) return@launch
             try {
@@ -1353,8 +1334,7 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
                 }
                 onResult(result)
             } finally {
-                _reportLoading.value = false
-                reportChatGuard.set(false)
+                _reportLoading.set(false)
             }
         }
     }
@@ -1366,6 +1346,8 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
         if (participantUserId.isBlank()) {
             return onResult(Result.failure(IllegalStateException("Contact is unavailable")))
         }
+        // Guard against duplicate concurrent block requests from rapid tap.
+        if (!_isBlocking.compareAndSet(false, true)) return onResult(Result.failure(IllegalStateException("Block operation already in progress")))
         viewModelScope.launch {
             if (!blockChatGuard.compareAndSet(false, true)) return@launch
             try {
@@ -1386,7 +1368,7 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
                 }
                 onResult(result)
             } finally {
-                blockChatGuard.set(false)
+                _isBlocking.set(false)
             }
         }
     }
@@ -1405,6 +1387,8 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
         if (participantUserId.isBlank()) {
             return onResult(Result.failure(IllegalStateException("Contact is unavailable")))
         }
+        // Guard against duplicate concurrent unblock requests from rapid tap.
+        if (!_isUnblocking.compareAndSet(false, true)) return onResult(Result.failure(IllegalStateException("Unblock operation already in progress")))
         viewModelScope.launch {
             if (!unblockChatGuard.compareAndSet(false, true)) return@launch
             try {
@@ -1424,7 +1408,7 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
                 }
                 onResult(result)
             } finally {
-                unblockChatGuard.set(false)
+                _isUnblocking.set(false)
             }
         }
     }
@@ -1529,8 +1513,9 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
     fun deleteCurrentChat(onResult: (Result<Unit>) -> Unit) {
         val chatId = currentChatId
             ?: return onResult(Result.failure(IllegalStateException("No active chat")))
+        if (!_isDeletingChat.compareAndSet(false, true)) return
         viewModelScope.launch {
-            if (!deleteChatGuard.compareAndSet(false, true)) return@launch
+            _isDeletingChat.set(true)
             try {
                 _isDeletingChat.value = true
                 try {
@@ -1544,7 +1529,7 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
                     _isDeletingChat.value = false
                 }
             } finally {
-                deleteChatGuard.set(false)
+                _isDeletingChat.set(false)
             }
         }
     }
@@ -1552,6 +1537,8 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
     fun clearCurrentChat(onResult: (Result<Unit>) -> Unit) {
         val chatId = currentChatId
             ?: return onResult(Result.failure(IllegalStateException("No active chat")))
+        // Guard against duplicate concurrent clear-history requests from rapid taps.
+        if (!_isClearingChat.compareAndSet(false, true)) return onResult(Result.failure(IllegalStateException("Clear chat already in progress")))
         viewModelScope.launch {
             if (!clearChatGuard.compareAndSet(false, true)) return@launch
             try {
@@ -1567,7 +1554,7 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
                     _isClearingChat.value = false
                 }
             } finally {
-                clearChatGuard.set(false)
+                _isClearingChat.set(false)
             }
         }
     }
@@ -1661,9 +1648,9 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
         _isLoadingMore.value = false
         _isLoading.value = false
         _isRefreshing.value = false
-        _isBlocking.value = false
-        _isUnblocking.value = false
-        _isExportingChat.value = false
+        _isBlocking.set(false)
+        _isUnblocking.set(false)
+        _isExportingChat.set(false)
         _error.value = null
         chatRepository.setActiveChatId(null)
         viewModelScope.launch {
