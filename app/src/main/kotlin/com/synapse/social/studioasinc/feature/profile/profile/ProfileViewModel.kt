@@ -970,18 +970,13 @@ class ProfileViewModel @Inject constructor(
     private fun removePhoto(kind: ProfilePhotoKind) {
         val userId = _state.value.currentUserId
         if (userId.isBlank()) return
+        // Guard against duplicate concurrent photo-removal requests from rapid taps.
+        if (_state.value.isRemovingPhoto) return
+        // Mark busy synchronously before launching to prevent TOCTOU race: a rapid second
+        // tap could otherwise pass the guard before the flag is raised.
+        _state.update { it.copy(isRemovingPhoto = true, profilePhotoRemoved = false, coverPhotoRemoved = false, photoRemovalError = null) }
         viewModelScope.launch {
-            if (!removePhotoGuard.compareAndSet(false, true)) return@launch
             try {
-                _state.update {
-                    it.copy(
-                        isRemovingPhoto = true,
-                        profilePhotoRemoved = false,
-                        coverPhotoRemoved = false,
-                        photoRemovalError = null
-                    )
-                }
-
                 val result = when (kind) {
                     ProfilePhotoKind.PROFILE_PHOTO -> removeProfilePhotoUseCase(userId)
                     ProfilePhotoKind.COVER_PHOTO -> removeCoverPhotoUseCase(userId)
@@ -991,7 +986,6 @@ class ProfileViewModel @Inject constructor(
                     .onSuccess {
                         _state.update {
                             it.copy(
-                                isRemovingPhoto = false,
                                 profilePhotoRemoved = kind == ProfilePhotoKind.PROFILE_PHOTO,
                                 coverPhotoRemoved = kind == ProfilePhotoKind.COVER_PHOTO
                             )
@@ -1001,7 +995,6 @@ class ProfileViewModel @Inject constructor(
                     .onFailure { error ->
                         _state.update {
                             it.copy(
-                                isRemovingPhoto = false,
                                 photoRemovalError = error.message ?: when (kind) {
                                     ProfilePhotoKind.PROFILE_PHOTO -> "Failed to remove profile photo"
                                     ProfilePhotoKind.COVER_PHOTO -> "Failed to remove cover photo"
@@ -1010,7 +1003,7 @@ class ProfileViewModel @Inject constructor(
                         }
                     }
             } finally {
-                removePhotoGuard.set(false)
+                _state.update { it.copy(isRemovingPhoto = false) }
             }
         }
     }
