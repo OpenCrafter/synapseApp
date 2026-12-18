@@ -41,16 +41,12 @@ class BlockingViewModel @Inject constructor(
     private val _refreshFailed = MutableStateFlow(false)
     val refreshFailed: StateFlow<Boolean> = _refreshFailed.asStateFlow()
     
-    // In-flight guards so a rapid re-tap on Block/Unblock cannot launch a second
-    // concurrent repository call while the first is still in flight. Atomic check-and-set
-    // prevents TOCTOU races between rapid taps; cleared in finally so a failed/cancelled
-    // operation never permanently locks the control.
-    private val blockUserGuard = AtomicBoolean(false)
-    private val unblockUserGuard = AtomicBoolean(false)
-    private val _isBlocking = MutableStateFlow(false)
-    val isBlocking: StateFlow<Boolean> = _isBlocking.asStateFlow()
-    private val _isUnblocking = MutableStateFlow(false)
-    val isUnblocking: StateFlow<Boolean> = _isUnblocking.asStateFlow()
+    // Atomic in-flight guards so a rapid re-tap on Block/Unblock cannot launch a second
+    // concurrent repository call while the first is still in flight. compareAndSet(false, true)
+    // performs the check-and-set atomically; cleared on both success and failure so the user
+    // can retry after a failed attempt.
+    private val _isBlocking = AtomicBoolean(false)
+    private val _isUnblocking = AtomicBoolean(false)
     
     /**
      * Blocks a user by their ID.
@@ -65,6 +61,8 @@ class BlockingViewModel @Inject constructor(
      * @param userId The ID of the user to block
      */
     fun blockUser(userId: String) {
+        if (!_isBlocking.compareAndSet(false, true)) return
+
         viewModelScope.launch {
             if (!blockUserGuard.compareAndSet(false, true)) return@launch
             try {
@@ -83,8 +81,7 @@ class BlockingViewModel @Inject constructor(
                     )
                 }
             } finally {
-                _isBlocking.value = false
-                blockUserGuard.set(false)
+                _isBlocking.set(false)
             }
         }
     }
@@ -97,6 +94,8 @@ class BlockingViewModel @Inject constructor(
      * @param userId The ID of the user to unblock
      */
     fun unblockUser(userId: String) {
+        if (!_isUnblocking.compareAndSet(false, true)) return
+
         viewModelScope.launch {
             if (!unblockUserGuard.compareAndSet(false, true)) return@launch
             try {
@@ -117,8 +116,7 @@ class BlockingViewModel @Inject constructor(
                     refreshBlockedUsers()
                 }
             } finally {
-                _isUnblocking.value = false
-                unblockUserGuard.set(false)
+                _isUnblocking.set(false)
             }
         }
     }
