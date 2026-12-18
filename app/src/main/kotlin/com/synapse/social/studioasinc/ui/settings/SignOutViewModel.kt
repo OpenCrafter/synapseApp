@@ -25,6 +25,7 @@ class SignOutViewModel @Inject constructor(
     fun signOut(onSignedOut: () -> Unit) {
         if (!isSigningOutGuard.compareAndSet(false, true)) return
         _isSigningOut.value = true
+        var completedSuccessfully = false
         val job = viewModelScope.launch {
             try {
                 authRepository.signOut()
@@ -37,7 +38,8 @@ class SignOutViewModel @Inject constructor(
                 _isSigningOut.value = false
                 isSigningOutGuard.set(false)
             }
-        }.invokeOnCompletion {
+        }
+        job.invokeOnCompletion {
             // Invoke the callback only after the finally block has reset _isSigningOut and the
             // guard, and only when the sign-out completed successfully.
             if (completedSuccessfully) onSignedOut()

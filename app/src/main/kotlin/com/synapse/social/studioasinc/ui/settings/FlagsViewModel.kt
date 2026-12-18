@@ -164,10 +164,7 @@ class FlagsViewModel @Inject constructor(
                 return@launch
             }
             try {
-                // Skip redundant repository write when the value is already current.
-                val current = settingsRepository.chatMessagePaginationLimit.first()
-                if (current == limit) return@launch
-                settingsRepository.setChatMessagePaginationLimit(limit)
+                action()
             } catch (e: Exception) {
                 Log.e(tag, errorMsg, e)
                 error.value = errorMsg
