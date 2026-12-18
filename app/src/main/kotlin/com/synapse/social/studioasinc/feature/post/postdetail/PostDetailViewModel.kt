@@ -125,11 +125,8 @@ class PostDetailViewModel @Inject constructor(
                         },
                         onFailure = { error ->
                             _uiState.update { it.copy(isLoading = false, error = error.message ?: "Failed to load post") }
+                            isReloading.set(false)
                         }
-                    },
-                    onFailure = { error ->
-                        _uiState.update { it.copy(isLoading = false, error = error.message ?: "Failed to load post") }
-                        isReloading.set(false)
                     }
                 )
             }.onFailure { e ->

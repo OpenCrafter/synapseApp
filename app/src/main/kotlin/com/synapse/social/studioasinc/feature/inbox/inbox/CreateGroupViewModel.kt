@@ -74,7 +74,7 @@ class CreateGroupViewModel @Inject constructor(
     val isLoadingUsers: StateFlow<Boolean> = _isLoadingUsers.asStateFlow()
     /** Atomic in-flight guard for group creation, preventing rapid-tap duplicate creation requests. */
     private val _isCreatingGuard = AtomicBoolean(false)
-    private val __isUpdatingInviteGuard = AtomicBoolean(false)
+    private val _isUpdatingInviteGuard = AtomicBoolean(false)
     private val _isCreating = MutableStateFlow(false)
     val isCreating: StateFlow<Boolean> = _isCreating.asStateFlow()
     private val _isChangingRole = MutableStateFlow(false)
