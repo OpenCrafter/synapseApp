@@ -101,7 +101,9 @@ class StorageDataViewModel(
         viewModelScope.launch {
             if (!setMediaUploadQualityGuard.compareAndSet(false, true)) return@launch
             try {
-                _isLoading.value = true
+                // Skip redundant repository write when the media upload quality is already applied.
+                val current = settingsRepository.mediaUploadQuality.first()
+                if (current == quality) return@launch
                 settingsRepository.setMediaUploadQuality(quality)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
