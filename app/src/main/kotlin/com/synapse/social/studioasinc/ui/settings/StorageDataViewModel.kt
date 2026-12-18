@@ -136,7 +136,9 @@ class StorageDataViewModel(
             if (!setUseLessDataCallsGuard.compareAndSet(false, true)) return@launch
             clearError()
             try {
-                _isLoading.value = true
+                // Skip redundant repository write when the data saver setting is already applied.
+                val current = settingsRepository.useLessDataCalls.first()
+                if (current == enabled) return@launch
                 settingsRepository.setUseLessDataCalls(enabled)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
