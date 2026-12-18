@@ -115,26 +115,33 @@ class AuthViewModel @Inject constructor(
     private fun checkUsernameAvailability(username: String) {
         usernameCheckJob?.cancel()
         usernameCheckJob = viewModelScope.launch {
-            delay(500) // Debounce
-            val validation = validateUsernameUseCase(username)
-            if (validation is ValidationResult.Invalid) {
-                updateSignUpValidationErrors(AuthField.USERNAME, validation.errorMessage)
-                updateSignUpState { copy(isCheckingUsername = false) }
-                return@launch
-            }
-
-            checkUsernameAvailabilityUseCase(username).fold(
-                onSuccess = { isAvailable ->
-                    updateSignUpValidationErrors(
-                        AuthField.USERNAME,
-                        if (isAvailable) null else "Username is already taken"
-                    )
+            try {
+                delay(500) // Debounce
+                val validation = validateUsernameUseCase(username)
+                if (validation is ValidationResult.Invalid) {
+                    updateSignUpValidationErrors(AuthField.USERNAME, validation.errorMessage)
                     updateSignUpState { copy(isCheckingUsername = false) }
-                },
-                onFailure = {
-                    updateSignUpState { copy(isCheckingUsername = false) }
+                    return@launch
                 }
-            )
+
+                checkUsernameAvailabilityUseCase(username).fold(
+                    onSuccess = { isAvailable ->
+                        updateSignUpValidationErrors(
+                            AuthField.USERNAME,
+                            if (isAvailable) null else "Username is already taken"
+                        )
+                        updateSignUpState { copy(isCheckingUsername = false) }
+                    },
+                    onFailure = {
+                        updateSignUpState { copy(isCheckingUsername = false) }
+                    }
+                )
+            } finally {
+                // Always reset isCheckingUsername, even if the coroutine is cancelled while
+                // suspended at the debounce delay or the repository call, so the username
+                // field's loading indicator never gets stuck.
+                updateSignUpState { copy(isCheckingUsername = false) }
+            }
         }
     }
 
@@ -343,6 +350,10 @@ class AuthViewModel @Inject constructor(
                     }
                 )
             } finally {
+                // Always reset isLoading even if the coroutine is cancelled before
+                // onSuccess/onFailure runs, so the resend button is not bricked and
+                // the user can retry. Mirrors signInWithPasskey() in the same ViewModel.
+                _uiState.value = state.copy(isLoading = false)
                 isResendingVerification.set(false)
             }
         }

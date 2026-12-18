@@ -204,20 +204,25 @@ class InboxViewModel @Inject constructor(
         } else {
             _isRefreshing.value = true
         }
-        getConversationsUseCase(forceNetwork = true)
-            .onSuccess { conversationList ->
-                _conversations.value = conversationList.distinctBy { it.chatId }
-                    .sortedWith(compareByDescending<Conversation> { it.isPinned }.thenByDescending { it.lastMessageTime ?: "" })
-                _isLoading.value = false
-                _isRefreshing.value = false
-                subscribeToInboxUpdates()
-                subscribeToRosterChanges()
-            }
-            .onFailure { throwable ->
-                _error.value = "Failed to load conversations: ${throwable.message.orEmpty()}"
-                _isLoading.value = false
-                _isRefreshing.value = false
-            }
+        try {
+            getConversationsUseCase(forceNetwork = true)
+                .onSuccess { conversationList ->
+                    _conversations.value = conversationList.distinctBy { it.chatId }
+                        .sortedWith(compareByDescending<Conversation> { it.isPinned }.thenByDescending { it.lastMessageTime ?: "" })
+                    _isLoading.value = false
+                    _isRefreshing.value = false
+                    subscribeToInboxUpdates()
+                    subscribeToRosterChanges()
+                }
+                .onFailure { throwable ->
+                    _error.value = "Failed to load conversations: ${throwable.message.orEmpty()}"
+                    _isLoading.value = false
+                    _isRefreshing.value = false
+                }
+        } finally {
+            _isLoading.value = false
+            _isRefreshing.value = false
+        }
     }
 
     private fun observeAuthStatus() {

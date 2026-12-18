@@ -241,36 +241,43 @@ class ProfileViewModel @Inject constructor(
                 )
             }
 
-            getProfileUseCase(userId, refresh).collect { result ->
-                result.onSuccess { profile ->
-                    val profileUid = profile.uid
-                    val followStatusResult: Result<ProfileFollowStatus> = if (isOwnProfile) {
-                        Result.success(ProfileFollowStatus.NONE)
-                    } else {
-                        getProfileFollowStatusUseCase(profileUid)
-                    }
-                    val followStatus = followStatusResult.getOrElse { ProfileFollowStatus.NONE }
-                    val canViewProtectedContent = canViewProfileContent(
-                        isPrivate = profile.isPrivate,
-                        isOwnProfile = isOwnProfile,
-                        isFollowing = followStatus == ProfileFollowStatus.FOLLOWING
-                    )
-                    _state.update {
-                        it.copy(
-                            profileState = ProfileUiState.Success(profile.toData()),
-                            isFollowing = followStatus == ProfileFollowStatus.FOLLOWING,
-                            isFollowRequested = followStatus == ProfileFollowStatus.REQUESTED,
-                            followStatusError = followStatusResult.exceptionOrNull()?.message
+            try {
+                getProfileUseCase(userId, refresh).collect { result ->
+                    result.onSuccess { profile ->
+                        val profileUid = profile.uid
+                        val followStatusResult: Result<ProfileFollowStatus> = if (isOwnProfile) {
+                            Result.success(ProfileFollowStatus.NONE)
+                        } else {
+                            getProfileFollowStatusUseCase(profileUid)
+                        }
+                        val followStatus = followStatusResult.getOrElse { ProfileFollowStatus.NONE }
+                        val canViewProtectedContent = canViewProfileContent(
+                            isPrivate = profile.isPrivate,
+                            isOwnProfile = isOwnProfile,
+                            isFollowing = followStatus == ProfileFollowStatus.FOLLOWING
                         )
+                        _state.update {
+                            it.copy(
+                                profileState = ProfileUiState.Success(profile.toData()),
+                                isFollowing = followStatus == ProfileFollowStatus.FOLLOWING,
+                                isFollowRequested = followStatus == ProfileFollowStatus.REQUESTED,
+                                followStatusError = followStatusResult.exceptionOrNull()?.message
+                            )
+                        }
+                        if (canViewProtectedContent) {
+                            checkStory(profileUid)
+                            loadContent(profileUid, _state.value.contentFilter)
+                        }
+                    }.onFailure { error ->
+                        _state.update { it.copy(profileState = ProfileUiState.Error(error.message ?: "Unknown error")) }
                     }
-                    if (canViewProtectedContent) {
-                        checkStory(profileUid)
-                        loadContent(profileUid, _state.value.contentFilter)
-                    }
-                }.onFailure { error ->
-                    _state.update { it.copy(profileState = ProfileUiState.Error(error.message ?: "Unknown error")) }
                 }
-                _state.update { it.copy(isRefreshing = false) }
+            } finally {
+                // Reset isRefreshing even if the coroutine is cancelled before collect completes,
+                // preventing a stuck profile refresh spinner (e.g. navigation away mid-request).
+                if (_state.value.isRefreshing) {
+                    _state.update { it.copy(isRefreshing = false) }
+                }
             }
             } finally {
                 // Guarantee the refresh flag is reset even when the coroutine is cancelled before the

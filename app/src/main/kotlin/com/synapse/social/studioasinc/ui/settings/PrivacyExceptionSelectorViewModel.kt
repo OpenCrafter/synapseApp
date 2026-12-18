@@ -71,9 +71,14 @@ class PrivacyExceptionSelectorViewModel @Inject constructor(
                 )
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
-                    isLoading = false,
                     error = "Failed to load contacts: ${e.message}"
                 )
+            } finally {
+                // Guarantee isLoading is reset even if the coroutine is cancelled before the
+                // load completes, preventing a stuck privacy-exception loading spinner.
+                if (_uiState.value.isLoading) {
+                    _uiState.value = _uiState.value.copy(isLoading = false)
+                }
             }
         }
     }

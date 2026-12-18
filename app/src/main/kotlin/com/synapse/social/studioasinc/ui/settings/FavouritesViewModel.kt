@@ -57,9 +57,9 @@ class FavouritesViewModel @Inject constructor(
     }
 
     private fun loadFavouritesSettings() {
-        _isLoading.value = true
         viewModelScope.launch {
             try {
+                _isLoading.value = true
                 settingsRepository.showFavouritesInChatList
                     .combine(settingsRepository.showFavouriteBadge) { chatList, badge ->
                         Pair(chatList, badge)
@@ -70,6 +70,7 @@ class FavouritesViewModel @Inject constructor(
                         _isLoading.value = false
                     }
             } catch (e: kotlinx.coroutines.CancellationException) {
+                _isLoading.value = false
                 throw e
             } catch (e: Exception) {
                 _error.value = "Failed to load favourites settings"

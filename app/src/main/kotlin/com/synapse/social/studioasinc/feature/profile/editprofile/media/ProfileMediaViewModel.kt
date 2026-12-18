@@ -187,6 +187,13 @@ class ProfileMediaViewModel @Inject constructor(
                 _uiState.update {
                     it.copy(avatarUploadState = UploadState.Error("Unexpected error: ${e.message}"))
                 }
+            } finally {
+                // Always reset avatarUploadState on coroutine cancellation so the upload indicator
+                // is not stuck showing Uploading when neither success nor failure callback ran.
+                val state = _uiState.value
+                if (state.avatarUploadState is UploadState.Uploading) {
+                    _uiState.update { it.copy(avatarUploadState = UploadState.Idle) }
+                }
             }
         }
     }
@@ -306,6 +313,13 @@ class ProfileMediaViewModel @Inject constructor(
             } catch (e: Exception) {
                 _uiState.update {
                     it.copy(coverUploadState = UploadState.Error("Failed to process cover: ${e.message}"))
+                }
+            } finally {
+                // Always reset coverUploadState on coroutine cancellation so the upload indicator
+                // is not stuck showing Uploading when neither success nor failure callback ran.
+                val state = _uiState.value
+                if (state.coverUploadState is UploadState.Uploading) {
+                    _uiState.update { it.copy(coverUploadState = UploadState.Idle) }
                 }
             }
         }
