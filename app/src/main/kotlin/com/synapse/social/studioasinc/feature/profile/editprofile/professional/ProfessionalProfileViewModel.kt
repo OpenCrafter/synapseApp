@@ -92,18 +92,9 @@ class ProfessionalProfileViewModel @Inject constructor(
     fun switchToBusinessAccount() {
         // Guard against duplicate concurrent switch-to-business requests from rapid taps.
         // Atomically check-and-set the in-flight flag before launching to avoid a TOCTOU race
-        // where two rapid taps both pass the check before either sets the flag.
-        var alreadyLoading = false
-        _uiState.update { state ->
-            if (state.isLoading) {
-                alreadyLoading = true
-                state
-            } else {
-                alreadyLoading = false
-                state.copy(isLoading = true, switchAccountError = null)
-            }
-        }
-        if (alreadyLoading) return
+        // where two rapid taps both observe isLoading == false before either sets the flag.
+        if (!isSwitchingToBusiness.compareAndSet(false, true)) return
+        _uiState.value = _uiState.value.copy(isLoading = true, switchAccountError = null)
 
         viewModelScope.launch {
             try {
