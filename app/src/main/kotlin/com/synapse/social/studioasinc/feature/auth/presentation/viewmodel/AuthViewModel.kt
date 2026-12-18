@@ -94,6 +94,12 @@ class AuthViewModel @Inject constructor(
     // observe isLoading == false before either one sets the flag. Reset in finally blocks.
     private val isSigningIn = AtomicBoolean(false)
 
+    // Atomic in-flight guard for Google ID token sign-in, preventing rapid-tap duplicate
+    // sign-in requests. compareAndSet provides an atomic check-and-set so two rapid-tap
+    // callers cannot both pass the guard and launch duplicate use-case coroutines.
+    // Reset with .set(false) in both success and failure paths.
+    private val isSigningInWithGoogle = AtomicBoolean(false)
+
     fun onEmailChanged(email: String) {
         val isValid = validateEmailUseCase(email) is ValidationResult.Valid
         _uiState.value = AuthInputHelper.handleEmailChanged(_uiState.value, email, isValid)
@@ -420,9 +426,7 @@ class AuthViewModel @Inject constructor(
     }
 
     fun handleGoogleIdToken(idToken: String) {
-        // Guard against duplicate concurrent Google ID token sign-in requests from rapid taps.
-        if (!isHandlingGoogleIdToken.compareAndSet(false, true)) return
-
+        if (!isSigningInWithGoogle.compareAndSet(false, true)) return
         viewModelScope.launch {
             try {
                 _uiState.value = AuthInputHelper.handleGoogleIdTokenLoading(_uiState.value)
@@ -439,11 +443,15 @@ class AuthViewModel @Inject constructor(
                     }
                 )
             } finally {
-                isHandlingGoogleIdToken.set(false)
+                val current = _uiState.value
+                if (current is AuthUiState.SignIn || current is AuthUiState.SignUp) {
+                    _uiState.value = current.copy(isLoading = false, generalError = null)
+                }
+                isSigningInWithGoogle.set(false)
             }
         }
     }
-    
+
     fun handleGoogleSignInError(errorMessage: String) {
         isOAuthInFlight.set(false)
         _uiState.value = AuthInputHelper.handleGoogleSignInError(_uiState.value, errorMessage)
@@ -473,7 +481,7 @@ class AuthViewModel @Inject constructor(
 
     fun handleDeepLink(uri: Uri?) {
         val deepLink = AuthOAuthHelper.parseDeepLink(uri) ?: return
-        
+
         Napier.d("Processing OAuth callback with type: ${deepLink.type}", tag = "AuthViewModel")
 
         viewModelScope.launch {
