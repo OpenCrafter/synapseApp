@@ -37,13 +37,11 @@ class ManageStorageViewModel @Inject constructor(
     private val _isLoading = MutableStateFlow(true)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
-    // Per-method atomic in-flight guards preventing rapid-tap duplicate storage operations.
-    // Each method has its own guard so unrelated operations are not blocked by each other.
-    // Guards are checked inside viewModelScope.launch so a cancelled scope never leaks a guard.
-    private val clearEntireCacheGuard = AtomicBoolean(false)
-    private val deleteLargeFileGuard = AtomicBoolean(false)
-    private val setKeepMediaDaysGuard = AtomicBoolean(false)
-    private val setMaxCacheSizeGBGuard = AtomicBoolean(false)
+    // Atomic in-flight guard for cache-clear operations, preventing rapid-tap duplicate
+    // requests. compareAndSet provides an atomic check-and-set so two rapid-tap callers
+    // cannot both pass the guard and launch duplicate cache-clear coroutines.
+    // Reset with .set(false) in the success and failure paths.
+    private val isClearingCache = AtomicBoolean(false)
 
     private val _keepMediaDays = MutableStateFlow(7)
     val keepMediaDays: StateFlow<Int> = _keepMediaDays.asStateFlow()
@@ -101,8 +99,10 @@ class ManageStorageViewModel @Inject constructor(
     }
 
     fun clearEntireCache() {
+        // Guard against duplicate concurrent cache-clear requests from rapid taps.
+        if (!isClearingCache.compareAndSet(false, true)) return
         viewModelScope.launch {
-            if (!clearEntireCacheGuard.compareAndSet(false, true)) return@launch
+            _isLoading.value = true
             try {
                 _isLoading.value = true
                 settingsRepository.clearCache()
@@ -116,6 +116,7 @@ class ManageStorageViewModel @Inject constructor(
             } finally {
                 clearEntireCacheGuard.set(false)
                 _isLoading.value = false
+                isClearingCache.set(false)
             }
         }
     }
