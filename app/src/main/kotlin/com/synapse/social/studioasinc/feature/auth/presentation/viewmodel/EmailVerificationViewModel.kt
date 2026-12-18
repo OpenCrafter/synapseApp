@@ -74,21 +74,7 @@ class EmailVerificationViewModel @Inject constructor(
                     }
                 )
             } finally {
-                // Always reset isLoading, even if the coroutine is cancelled before the fold
-                // callbacks run, so the resend button is not permanently disabled.
-                _uiState.value = _uiState.value.let { current ->
-                    when (current) {
-                        is AuthUiState.EmailVerification -> current.copy(isLoading = false)
-                        else -> current
-                    }
-                }
                 isResending.set(false)
-                _uiState.update { current: AuthUiState ->
-                    when (current) {
-                        is AuthUiState.EmailVerification -> current.copy(isLoading = false)
-                        else -> current
-                    }
-                }
             }
         }
     }

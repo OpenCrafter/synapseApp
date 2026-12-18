@@ -68,6 +68,8 @@ class AuthViewModel @Inject constructor(
     private var resetToken: String = ""
     // Atomic in-flight guard for sign-up requests, preventing rapid-tap duplicate sign-up submissions.
     private val isSigningUp = AtomicBoolean(false)
+    // Atomic in-flight guard for password-reset requests, preventing rapid-tap duplicate reset submissions (TOCTOU).
+    private val isResettingPassword = AtomicBoolean(false)
 
     // Atomic in-flight guard for sign-in / passkey sign-in requests, preventing rapid-tap duplicate
     // authentication requests. compareAndSet closes the TOCTOU window where two rapid taps both
@@ -173,7 +175,7 @@ class AuthViewModel @Inject constructor(
         }
 
         // Guard against duplicate concurrent sign-in requests from rapid taps.
-        if (!isSigningIn.compareAndSet(false, true)) return
+        if (state.isLoading) return
         _uiState.value = state.copy(isLoading = true, generalError = null, isErrorDismissed = false)
 
         viewModelScope.launch {
@@ -201,8 +203,7 @@ class AuthViewModel @Inject constructor(
         val state = _uiState.value as? AuthUiState.SignIn ?: return
 
         // Guard against duplicate concurrent passkey sign-in requests from rapid taps.
-        // compareAndSet closes the TOCTOU window where two rapid taps both observe isLoading == false.
-        if (!isSigningIn.compareAndSet(false, true)) return
+        if (state.isLoading) return
         _uiState.value = state.copy(isLoading = true, generalError = null, isErrorDismissed = false)
 
         viewModelScope.launch {
