@@ -843,6 +843,12 @@ class ProfileViewModel @Inject constructor(
                 }
             } finally {
                 reportUserGuard.set(false)
+                // Always reset reportUserLoading so a cancelled coroutine (navigation away,
+                // configuration change, ViewModel cleared) cannot leave the report feature
+                // permanently blocked by the early-return guard at the top of this method.
+                if (_state.value.reportUserLoading) {
+                    _state.update { it.copy(reportUserLoading = false) }
+                }
             }
         }
     }
