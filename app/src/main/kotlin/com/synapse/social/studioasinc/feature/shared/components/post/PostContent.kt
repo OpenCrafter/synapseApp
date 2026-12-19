@@ -203,7 +203,16 @@ fun PostContent(
                 // Opening the quoted post uses the universal `synapse://post/{id}` deep link, so the
                 // embed is tappable from every screen that renders a PostCard (feed, profile, search,
                 // post detail) and matches the chat shared-post behaviour.
-                onPostClick = { IntentUtils.openUrl(context, DeepLink.post(quotedPost.id)) }
+                onPostClick = {
+                    val cannotOpenLink = stringResource(R.string.error_cannot_open_link)
+                    val uri = android.net.Uri.parse(DeepLink.post(quotedPost.id))
+                    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, uri)
+                    if (intent.resolveActivity(context.packageManager) == null) {
+                        android.widget.Toast.makeText(context, cannotOpenLink, android.widget.Toast.LENGTH_LONG).show()
+                    } else {
+                        IntentUtils.openUrl(context, DeepLink.post(quotedPost.id))
+                    }
+                }
             )
         }
     }
