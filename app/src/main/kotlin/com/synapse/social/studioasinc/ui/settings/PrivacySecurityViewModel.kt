@@ -353,6 +353,7 @@ class PrivacySecurityViewModel @Inject constructor(
         // Guard against duplicate concurrent requests from rapid taps.
         // Atomic compare-and-set closes the TOCTOU window where two rapid taps both observe
         // _isLoading == false before either one sets the flag.
+        if (enabled && !canAuthenticateBiometrics()) return
         if (!isLoadingGuard.compareAndSet(false, true)) return
         _isLoading.value = true
         _error.value = null
