@@ -666,11 +666,16 @@ class ProfileViewModel @Inject constructor(
         // Guard against rapid-tap duplicate delete requests.
         if (_state.value.isDeletingPost) return Result.failure(IllegalStateException("Delete already in progress"))
         _state.update { it.copy(isDeletingPost = true) }
-        return deletePostUseCase(postId).first().also { result ->
-            _state.update { it.copy(isDeletingPost = false) }
-            result.onSuccess {
+        return try {
+            deletePostUseCase(postId).first().onSuccess {
                 PostEventBus.emit(PostEvent.Deleted(postId))
+            }.onFailure { error ->
+                _state.update { it.copy(error = error.message ?: "Failed to delete post") }
             }
+        } finally {
+            // Always reset isDeletingPost so a cancelled coroutine cannot leave
+            // future delete operations permanently blocked.
+            _state.update { it.copy(isDeletingPost = false) }
         }
     }
 
