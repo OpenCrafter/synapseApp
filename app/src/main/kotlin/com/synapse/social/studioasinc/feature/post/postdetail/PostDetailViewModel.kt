@@ -778,9 +778,13 @@ class PostDetailViewModel @Inject constructor(
         // rapid taps both pass the guard before either sets the flag inside the coroutine.
         _uiState.update { it.copy(commentActionsLoading = it.commentActionsLoading + commentId) }
         viewModelScope.launch {
-            commentRepository.hideComment(commentId).onSuccess {
-                invalidateComments()
-            }.also {
+            try {
+                commentRepository.hideComment(commentId).onSuccess {
+                    invalidateComments()
+                }
+            } finally {
+                // Always remove the commentId from commentActionsLoading so coroutine
+                // cancellation cannot permanently lock out future hide actions on that comment.
                 _uiState.update { it.copy(commentActionsLoading = it.commentActionsLoading - commentId) }
             }
         }
@@ -793,9 +797,13 @@ class PostDetailViewModel @Inject constructor(
         // rapid taps both pass the guard before either sets the flag inside the coroutine.
         _uiState.update { it.copy(commentActionsLoading = it.commentActionsLoading + commentId) }
         viewModelScope.launch {
-            commentRepository.pinComment(commentId).onSuccess {
-                invalidateComments()
-            }.also {
+            try {
+                commentRepository.pinComment(commentId).onSuccess {
+                    invalidateComments()
+                }
+            } finally {
+                // Always remove the commentId from commentActionsLoading so coroutine
+                // cancellation cannot permanently lock out future pin actions on that comment.
                 _uiState.update { it.copy(commentActionsLoading = it.commentActionsLoading - commentId) }
             }
         }
@@ -808,11 +816,15 @@ class PostDetailViewModel @Inject constructor(
         // rapid taps both pass the guard before either sets the flag inside the coroutine.
         _uiState.update { it.copy(commentActionsLoading = it.commentActionsLoading + commentId) }
         viewModelScope.launch {
-            commentRepository.reportComment(commentId, reason).onSuccess {
-                _uiState.update { it.copy(commentActionCompleted = true) }
-            }.onFailure { e ->
-                _uiState.update { it.copy(commentActionError = e.message ?: "Failed to report comment") }
-            }.also {
+            try {
+                commentRepository.reportComment(commentId, reason).onSuccess {
+                    _uiState.update { it.copy(commentActionCompleted = true) }
+                }.onFailure { e ->
+                    _uiState.update { it.copy(commentActionError = e.message ?: "Failed to report comment") }
+                }
+            } finally {
+                // Always remove the commentId from commentActionsLoading so coroutine
+                // cancellation cannot permanently lock out future report actions on that comment.
                 _uiState.update { it.copy(commentActionsLoading = it.commentActionsLoading - commentId) }
             }
         }
