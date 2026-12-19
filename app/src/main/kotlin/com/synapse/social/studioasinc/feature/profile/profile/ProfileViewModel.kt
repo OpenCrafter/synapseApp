@@ -117,6 +117,7 @@ data class ProfileScreenState(
     val isReportingPost: Boolean = false,
     val reportPostSuccess: Boolean = false,
     val reportPostError: String? = null,
+    val deletePostError: String? = null,
     // True while a quote-post action on a profile post is in flight; used to disable the
     // action button and prevent duplicate requests on rapid tap.
     val isQuotingPost: Boolean = false,
@@ -670,7 +671,7 @@ class ProfileViewModel @Inject constructor(
             deletePostUseCase(postId).first().onSuccess {
                 PostEventBus.emit(PostEvent.Deleted(postId))
             }.onFailure { error ->
-                _state.update { it.copy(error = error.message ?: "Failed to delete post") }
+                _state.update { it.copy(deletePostError = error.message ?: "Failed to delete post") }
             }
         } finally {
             // Always reset isDeletingPost so a cancelled coroutine cannot leave
