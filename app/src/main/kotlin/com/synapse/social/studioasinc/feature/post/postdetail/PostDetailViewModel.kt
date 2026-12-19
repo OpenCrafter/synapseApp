@@ -442,13 +442,17 @@ class PostDetailViewModel @Inject constructor(
         if (alreadyDeleting) return
 
         viewModelScope.launch {
-            commentRepository.deleteComment(commentId).onSuccess {
-                refreshComments()
-                invalidateComments()
-                _uiState.update { it.copy(commentActionCompleted = true) }
-            }.onFailure { e ->
-                _uiState.update { it.copy(commentActionError = e.message ?: "Failed to delete comment") }
-            }.also {
+            try {
+                commentRepository.deleteComment(commentId).onSuccess {
+                    refreshComments()
+                    invalidateComments()
+                    _uiState.update { it.copy(commentActionCompleted = true) }
+                }.onFailure { e ->
+                    _uiState.update { it.copy(commentActionError = e.message ?: "Failed to delete comment") }
+                }
+            } finally {
+                // Always remove the commentId from commentActionsLoading so coroutine
+                // cancellation cannot permanently block future delete actions on this comment.
                 _uiState.update { it.copy(commentActionsLoading = it.commentActionsLoading - commentId) }
             }
         }
