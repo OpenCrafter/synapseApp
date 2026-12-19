@@ -144,7 +144,13 @@ class FollowButtonViewModel @Inject constructor(
                 )
             } finally {
                 isOperationInProgress.set(false)
+<<<<<<< Updated upstream
                 _uiState.value = _uiState.value.copy(isLoading = false)
+=======
+                // Always reset isLoading so a cancelled coroutine cannot leave
+                // the follow button stuck in a perpetual loading state.
+                _uiState.update { it.copy(isLoading = false) }
+>>>>>>> Stashed changes
             }
         }
     }
