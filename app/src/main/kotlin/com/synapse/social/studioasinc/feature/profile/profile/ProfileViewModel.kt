@@ -683,7 +683,11 @@ class ProfileViewModel @Inject constructor(
         // Guard against rapid-tap duplicate report requests.
         if (_state.value.isReportingPost) return Result.failure(IllegalStateException("Report already in progress"))
         _state.update { it.copy(isReportingPost = true) }
-        return reportPostUseCase(postId, reason, null).first().also { result ->
+        return try {
+            reportPostUseCase(postId, reason, null).first()
+        } finally {
+            // Always reset isReportingPost so a cancelled coroutine cannot leave
+            // future report operations permanently blocked.
             _state.update { it.copy(isReportingPost = false) }
         }
     }
