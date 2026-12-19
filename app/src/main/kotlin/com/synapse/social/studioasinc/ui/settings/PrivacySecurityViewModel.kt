@@ -346,6 +346,10 @@ class PrivacySecurityViewModel @Inject constructor(
     fun setBiometricLockEnabled(enabled: Boolean) {
         // Skip redundant repository write when the value is already persisted and no error is pending.
         if (_error.value == null && _privacySettings.value.biometricLockEnabled == enabled) return
+        // Reject biometric-enabled requests when biometrics are unavailable BEFORE setting the
+        // in-flight guard, so a failed check never leaks the guard at true (which would brick
+        // every subsequent privacy/settings write that shares isLoadingGuard).
+        if (enabled && !canAuthenticateBiometrics()) return
         // Guard against duplicate concurrent requests from rapid taps.
         // Atomic compare-and-set closes the TOCTOU window where two rapid taps both observe
         // _isLoading == false before either one sets the flag.
@@ -354,10 +358,6 @@ class PrivacySecurityViewModel @Inject constructor(
         _error.value = null
         viewModelScope.launch {
             try {
-                if (enabled && !canAuthenticateBiometrics()) {
-                    return@launch
-                }
-
                 settingsRepository.setBiometricLockEnabled(enabled)
                 android.util.Log.d("PrivacySecurityViewModel", "Biometric lock ${if (enabled) "enabled" else "disabled"}")
             } catch (e: Exception) {
@@ -398,6 +398,10 @@ class PrivacySecurityViewModel @Inject constructor(
     fun setAppLockEnabled(enabled: Boolean) {
         // Skip redundant repository write when the value is already persisted and no error is pending.
         if (_error.value == null && _privacySettings.value.appLockEnabled == enabled) return
+        // Reject app-lock-enabled requests when biometrics are unavailable BEFORE setting the
+        // in-flight guard, so a failed check never leaks the guard at true (which would brick
+        // every subsequent privacy/settings write that shares isLoadingGuard).
+        if (enabled && !canAuthenticateBiometrics()) return
         // Guard against duplicate concurrent requests from rapid taps.
         // Atomic compare-and-set closes the TOCTOU window where two rapid taps both observe
         // _isLoading == false before either one sets the flag.
@@ -406,9 +410,6 @@ class PrivacySecurityViewModel @Inject constructor(
         _error.value = null
         viewModelScope.launch {
             try {
-                if (enabled && !canAuthenticateBiometrics()) {
-                    return@launch
-                }
                 settingsRepository.setAppLockEnabled(enabled)
                 android.util.Log.d("PrivacySecurityViewModel", "App lock ${if (enabled) "enabled" else "disabled"}")
             } catch (e: Exception) {
@@ -425,6 +426,10 @@ class PrivacySecurityViewModel @Inject constructor(
     fun setChatLockEnabled(enabled: Boolean) {
         // Skip redundant repository write when the value is already persisted and no error is pending.
         if (_error.value == null && _privacySettings.value.chatLockEnabled == enabled) return
+        // Reject chat-lock-enabled requests when biometrics are unavailable BEFORE setting the
+        // in-flight guard, so a failed check never leaks the guard at true (which would brick
+        // every subsequent privacy/settings write that shares isLoadingGuard).
+        if (enabled && !canAuthenticateBiometrics()) return
         // Guard against duplicate concurrent requests from rapid taps.
         // Atomic compare-and-set closes the TOCTOU window where two rapid taps both observe
         // _isLoading == false before either one sets the flag.
@@ -433,9 +438,6 @@ class PrivacySecurityViewModel @Inject constructor(
         _error.value = null
         viewModelScope.launch {
             try {
-                if (enabled && !canAuthenticateBiometrics()) {
-                    return@launch
-                }
                 settingsRepository.setChatLockEnabled(enabled)
                 android.util.Log.d("PrivacySecurityViewModel", "Chat lock ${if (enabled) "enabled" else "disabled"}")
             } catch (e: Exception) {
