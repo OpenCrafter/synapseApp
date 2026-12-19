@@ -298,6 +298,9 @@ class CreateGroupViewModel @Inject constructor(
                 // Always clear the invite-update flag so future rotations are not
                 // blocked after coroutine cancellation.
                 _isUpdatingInvite.value = false
+                // Always release the atomic guard so regenerateInvite is not permanently
+                // blocked after success, failure, or coroutine cancellation.
+                _isUpdatingInviteGuard.set(false)
             }
         }
     }
