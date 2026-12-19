@@ -754,17 +754,23 @@ class PostDetailViewModel @Inject constructor(
 
         _uiState.update { it.copy(blockSuccess = false, blockError = null, isBlockingUser = true) }
 
-        return blockUserUseCase(userId)
-            .onSuccess {
-                _uiState.update { it.copy(blockSuccess = true) }
-            }
-            .onFailure { error ->
-                _uiState.update {
-                    it.copy(blockError = error.message ?: "Failed to block user")
+        return try {
+            blockUserUseCase(userId)
+                .onSuccess {
+                    _uiState.update { it.copy(blockSuccess = true) }
                 }
-            }.also {
-                _uiState.update { it.copy(isBlockingUser = false) }
-            }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(blockError = error.message ?: "Failed to block user")
+                    }
+                }
+        } finally {
+            // Always reset the in-flight flag so coroutine cancellation cannot
+            // permanently lock out future block operations. Mirrors the established
+            // try/finally guard pattern used by ChatViewModel.exportChat, report, block, unblock (#2756)
+            // and other ViewModels across the codebase.
+            _uiState.update { it.copy(isBlockingUser = false) }
+        }
     }
     
     fun clearBlockStatus() {
