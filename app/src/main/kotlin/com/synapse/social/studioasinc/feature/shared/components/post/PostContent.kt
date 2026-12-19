@@ -197,6 +197,7 @@ fun PostContent(
  
         if (quotedPost != null) {
             val context = LocalContext.current
+            val cannotOpenLink = stringResource(R.string.error_cannot_open_link)
             Spacer(modifier = Modifier.height(Spacing.space8))
             QuotedPostCard(
                 quotedPost = quotedPost,
@@ -204,7 +205,6 @@ fun PostContent(
                 // embed is tappable from every screen that renders a PostCard (feed, profile, search,
                 // post detail) and matches the chat shared-post behaviour.
                 onPostClick = {
-                    val cannotOpenLink = stringResource(R.string.error_cannot_open_link)
                     val uri = android.net.Uri.parse(DeepLink.post(quotedPost.id))
                     val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, uri)
                     if (intent.resolveActivity(context.packageManager) == null) {
