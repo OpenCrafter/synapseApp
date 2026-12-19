@@ -403,13 +403,15 @@ class FeedViewModel @Inject constructor(
         if (currentState.inFlightDeleteIds.contains(post.id)) return Result.success(Unit)
         // Mark in flight before any suspension point so a concurrent call sees the marker.
         updateState { it.copy(inFlightDeleteIds = it.inFlightDeleteIds + post.id) }
-        return deletePostUseCase(post.id).first().also { result ->
-            // Always clear the in-flight marker so the user can retry after success or failure.
-            updateState { it.copy(inFlightDeleteIds = it.inFlightDeleteIds - post.id) }
-            result.onFailure { e ->
+        return try {
+            deletePostUseCase(post.id).first().onFailure { e ->
                 e.printStackTrace()
                 updateState { it.copy(error = e.message ?: "Failed to delete post") }
             }
+        } finally {
+            // Always clear the in-flight marker so the user can retry after success or failure,
+            // even when the coroutine is cancelled.
+            updateState { it.copy(inFlightDeleteIds = it.inFlightDeleteIds - post.id) }
         }
     }
 
