@@ -600,6 +600,25 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
         settingsDelegate.resetDisappearingModeSaveStatus()
     }
 
+    // Public delegated properties
+    val messages: StateFlow<List<Message>> = messagingDelegate.messages
+
+    /** True while any message in this chat has delivery status SENDING (an async send is in flight). */
+    val isSending: StateFlow<Boolean> = messages.map { msgs ->
+        msgs.any { it.deliveryStatus == DeliveryStatus.SENDING }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    val canSendMessage: StateFlow<Boolean> = combine(_onlyAdminsCanMessage, _isCurrentUserAdmin, isSending) { restricted, isAdmin, sending ->
+        (!restricted || isAdmin) && !sending
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+
+    val chatItems: StateFlow<List<ChatListItem>> = messagingDelegate.chatItems
+    val typingStatus: StateFlow<TypingStatus?> = subscriptionDelegate.typingStatus
+    val smartReplies: StateFlow<List<String>> = aiDelegate.smartReplies
+    val chatSummary: StateFlow<String?> = aiDelegate.chatSummary
+    val messageSummary: StateFlow<String?> = aiDelegate.messageSummary
+    val isSummarizingMessage: StateFlow<Boolean> = aiDelegate.isSummarizingMessage
+
     init {
         viewModelScope.launch {
             authRepository.sessionStatus.collect { status ->
@@ -622,25 +641,6 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
             }
         }
     }
-
-    // Public delegated properties
-    val messages: StateFlow<List<Message>> = messagingDelegate.messages
-
-    /** True while any message in this chat has delivery status SENDING (an async send is in flight). */
-    val isSending: StateFlow<Boolean> = messages.map { msgs ->
-        msgs.any { it.deliveryStatus == DeliveryStatus.SENDING }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
-
-    val canSendMessage: StateFlow<Boolean> = combine(_onlyAdminsCanMessage, _isCurrentUserAdmin, isSending) { restricted, isAdmin, sending ->
-        (!restricted || isAdmin) && !sending
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
-
-    val chatItems: StateFlow<List<ChatListItem>> = messagingDelegate.chatItems
-    val typingStatus: StateFlow<TypingStatus?> = subscriptionDelegate.typingStatus
-    val smartReplies: StateFlow<List<String>> = aiDelegate.smartReplies
-    val chatSummary: StateFlow<String?> = aiDelegate.chatSummary
-    val messageSummary: StateFlow<String?> = aiDelegate.messageSummary
-    val isSummarizingMessage: StateFlow<Boolean> = aiDelegate.isSummarizingMessage
 
     fun onVisibilityChanged(visible: Boolean) {
         _isScreenVisible.value = visible
