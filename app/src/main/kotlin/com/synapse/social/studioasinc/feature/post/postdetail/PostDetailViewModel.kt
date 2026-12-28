@@ -442,13 +442,17 @@ class PostDetailViewModel @Inject constructor(
         if (alreadyDeleting) return
 
         viewModelScope.launch {
-            commentRepository.deleteComment(commentId).onSuccess {
-                refreshComments()
-                invalidateComments()
-                _uiState.update { it.copy(commentActionCompleted = true) }
-            }.onFailure { e ->
-                _uiState.update { it.copy(commentActionError = e.message ?: "Failed to delete comment") }
-            }.also {
+            try {
+                commentRepository.deleteComment(commentId).onSuccess {
+                    refreshComments()
+                    invalidateComments()
+                    _uiState.update { it.copy(commentActionCompleted = true) }
+                }.onFailure { e ->
+                    _uiState.update { it.copy(commentActionError = e.message ?: "Failed to delete comment") }
+                }
+            } finally {
+                // Always remove the commentId from commentActionsLoading so coroutine
+                // cancellation cannot permanently block future delete actions on this comment.
                 _uiState.update { it.copy(commentActionsLoading = it.commentActionsLoading - commentId) }
             }
         }
@@ -754,17 +758,23 @@ class PostDetailViewModel @Inject constructor(
 
         _uiState.update { it.copy(blockSuccess = false, blockError = null, isBlockingUser = true) }
 
-        return blockUserUseCase(userId)
-            .onSuccess {
-                _uiState.update { it.copy(blockSuccess = true) }
-            }
-            .onFailure { error ->
-                _uiState.update {
-                    it.copy(blockError = error.message ?: "Failed to block user")
+        return try {
+            blockUserUseCase(userId)
+                .onSuccess {
+                    _uiState.update { it.copy(blockSuccess = true) }
                 }
-            }.also {
-                _uiState.update { it.copy(isBlockingUser = false) }
-            }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(blockError = error.message ?: "Failed to block user")
+                    }
+                }
+        } finally {
+            // Always reset the in-flight flag so coroutine cancellation cannot
+            // permanently lock out future block operations. Mirrors the established
+            // try/finally guard pattern used by ChatViewModel.exportChat, report, block, unblock (#2756)
+            // and other ViewModels across the codebase.
+            _uiState.update { it.copy(isBlockingUser = false) }
+        }
     }
     
     fun clearBlockStatus() {
@@ -778,9 +788,13 @@ class PostDetailViewModel @Inject constructor(
         // rapid taps both pass the guard before either sets the flag inside the coroutine.
         _uiState.update { it.copy(commentActionsLoading = it.commentActionsLoading + commentId) }
         viewModelScope.launch {
-            commentRepository.hideComment(commentId).onSuccess {
-                invalidateComments()
-            }.also {
+            try {
+                commentRepository.hideComment(commentId).onSuccess {
+                    invalidateComments()
+                }
+            } finally {
+                // Always remove the commentId from commentActionsLoading so a cancelled
+                // coroutine cannot permanently block future hide actions on this comment.
                 _uiState.update { it.copy(commentActionsLoading = it.commentActionsLoading - commentId) }
             }
         }
@@ -793,9 +807,13 @@ class PostDetailViewModel @Inject constructor(
         // rapid taps both pass the guard before either sets the flag inside the coroutine.
         _uiState.update { it.copy(commentActionsLoading = it.commentActionsLoading + commentId) }
         viewModelScope.launch {
-            commentRepository.pinComment(commentId).onSuccess {
-                invalidateComments()
-            }.also {
+            try {
+                commentRepository.pinComment(commentId).onSuccess {
+                    invalidateComments()
+                }
+            } finally {
+                // Always remove the commentId from commentActionsLoading so a cancelled
+                // coroutine cannot permanently block future pin actions on this comment.
                 _uiState.update { it.copy(commentActionsLoading = it.commentActionsLoading - commentId) }
             }
         }
@@ -808,11 +826,15 @@ class PostDetailViewModel @Inject constructor(
         // rapid taps both pass the guard before either sets the flag inside the coroutine.
         _uiState.update { it.copy(commentActionsLoading = it.commentActionsLoading + commentId) }
         viewModelScope.launch {
-            commentRepository.reportComment(commentId, reason).onSuccess {
-                _uiState.update { it.copy(commentActionCompleted = true) }
-            }.onFailure { e ->
-                _uiState.update { it.copy(commentActionError = e.message ?: "Failed to report comment") }
-            }.also {
+            try {
+                commentRepository.reportComment(commentId, reason).onSuccess {
+                    _uiState.update { it.copy(commentActionCompleted = true) }
+                }.onFailure { e ->
+                    _uiState.update { it.copy(commentActionError = e.message ?: "Failed to report comment") }
+                }
+            } finally {
+                // Always remove the commentId from commentActionsLoading so a cancelled
+                // coroutine cannot permanently block future report actions on this comment.
                 _uiState.update { it.copy(commentActionsLoading = it.commentActionsLoading - commentId) }
             }
         }

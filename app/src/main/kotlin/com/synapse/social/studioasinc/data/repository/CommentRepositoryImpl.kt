@@ -5,6 +5,7 @@ import com.synapse.social.studioasinc.data.source.CommentLocalDataSource
 import com.synapse.social.studioasinc.data.source.CommentRemoteDataSource
 import com.synapse.social.studioasinc.domain.model.*
 import io.github.jan.supabase.exceptions.RestException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.async
@@ -339,6 +340,8 @@ class CommentRepositoryImpl constructor(
 
             Log.d(TAG, "Comment deleted successfully: $commentId")
             Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e(TAG, "Failed to delete comment: ${e.message}", e)
             Result.failure(e)
@@ -396,6 +399,8 @@ class CommentRepositoryImpl constructor(
             remoteDataSource.pinComment(commentId)
 
             Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e(TAG, "Failed to pin comment: ${e.message}", e)
             Result.failure(e)
@@ -425,6 +430,8 @@ class CommentRepositoryImpl constructor(
             remoteDataSource.hideComment(commentId, currentUser.id)
 
             Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e(TAG, "Failed to hide comment: ${e.message}", e)
             Result.failure(e)
@@ -439,6 +446,8 @@ class CommentRepositoryImpl constructor(
             remoteDataSource.reportComment(commentId, currentUser.id, reason)
 
             Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e(TAG, "Failed to report comment: ${e.message}", e)
             Result.failure(e)

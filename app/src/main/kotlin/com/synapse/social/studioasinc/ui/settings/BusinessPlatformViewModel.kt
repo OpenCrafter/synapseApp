@@ -92,12 +92,12 @@ class BusinessPlatformViewModel @Inject constructor(
     }
 
     fun switchToBusinessAccount() {
+        val userId = authRepository.getCurrentUserId() ?: return
         viewModelScope.launch {
             if (!switchToBusinessAccountGuard.compareAndSet(false, true)) return@launch
             var reloading = false
             try {
                 _isLoading.value = true
-                val userId = authRepository.getCurrentUserId() ?: return@launch
 
                 businessRepository.createBusinessAccount(userId)
                     .onSuccess {
@@ -122,12 +122,12 @@ class BusinessPlatformViewModel @Inject constructor(
     }
 
     fun toggleMonetization(enabled: Boolean) {
+        val userId = authRepository.getCurrentUserId() ?: return
         viewModelScope.launch {
             if (!toggleMonetizationGuard.compareAndSet(false, true)) return@launch
             var reloading = false
             try {
                 _isLoading.value = true
-                val userId = authRepository.getCurrentUserId() ?: return@launch
 
                 businessRepository.updateMonetization(userId, enabled)
                     .onSuccess {
@@ -152,11 +152,11 @@ class BusinessPlatformViewModel @Inject constructor(
     }
 
     fun applyForVerification() {
+        val userId = authRepository.getCurrentUserId() ?: return
         viewModelScope.launch {
             if (!applyForVerificationGuard.compareAndSet(false, true)) return@launch
             try {
                 _isLoading.value = true
-                val userId = authRepository.getCurrentUserId() ?: return@launch
 
                 businessRepository.applyForVerification(userId)
                     .onSuccess {

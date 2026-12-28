@@ -56,7 +56,15 @@ class MarkdownRenderer private constructor(private val markwon: Markwon) {
 
         private fun build(context: Context): MarkdownRenderer {
             val linkResolver = LinkResolver { view, link ->
-                IntentUtils.openUrl(view.context, link)
+                val ctx = view.context
+                val cannotOpenLink = ctx.getString(R.string.error_cannot_open_link)
+                val uri = android.net.Uri.parse(link)
+                val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, uri)
+                if (intent.resolveActivity(ctx.packageManager) == null) {
+                    android.widget.Toast.makeText(ctx, cannotOpenLink, android.widget.Toast.LENGTH_LONG).show()
+                } else {
+                    IntentUtils.openUrl(ctx, link)
+                }
             }
 
             val markwon = Markwon.builder(context)
@@ -116,7 +124,14 @@ class MarkdownRenderer private constructor(private val markwon: Markwon) {
                                     onSuccess = { user ->
                                         if (user != null) {
                                             CoroutineScope(Dispatchers.Main).launch {
-                                                IntentUtils.openUrl(ctx, DeepLink.profile(user.uid))
+                                                val cannotOpenLink = ctx.getString(R.string.error_cannot_open_link)
+                                                val uri = android.net.Uri.parse(DeepLink.profile(user.uid))
+                                                val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, uri)
+                                                if (intent.resolveActivity(ctx.packageManager) == null) {
+                                                    android.widget.Toast.makeText(ctx, cannotOpenLink, android.widget.Toast.LENGTH_LONG).show()
+                                                } else {
+                                                    IntentUtils.openUrl(ctx, DeepLink.profile(user.uid))
+                                                }
                                             }
                                         }
                                     },
@@ -138,7 +153,14 @@ class MarkdownRenderer private constructor(private val markwon: Markwon) {
                     override fun onClick(widget: View) {
                         val ctx = widget.context
                         val tag = full.substring(1)
-                        IntentUtils.openUrl(ctx, DeepLink.hashtag(tag))
+                        val cannotOpenLink = ctx.getString(R.string.error_cannot_open_link)
+                        val uri = android.net.Uri.parse(DeepLink.hashtag(tag))
+                        val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, uri)
+                        if (intent.resolveActivity(ctx.packageManager) == null) {
+                            android.widget.Toast.makeText(ctx, cannotOpenLink, android.widget.Toast.LENGTH_LONG).show()
+                        } else {
+                            IntentUtils.openUrl(ctx, DeepLink.hashtag(tag))
+                        }
                     }
                     override fun updateDrawState(ds: TextPaint) {
                         ds.color = ContextCompat.getColor(textView.context, R.color.primary)

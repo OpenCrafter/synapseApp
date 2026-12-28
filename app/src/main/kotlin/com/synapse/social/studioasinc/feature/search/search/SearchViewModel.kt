@@ -498,12 +498,14 @@ class SearchViewModel @Inject constructor(
         }
         // Mark in flight before any suspension point so a concurrent call sees the marker.
         updateState { it.copy(deletingBusyPostIds = it.deletingBusyPostIds + post.id) }
-        return deletePostUseCase(post.id).first().also { result ->
-            // Always clear the in-flight marker so the user can retry after success or failure.
-            updateState { it.copy(deletingBusyPostIds = it.deletingBusyPostIds - post.id) }
-            result.onSuccess {
+        return try {
+            deletePostUseCase(post.id).first().onSuccess {
                 updateState { state -> state.copy(posts = state.posts.filter { it.id != post.id }) }
             }.onFailure { err -> updateState { it.copy(error = err.message) } }
+        } finally {
+            // Always clear the in-flight marker so a cancelled coroutine cannot leave
+            // the post permanently undeletable.
+            updateState { it.copy(deletingBusyPostIds = it.deletingBusyPostIds - post.id) }
         }
     }
 

@@ -670,6 +670,7 @@ fun MessageBubble(
                     val isMedia = !isDeletedMessage && (isBatchMedia || message.messageType == MessageType.IMAGE || message.messageType == MessageType.VIDEO)
                     val uriHandler = LocalUriHandler.current
                     val context = LocalContext.current
+                    val cannotOpenLink = stringResource(R.string.error_cannot_open_link)
 
                     val hasReplyPreview = !message.replyToId.isNullOrBlank() && !isDeletedMessage
                     Surface(
@@ -935,7 +936,13 @@ if (message.content.isNotBlank()) {
                                                             }
                                                         )
                                                     },
-                                                    openUrl = { url -> uriHandler.openUri(url) }
+                                                    openUrl = { url ->
+                                                        try {
+                                                            uriHandler.openUri(url)
+                                                        } catch (e: Exception) {
+                                                            android.widget.Toast.makeText(context, cannotOpenLink, android.widget.Toast.LENGTH_LONG).show()
+                                                        }
+                                                    }
                                                 )
                                                 MessageMetadataRow(
                                                     message = message,

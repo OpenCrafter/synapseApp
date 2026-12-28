@@ -117,6 +117,7 @@ data class ProfileScreenState(
     val isReportingPost: Boolean = false,
     val reportPostSuccess: Boolean = false,
     val reportPostError: String? = null,
+    val deletePostError: String? = null,
     // True while a quote-post action on a profile post is in flight; used to disable the
     // action button and prevent duplicate requests on rapid tap.
     val isQuotingPost: Boolean = false,
@@ -666,11 +667,16 @@ class ProfileViewModel @Inject constructor(
         // Guard against rapid-tap duplicate delete requests.
         if (_state.value.isDeletingPost) return Result.failure(IllegalStateException("Delete already in progress"))
         _state.update { it.copy(isDeletingPost = true) }
-        return deletePostUseCase(postId).first().also { result ->
-            _state.update { it.copy(isDeletingPost = false) }
-            result.onSuccess {
+        return try {
+            deletePostUseCase(postId).first().onSuccess {
                 PostEventBus.emit(PostEvent.Deleted(postId))
+            }.onFailure { error ->
+                _state.update { it.copy(deletePostError = error.message ?: "Failed to delete post") }
             }
+        } finally {
+            // Always reset isDeletingPost so a cancelled coroutine cannot leave
+            // future delete operations permanently blocked.
+            _state.update { it.copy(isDeletingPost = false) }
         }
     }
 
@@ -678,7 +684,11 @@ class ProfileViewModel @Inject constructor(
         // Guard against rapid-tap duplicate report requests.
         if (_state.value.isReportingPost) return Result.failure(IllegalStateException("Report already in progress"))
         _state.update { it.copy(isReportingPost = true) }
-        return reportPostUseCase(postId, reason, null).first().also { result ->
+        return try {
+            reportPostUseCase(postId, reason, null).first()
+        } finally {
+            // Always reset isReportingPost so a cancelled coroutine cannot leave
+            // future report operations permanently blocked.
             _state.update { it.copy(isReportingPost = false) }
         }
     }
@@ -834,6 +844,12 @@ class ProfileViewModel @Inject constructor(
                 }
             } finally {
                 reportUserGuard.set(false)
+                // Always reset reportUserLoading so a cancelled coroutine (navigation away,
+                // configuration change, ViewModel cleared) cannot leave the report feature
+                // permanently blocked by the early-return guard at the top of this method.
+                if (_state.value.reportUserLoading) {
+                    _state.update { it.copy(reportUserLoading = false) }
+                }
             }
         }
     }

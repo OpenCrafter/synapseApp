@@ -614,18 +614,26 @@ class GroupInfoViewModel @Inject constructor(
             return
         }
         addMemberSearchJob = viewModelScope.launch {
-            delay(300)
-            _uiState.value = _uiState.value.copy(isLoadingContacts = true)
-            searchUsersUseCase(query.trim()).onSuccess { result ->
-                val userId = chatRepository.getCurrentUserId()
-                val memberIds = _uiState.value.members.map { it.first.uid }.toSet()
-                _uiState.value = _uiState.value.copy(
-                    isLoadingContacts = false,
-                    addableUsers = result.distinctBy { it.uid }
-                        .filterNot { it.uid == userId || memberIds.contains(it.uid) }
-                )
-            }.onFailure {
-                _uiState.value = _uiState.value.copy(isLoadingContacts = false)
+            try {
+                delay(300)
+                _uiState.value = _uiState.value.copy(isLoadingContacts = true)
+                searchUsersUseCase(query.trim()).onSuccess { result ->
+                    val userId = chatRepository.getCurrentUserId()
+                    val memberIds = _uiState.value.members.map { it.first.uid }.toSet()
+                    _uiState.value = _uiState.value.copy(
+                        isLoadingContacts = false,
+                        addableUsers = result.distinctBy { it.uid }
+                            .filterNot { it.uid == userId || memberIds.contains(it.uid) }
+                    )
+                }.onFailure {
+                    _uiState.value = _uiState.value.copy(isLoadingContacts = false)
+                }
+            } finally {
+                // Always reset isLoadingContacts, even if the coroutine is cancelled before
+                // onSuccess/onFailure runs, so the add-member picker is not stuck loading.
+                if (_uiState.value.isLoadingContacts) {
+                    _uiState.value = _uiState.value.copy(isLoadingContacts = false)
+                }
             }
         }
     }

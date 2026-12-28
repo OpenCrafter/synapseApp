@@ -92,6 +92,8 @@ fun LinkPreviewCard(
 
     val resolvedUseCase = rememberLinkMetadataUseCase(useCase)
     val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
+    val cannotOpenLink = stringResource(R.string.error_cannot_open_link)
 
     val usableInitialPreview = remember(initialPreview) {
         initialPreview?.takeIf { LinkMetadataParser.hasRenderableMetadata(it) }
@@ -147,7 +149,7 @@ fun LinkPreviewCard(
                 try {
                     uriHandler.openUri(displayUrl)
                 } catch (t: Throwable) {
-                    Napier.e("Failed to open URI: " + displayUrl, t)
+                    android.widget.Toast.makeText(context, cannotOpenLink, android.widget.Toast.LENGTH_LONG).show()
                 }
             }
     ) {
