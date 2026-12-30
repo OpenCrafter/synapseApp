@@ -1,13 +1,5 @@
 package com.synapse.social.studioasinc.feature.search.search.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -30,19 +22,9 @@ fun AccountCard(
     onFollowClick: () -> Unit,
     isFollowingBusy: Boolean = false
 ) {
-
-    var isVisible by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        isVisible = true
-    }
-
-    AnimatedVisibility(
-        visible = isVisible,
-        enter = slideInVertically(initialOffsetY = { it / 2 }) + fadeIn()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
             .height(Sizes.HeightLarge)
             .clickable(onClick = onClick)
             .padding(horizontal = Spacing.space16, vertical = Spacing.space12),
@@ -111,7 +93,6 @@ fun AccountCard(
             ) {
                 Text(stringResource(R.string.action_follow))
             }
-        }
         }
     }
 }
