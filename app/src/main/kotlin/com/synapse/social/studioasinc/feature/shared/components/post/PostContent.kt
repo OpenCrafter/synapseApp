@@ -19,6 +19,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import coil3.compose.AsyncImage
 import com.synapse.social.studioasinc.domain.model.Post
+import com.synapse.social.studioasinc.feature.shared.components.IdentityNameRow
 import com.synapse.social.studioasinc.feature.shared.components.LinkPreviewsSection
 import com.synapse.social.studioasinc.domain.model.LinkPreview
 
@@ -255,21 +256,23 @@ fun QuotedPostCard(
                     contentScale = ContentScale.Crop
                 )
                 Spacer(modifier = Modifier.width(Spacing.space8))
-                Text(
-                    text = quotedPost.displayName ?: quotedPost.username ?: "Unknown",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                if (quotedPost.isVerified) {
-                    Spacer(modifier = Modifier.width(Spacing.space4))
+                Column(modifier = Modifier.weight(1f)) {
+                    IdentityNameRow(
+                        name = quotedPost.displayName ?: quotedPost.username ?: "Unknown",
+                        badgeType = quotedPost.badgeType,
+                        modifier = Modifier.fillMaxWidth(),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = stringResource(R.string.post_username_format, quotedPost.username ?: ""),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
-                Spacer(modifier = Modifier.width(Spacing.space4))
-                Text(
-                    text = stringResource(R.string.post_username_format, quotedPost.username ?: ""),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
 
             if (!quotedPost.postText.isNullOrBlank()) {

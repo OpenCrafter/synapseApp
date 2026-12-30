@@ -45,6 +45,7 @@ data class SearchAccount(
     @SerialName("username") val handle: String?,
     @SerialName("followers_count") val followersCount: Int = 0,
     @SerialName("verify") val isVerified: Boolean = false,
+    @SerialName("badge_type") val badgeType: String? = null,
     @SerialName("avatar") val avatarUrl: String? = null,
     @SerialName("bio") val bio: String? = null,
     val isFollowing: Boolean = false

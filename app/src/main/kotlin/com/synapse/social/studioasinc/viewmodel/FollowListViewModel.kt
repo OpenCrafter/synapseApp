@@ -55,7 +55,8 @@ class FollowListViewModel @Inject constructor(
                                 username = sharedUser.username,
                                 displayName = sharedUser.displayName,
                                 avatar = sharedUser.avatar,
-                                verify = sharedUser.verify
+                                verify = sharedUser.verify,
+                                badgeType = sharedUser.badgeType
                             )
                         }
                         _uiState.value = _uiState.value.copy(
@@ -97,7 +98,8 @@ class FollowListViewModel @Inject constructor(
                                 username = sharedUser.username,
                                 displayName = sharedUser.displayName,
                                 avatar = sharedUser.avatar,
-                                verify = sharedUser.verify
+                                verify = sharedUser.verify,
+                                badgeType = sharedUser.badgeType
                             )
                         }
                         _uiState.value = _uiState.value.copy(

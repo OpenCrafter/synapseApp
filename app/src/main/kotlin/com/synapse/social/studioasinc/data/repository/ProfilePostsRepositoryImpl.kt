@@ -134,7 +134,7 @@ internal class ProfilePostsRepositoryImpl(
 
         val enrichedPosts = populatePostReactions(merged)
         val fullyEnrichedPosts = populatePostPolls(enrichedPosts)
-        Result.success(fullyEnrichedPosts)
+        Result.success(fullyEnrichedPosts.withBadges())
     } catch (e: Exception) {
         Result.failure(e)
     }
@@ -261,6 +261,19 @@ internal class ProfilePostsRepositoryImpl(
         }
 
         return post
+    }
+
+    private suspend fun List<Post>.withBadges(): List<Post> {
+        val badgeTypes = IdentityBadgeRpc.loadOrEmpty(
+            client,
+            flatMap { listOfNotNull(it.authorUid, it.quotedPost?.authorUid) }
+        )
+        return map { post ->
+            post.copy(
+                badgeType = badgeTypes[post.authorUid],
+                quotedPost = post.quotedPost?.copy(badgeType = post.quotedPost?.authorUid?.let(badgeTypes::get))
+            )
+        }
     }
 
     internal suspend fun populatePostReactions(posts: List<Post>): List<Post> {

@@ -10,6 +10,7 @@ import com.synapse.social.studioasinc.domain.model.FeedItem
 import com.synapse.social.studioasinc.domain.model.Post
 import com.synapse.social.studioasinc.shared.data.local.database.PostDao
 import com.synapse.social.studioasinc.shared.domain.repository.OfflineActionRepository
+import com.synapse.social.studioasinc.data.repository.IdentityBadgeRpc
 import com.synapse.social.studioasinc.data.repository.PostMapper
 import com.synapse.social.studioasinc.data.repository.PostSelectDto
 import com.synapse.social.studioasinc.data.repository.toDomain
@@ -122,7 +123,8 @@ internal class PostFeedHelper(
                 }
             }
 
-            val postsWithReactions = populatePostReactions(posts)
+            val postsWithBadges = attachBadges(posts)
+            val postsWithReactions = populatePostReactions(postsWithBadges)
             val postsWithPolls = populatePostPolls(postsWithReactions)
 
             // Insert into DB
@@ -173,7 +175,8 @@ internal class PostFeedHelper(
                     }
                 }
             }
-            val postsWithReactions = populatePostReactions(posts)
+            val postsWithBadges = attachBadges(posts)
+            val postsWithReactions = populatePostReactions(postsWithBadges)
             val postsWithPolls = populatePostPolls(postsWithReactions)
             Result.success(postsWithPolls)
         } catch (e: CancellationException) {
@@ -181,6 +184,19 @@ internal class PostFeedHelper(
         } catch (e: Exception) {
             android.util.Log.e(PostRepositoryUtils.TAG, "Failed to fetch user posts: ${e.message}", e)
             Result.failure(e)
+        }
+    }
+
+    private suspend fun attachBadges(posts: List<Post>): List<Post> {
+        val badgeTypes = IdentityBadgeRpc.loadOrEmpty(
+            client,
+            posts.flatMap { listOfNotNull(it.authorUid, it.quotedPost?.authorUid) }
+        )
+        return posts.map { post ->
+            post.copy(
+                badgeType = badgeTypes[post.authorUid],
+                quotedPost = post.quotedPost?.copy(badgeType = post.quotedPost?.authorUid?.let(badgeTypes::get))
+            )
         }
     }
 

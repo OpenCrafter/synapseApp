@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.paging.PagingSource
 import androidx.paging.PagingState
 import com.synapse.social.studioasinc.shared.core.network.SupabaseClient
+import com.synapse.social.studioasinc.data.repository.IdentityBadgeRpc
 import com.synapse.social.studioasinc.data.repository.ReactionRepositoryImpl
 import com.synapse.social.studioasinc.domain.model.Post
 import com.synapse.social.studioasinc.data.repository.helpers.withSignedStorageMediaUrls
@@ -20,7 +21,7 @@ private val json = Json { ignoreUnknownKeys = true }
 
 class PostPagingSource(
     private val queryBuilder: PostgrestQueryBuilder,
-    client: io.github.jan.supabase.SupabaseClient
+    private val client: io.github.jan.supabase.SupabaseClient
 ) : PagingSource<Int, Post>() {
 
     private val reactionRepository = ReactionRepositoryImpl(SupabaseClient.client)
@@ -77,7 +78,17 @@ class PostPagingSource(
                 post
             }
 
-            val postsWithReactions = reactionRepository.populatePostReactions(parsedPosts)
+            val badgeTypes = IdentityBadgeRpc.loadOrEmpty(
+                client,
+                parsedPosts.flatMap { listOfNotNull(it.authorUid, it.quotedPost?.authorUid) }
+            )
+            val postsWithBadges = parsedPosts.map { post ->
+                post.copy(
+                    badgeType = badgeTypes[post.authorUid],
+                    quotedPost = post.quotedPost?.copy(badgeType = post.quotedPost?.authorUid?.let(badgeTypes::get))
+                )
+            }
+            val postsWithReactions = reactionRepository.populatePostReactions(postsWithBadges)
             val postsWithPolls = populatePostPolls(postsWithReactions)
 
             // Posts bucket is public, so media URLs are already resolvable HTTPS URLs.

@@ -31,7 +31,7 @@ import androidx.compose.ui.res.stringResource
 import com.synapse.social.studioasinc.R
 import androidx.compose.ui.unit.dp
 import com.synapse.social.studioasinc.feature.shared.components.AnimatedCounter
-import com.synapse.social.studioasinc.feature.shared.components.IdentityBadge
+import com.synapse.social.studioasinc.feature.shared.components.IdentityNameRow
 import com.synapse.social.studioasinc.feature.shared.theme.Spacing
 import com.synapse.social.studioasinc.feature.shared.theme.Sizes
 import com.synapse.social.studioasinc.domain.model.UserStatus
@@ -104,23 +104,14 @@ fun ProfileHeader(
                 Column(
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
+                    IdentityNameRow(
+                        name = name ?: username,
+                        badgeType = badgeType,
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.space4)
-                    ) {
-                        Text(
-                            text = name ?: username,
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-
-                        IdentityBadge(badgeType = badgeType)
-                    }
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
 
                     Text(
                         text = stringResource(R.string.common_at_username, username),

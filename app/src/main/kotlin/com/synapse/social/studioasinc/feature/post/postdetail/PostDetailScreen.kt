@@ -575,7 +575,7 @@ private fun PostDetailContent(
                                     isBookmarked = postDetail.isBookmarked,
                                     username = postDetail.author.username,
                                     avatarUrl = postDetail.author.avatar,
-                                    isVerified = postDetail.author.verify
+                                    badgeType = postDetail.author.badgeType
                                 )
                             }
 

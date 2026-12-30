@@ -74,11 +74,39 @@ the stable ID, icon and localized name/description to the Android catalogue.
 Verify a Google Rounded vector, bundle it, and check compact and large-font
 layouts. Do not add achievements or a client self-assignment control.
 
+## Android surfaces
+
+The same authoritative batch RPC reads (`get_profile_badge_types(p_uids)`) now
+feed the identity badge across Android surfaces where a user name is shown:
+
+- profile header and profile post/reply cards
+- home feed posts, reshares, quoted posts and feed comments
+- post detail, quoted posts, replies and comment lists
+- search account cards
+- followers/following lists and the profile following strip
+- profile post lists and post-detail comments
+
+Requests are batched per page/list of author UIDs. List surfaces use the
+fail-closed batch variant: an RPC failure hides badges for that load rather
+than showing stale or cached assignments. Profile loading keeps the strict
+variant so a failed badge lookup fails the profile load. Badge state is not
+persisted in the local post cache; transient/cache-only renders without a
+successful authoritative lookup show no badge. Legacy `verify` is no longer
+used to render inline identity badges; it remains only as a data field for
+non-badge UI consumers and chat E2EE verification.
+
+Inline badges are icon-only: a fixed-size badge next to an ellipsizing
+single-line name with the design-system gap. There is no inline text label;
+the icon carries the localized name/description for accessibility and opens a
+popover with the full badge name and explanation. Unknown or missing badge IDs
+render nothing.
+
 ## Outstanding
 
-This is a profile-header slice only: feed, search, replies, messaging, member
-lists, iOS and web do not yet consume these assignments. Existing legacy
-verification surfaces still require migration, and clients do not receive
-instant updates while a screen stays open. Android compilation, device/preview
-layout, screen reader and contrast validation must be completed before this
-issue is marked complete.
+Web, iOS, messaging/chat identity surfaces and member lists still require
+consumers. Clients do not receive instant updates while a screen stays open
+(a later refresh/reload re-reads the RPC). Existing non-identity legacy
+verification surfaces require separate migration. Android compilation,
+device/preview layout, screen reader and contrast validation must be
+completed before this issue is marked complete; the build environment used for
+this change did not have a JDK/Android SDK available.

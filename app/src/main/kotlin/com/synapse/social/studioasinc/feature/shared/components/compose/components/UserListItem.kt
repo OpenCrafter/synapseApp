@@ -5,8 +5,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Message
-import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.*
+import com.synapse.social.studioasinc.feature.shared.components.IdentityNameRow
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,29 +69,14 @@ fun UserListItem(
                     .weight(1f)
                     .padding(start = Spacing.space12)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (!user.displayName.isNullOrEmpty()) {
-                        Text(
-                            text = user.displayName,
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-
-                    if (user.verify) {
-                        Icon(
-                            imageVector = Icons.Default.Verified,
-                            contentDescription = "Verified",
-                            modifier = Modifier
-                                .size(Sizes.IconSemiMedium)
-                                .padding(start = Spacing.space4),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
+                IdentityNameRow(
+                    name = user.displayName?.takeIf { it.isNotBlank() } ?: user.username ?: "Unknown",
+                    badgeType = user.badgeType,
+                    modifier = Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
 
                 Text(
                     text = "@${user.username}",

@@ -92,11 +92,7 @@ class ProfileRepositoryImpl(
     // Read the authoritative assignment through the visibility-checked RPC. Failure
     // is propagated rather than displaying a potentially revoked cached badge.
     private suspend fun loadProfileBadge(uid: String): String? =
-        client.postgrest.rpc("get_profile_badge_types", buildJsonObject {
-            put("p_uids", buildJsonArray { add(uid) })
-        }).decodeList<JsonObject>()
-            .firstOrNull { it.getNullableString("uid") == uid }
-            ?.getNullableString("badge_type")
+        IdentityBadgeRpc.load(client, listOf(uid))[uid]
 
     private suspend fun parseUserProfile(data: JsonObject, postCount: Int = 0): UserProfile {
         return UserProfile(

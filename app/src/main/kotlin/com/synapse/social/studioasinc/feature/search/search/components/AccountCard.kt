@@ -1,18 +1,9 @@
 package com.synapse.social.studioasinc.feature.search.search.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material3.*
+import com.synapse.social.studioasinc.feature.shared.components.IdentityNameRow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -31,19 +22,9 @@ fun AccountCard(
     onFollowClick: () -> Unit,
     isFollowingBusy: Boolean = false
 ) {
-
-    var isVisible by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        isVisible = true
-    }
-
-    AnimatedVisibility(
-        visible = isVisible,
-        enter = slideInVertically(initialOffsetY = { it / 2 }) + fadeIn()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
             .height(Sizes.HeightLarge)
             .clickable(onClick = onClick)
             .padding(horizontal = Spacing.space16, vertical = Spacing.space12),
@@ -58,25 +39,14 @@ fun AccountCard(
         Spacer(modifier = Modifier.width(Spacing.space16))
 
         Column(modifier = Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = account.displayName ?: account.handle ?: stringResource(R.string.common_unknown),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (account.isVerified) {
-                    Spacer(modifier = Modifier.width(Spacing.space4))
-                    Icon(
-                        imageVector = Icons.Outlined.Verified,
-                        contentDescription = stringResource(R.string.verified_badge_content_description),
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(Sizes.IconSemiMedium)
-                    )
-                }
-            }
+            IdentityNameRow(
+                name = account.displayName ?: account.handle ?: stringResource(R.string.common_unknown),
+                badgeType = account.badgeType,
+                modifier = Modifier.fillMaxWidth(),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
             Text(
                 text = stringResource(R.string.common_at_username, account.handle ?: ""),
                 style = MaterialTheme.typography.bodyMedium,
@@ -123,7 +93,6 @@ fun AccountCard(
             ) {
                 Text(stringResource(R.string.action_follow))
             }
-        }
         }
     }
 }

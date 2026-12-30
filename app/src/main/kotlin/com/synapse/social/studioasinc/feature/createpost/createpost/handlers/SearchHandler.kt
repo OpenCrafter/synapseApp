@@ -37,7 +37,8 @@ class SearchHandler @Inject constructor(
                         avatar = userProfile.avatar,
                         email = userProfile.email,
                         bio = userProfile.bio,
-                        verify = userProfile.verify
+                        verify = userProfile.verify,
+                        badgeType = userProfile.badgeType
                     )
                 }?.let { Result.success(it) } ?: result.mapCatching { emptyList() }
                 onResult(userList)
