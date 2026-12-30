@@ -1,6 +1,7 @@
 package com.synapse.social.studioasinc.data.source
 
 import android.util.Log
+import com.synapse.social.studioasinc.data.repository.IdentityBadgeRpc
 import com.synapse.social.studioasinc.domain.model.CommentWithUser
 import com.synapse.social.studioasinc.domain.model.UserProfile
 import com.synapse.social.studioasinc.domain.model.UserStatus
@@ -50,6 +51,7 @@ class CommentRemoteDataSource @Inject constructor(
             }
             .decodeList<JsonObject>()
             .mapNotNull { parsePostAsComment(it) }
+            .withBadges()
     }
 
     suspend fun getComment(commentId: String): CommentWithUser? = withContext(Dispatchers.IO) {
@@ -59,6 +61,7 @@ class CommentRemoteDataSource @Inject constructor(
             }
             .decodeSingleOrNull<JsonObject>()
             ?.let { parsePostAsComment(it) }
+            ?.let { listOf(it).withBadges().first() }
     }
 
     suspend fun fetchReplies(parentCommentId: String, limit: Int, offset: Int, ascending: Boolean = true): List<CommentWithUser> = withContext(Dispatchers.IO) {
@@ -73,6 +76,7 @@ class CommentRemoteDataSource @Inject constructor(
             }
             .decodeList<JsonObject>()
             .mapNotNull { parsePostAsComment(it) }
+            .withBadges()
     }
 
     suspend fun fetchUserComments(userId: String, limit: Int, offset: Int): List<CommentWithUser> = withContext(Dispatchers.IO) {
@@ -88,6 +92,16 @@ class CommentRemoteDataSource @Inject constructor(
             }
             .decodeList<JsonObject>()
             .mapNotNull { parsePostAsComment(it) }
+            .withBadges()
+    }
+
+    private suspend fun List<CommentWithUser>.withBadges(): List<CommentWithUser> {
+        val badgeTypes = IdentityBadgeRpc.loadOrEmpty(client, mapNotNull { it.user?.uid })
+        return map { comment ->
+            comment.user?.let { user ->
+                comment.copy(user = user.copy(badgeType = badgeTypes[user.uid]))
+            } ?: comment
+        }
     }
 
     suspend fun addComment(

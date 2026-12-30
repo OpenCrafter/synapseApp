@@ -903,7 +903,8 @@ class ProfileViewModel @Inject constructor(
                             username = user.username,
                             name = user.displayName ?: user.username,
                             avatarUrl = user.avatar,
-                            isMutual = false
+                            isMutual = false,
+                            badgeType = user.badgeType
                         )
                     }
                     _state.update { it.copy(followingList = followingUsers) }

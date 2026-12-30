@@ -28,9 +28,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import com.synapse.social.studioasinc.domain.model.User
 import com.synapse.social.studioasinc.domain.model.FeelingActivity
+import com.synapse.social.studioasinc.feature.shared.components.IdentityNameRow
 import com.synapse.social.studioasinc.ui.components.CircularAvatar
 import com.synapse.social.studioasinc.ui.components.GenderBadge
-import com.synapse.social.studioasinc.ui.components.VerifiedBadge
 import androidx.compose.ui.res.stringResource
 import com.synapse.social.studioasinc.R
 import com.synapse.social.studioasinc.feature.post.postdetail.components.ReplyingToBottomSheet
@@ -59,45 +59,39 @@ fun PostHeader(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f)
-            ) {
+            Column(modifier = Modifier.weight(1f)) {
                 val name = user.displayName ?: user.username ?: "Unknown"
                 val handle = user.username
                 val showHandle = !handle.isNullOrBlank()
-
-                Text(
-                    text = name,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
-                )
-
-                if (user.verify) {
-                    VerifiedBadge()
+                val subtitle = buildAnnotatedString {
+                    withStyle(style = SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) {
+                        if (showHandle && timestamp.isNotBlank()) {
+                            append("@$handle · $timestamp")
+                        } else if (showHandle) {
+                            append("@$handle")
+                        } else if (timestamp.isNotBlank()) {
+                            append("· $timestamp")
+                        }
+                    }
                 }
 
-                Spacer(modifier = Modifier.width(Spacing.space4))
-                Text(
-                    text = buildAnnotatedString {
-                        withStyle(style = SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) {
-                            if (showHandle && timestamp.isNotBlank()) {
-                                append("@$handle · $timestamp")
-                            } else if (showHandle) {
-                                append("@$handle")
-                            } else if (timestamp.isNotBlank()) {
-                                append("· $timestamp")
-                            }
-                        }
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                IdentityNameRow(
+                    name = name,
+                    badgeType = user.badgeType,
+                    modifier = Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
+
+                if (subtitle.isNotEmpty()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
 
             if (showOptions) IconButton(

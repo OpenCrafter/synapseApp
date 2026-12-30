@@ -64,6 +64,8 @@ data class User(
     @SerialName("user_level_xp")
     val userLevelXp: Int = 500,
     val verify: Boolean = false,
+    @SerialName("badge_type")
+    val badgeType: String? = null,
     @SerialName("account_type")
     val accountType: String = "user",
     val gender: String = "hidden",

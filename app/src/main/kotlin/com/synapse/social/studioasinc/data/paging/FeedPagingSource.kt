@@ -21,6 +21,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 
+import com.synapse.social.studioasinc.data.repository.IdentityBadgeRpc
 import com.synapse.social.studioasinc.data.repository.PostMapper
 import com.synapse.social.studioasinc.data.repository.helpers.withSignedStorageMediaUrls
 import kotlinx.coroutines.CoroutineScope
@@ -64,7 +65,19 @@ class FeedPagingSource(
                                 ?: post
                         } else post
                     }
-                val feedItems = populatePostPolls(localPosts).map { FeedItem.PostItem(it) }
+                val localBadgeTypes = IdentityBadgeRpc.loadOrEmpty(
+                    client,
+                    localPosts.flatMap { listOfNotNull(it.authorUid, it.quotedPost?.authorUid) }
+                )
+                val badgedLocalPosts = localPosts.map { post ->
+                    post.copy(
+                        badgeType = localBadgeTypes[post.authorUid],
+                        quotedPost = post.quotedPost?.copy(
+                            badgeType = post.quotedPost?.authorUid?.let(localBadgeTypes::get)
+                        )
+                    )
+                }
+                val feedItems = populatePostPolls(badgedLocalPosts).map { FeedItem.PostItem(it) }
 
                 return LoadResult.Page(
                     data = feedItems,
@@ -271,6 +284,18 @@ class FeedPagingSource(
                 usersResponse.associateBy { it["uid"]?.let { if (it is kotlinx.serialization.json.JsonPrimitive) it else null }?.contentOrNull ?: "" }
             } else emptyMap()
 
+            val badgeUids = hydratedPostsMap.values.flatMap { listOfNotNull(it.authorUid, it.quotedPost?.authorUid) } +
+                commentsMap.values.map { it.userId }
+            val badgeTypes = IdentityBadgeRpc.loadOrEmpty(client, badgeUids)
+            val postsWithBadges = hydratedPostsMap.mapValues { (_, post) ->
+                post.copy(
+                    badgeType = badgeTypes[post.authorUid],
+                    quotedPost = post.quotedPost?.copy(
+                        badgeType = post.quotedPost?.authorUid?.let(badgeTypes::get)
+                    )
+                )
+            }
+
             commentsMap.keys.forEach { id ->
                 val commentItem = commentsMap[id] ?: return@forEach
                 val user = userMap[commentItem.userId]
@@ -280,7 +305,8 @@ class FeedPagingSource(
                     avatarUrl = user?.get("avatar")?.let { if (it is kotlinx.serialization.json.JsonPrimitive) it else null }?.contentOrNull?.let { avatarPath ->
                         SupabaseClient.constructStorageUrl(SupabaseClient.BUCKET_USER_AVATARS, avatarPath)
                     },
-                    isVerified = user?.get("verify")?.let { if (it is kotlinx.serialization.json.JsonPrimitive) it else null }?.booleanOrNull ?: false
+                    isVerified = user?.get("verify")?.let { if (it is kotlinx.serialization.json.JsonPrimitive) it else null }?.booleanOrNull ?: false,
+                    badgeType = badgeTypes[commentItem.userId]
                 )
             }
 
@@ -290,11 +316,11 @@ class FeedPagingSource(
                 val type = item["item_type"]?.let { if (it is kotlinx.serialization.json.JsonPrimitive) it else null }?.contentOrNull
                 if (type == "post") {
                     val postId = item["post_id"]?.let { if (it is kotlinx.serialization.json.JsonPrimitive) it else null }?.contentOrNull ?: id
-                    hydratedPostsMap[postId]?.let { FeedItem.PostItem(it) }
+                    postsWithBadges[postId]?.let { FeedItem.PostItem(it) }
                 } else if (type == "reshare") {
                     val postId = item["post_id"]?.let { if (it is kotlinx.serialization.json.JsonPrimitive) it else null }?.contentOrNull ?: return@mapNotNull null
                     val resharerId = item["user_id"]?.let { if (it is kotlinx.serialization.json.JsonPrimitive) it else null }?.contentOrNull ?: return@mapNotNull null
-                    val post = hydratedPostsMap[postId] ?: return@mapNotNull null
+                    val post = postsWithBadges[postId] ?: return@mapNotNull null
                     val resharerUsername = userMap[resharerId]?.get("username")?.let { if (it is kotlinx.serialization.json.JsonPrimitive) it else null }?.contentOrNull
 
                     val resharedPost = post.copy(resharedByUsername = resharerUsername)
@@ -305,7 +331,7 @@ class FeedPagingSource(
             }
 
             // Insert fetched items into cache
-            val postsToCache = hydratedPostsMap.values.map { PostMapper.toEntity(it) }
+            val postsToCache = postsWithBadges.values.map { PostMapper.toEntity(it) }
             if (postsToCache.isNotEmpty()) {
                 postDao.insertAll(postsToCache)
             }

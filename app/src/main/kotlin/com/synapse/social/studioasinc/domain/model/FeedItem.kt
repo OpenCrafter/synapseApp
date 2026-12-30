@@ -47,6 +47,7 @@ sealed class FeedItem {
         val avatarUrl: String? = null,
         val mediaUrl: String? = null,
         val isVerified: Boolean = false,
+        val badgeType: String? = null,
         override val isLiked: Boolean = false // Needs fetching later
     ) : FeedItem()
 }

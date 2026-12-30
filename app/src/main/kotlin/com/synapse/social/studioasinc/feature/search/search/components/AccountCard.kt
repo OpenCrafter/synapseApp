@@ -10,9 +10,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material3.*
+import com.synapse.social.studioasinc.feature.shared.components.IdentityNameRow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -58,25 +57,14 @@ fun AccountCard(
         Spacer(modifier = Modifier.width(Spacing.space16))
 
         Column(modifier = Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = account.displayName ?: account.handle ?: stringResource(R.string.common_unknown),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (account.isVerified) {
-                    Spacer(modifier = Modifier.width(Spacing.space4))
-                    Icon(
-                        imageVector = Icons.Outlined.Verified,
-                        contentDescription = stringResource(R.string.verified_badge_content_description),
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(Sizes.IconSemiMedium)
-                    )
-                }
-            }
+            IdentityNameRow(
+                name = account.displayName ?: account.handle ?: stringResource(R.string.common_unknown),
+                badgeType = account.badgeType,
+                modifier = Modifier.fillMaxWidth(),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
             Text(
                 text = stringResource(R.string.common_at_username, account.handle ?: ""),
                 style = MaterialTheme.typography.bodyMedium,

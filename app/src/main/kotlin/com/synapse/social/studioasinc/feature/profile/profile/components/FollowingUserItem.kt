@@ -14,6 +14,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import coil3.compose.AsyncImage
+import com.synapse.social.studioasinc.feature.shared.components.IdentityNameRow
 import com.synapse.social.studioasinc.feature.shared.theme.Sizes
 import com.synapse.social.studioasinc.feature.shared.theme.Spacing
 
@@ -22,7 +23,8 @@ data class FollowingUser(
     val username: String,
     val name: String,
     val avatarUrl: String?,
-    val isMutual: Boolean = false
+    val isMutual: Boolean = false,
+    val badgeType: String? = null
 )
 
 @Composable
@@ -61,11 +63,12 @@ fun FollowingUserItem(
 
         Spacer(modifier = Modifier.height(Spacing.space4))
 
-        Text(
-            text = user.username,
+        IdentityNameRow(
+            name = user.username,
+            badgeType = user.badgeType,
+            modifier = Modifier.fillMaxWidth(),
             style = MaterialTheme.typography.bodySmall,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            color = MaterialTheme.colorScheme.onSurface
         )
     }
 }

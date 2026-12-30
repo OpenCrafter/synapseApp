@@ -74,6 +74,17 @@ class PostDetailRepositoryImpl @Inject constructor(
             }
             val author = parseUserProfileFromJson(usersObject)
                 ?: return@withContext Result.failure(Exception("Author not found"))
+            val badgeTypes = IdentityBadgeRpc.loadOrEmpty(
+                client,
+                listOfNotNull(resolvedPost.authorUid, resolvedPost.quotedPost?.authorUid, author.uid)
+            )
+            val postWithBadges = resolvedPost.copy(
+                badgeType = badgeTypes[resolvedPost.authorUid],
+                quotedPost = resolvedPost.quotedPost?.copy(
+                    badgeType = resolvedPost.quotedPost?.authorUid?.let(badgeTypes::get)
+                )
+            )
+            val authorWithBadge = author.copy(badgeType = badgeTypes[author.uid])
 
             val currentUserId = client.auth.currentUserOrNull()?.id
             var userReaction: ReactionType? = null
@@ -88,14 +99,14 @@ class PostDetailRepositoryImpl @Inject constructor(
 
             val reactionSummary = reactionRepository.getReactionSummary(postId, "post").getOrDefault(emptyMap())
 
-            val postWithPollState = populatePostPolls(listOf(resolvedPost)).single()
+            val postWithPollState = populatePostPolls(listOf(postWithBadges)).single()
             val pollResults = postWithPollState.pollOptions?.takeIf { postWithPollState.isPollStateAvailable }?.let { options ->
                 PollOptionResult.calculateResults(options.map { it.text }, options.mapIndexed { index, option -> index to option.votes }.toMap())
             }
 
             val postDetail = PostDetail(
                 post = postWithPollState,
-                author = author,
+                author = authorWithBadge,
                 reactionSummary = reactionSummary,
                 userReaction = userReaction,
                 isBookmarked = isBookmarked,
@@ -132,7 +143,10 @@ class PostDetailRepositoryImpl @Inject constructor(
                 }
             }
             .decodeSingleOrNull<JsonObject>()
-        data?.let { parsePostFromJson(it).withSignedStorageMediaUrls() }
+        data?.let { parsePostFromJson(it).withSignedStorageMediaUrls() }?.let { quoted ->
+            val badgeTypes = IdentityBadgeRpc.loadOrEmpty(client, listOfNotNull(quoted.authorUid))
+            quoted.copy(badgeType = badgeTypes[quoted.authorUid])
+        }
     } catch (e: Exception) {
         Log.e(TAG, "Failed to fetch quoted post: $postId", e)
         null

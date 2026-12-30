@@ -32,6 +32,8 @@ data class User(
     @SerialName("user_level_xp")
     val userLevelXp: Int = 500,
     val verify: Boolean = false,
+    @SerialName("badge_type")
+    val badgeType: String? = null,
     @SerialName("is_verified") // From UserProfile (alias?)
     val isVerified: Boolean = false,
     @SerialName("is_private") // From UserProfile

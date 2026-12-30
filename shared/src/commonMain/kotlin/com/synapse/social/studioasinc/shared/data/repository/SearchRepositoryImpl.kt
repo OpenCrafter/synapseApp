@@ -10,7 +10,11 @@ import com.synapse.social.studioasinc.shared.domain.model.MediaItem
 import com.synapse.social.studioasinc.shared.domain.repository.ISearchRepository
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.rpc
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import io.github.jan.supabase.postgrest.query.filter.TextSearchType
 import io.github.jan.supabase.postgrest.query.Columns
@@ -203,7 +207,7 @@ class SearchRepositoryImpl(
     override suspend fun getSuggestedAccounts(query: String): Result<List<SearchAccount>> = runCatching {
         val sanitizedQuery = sanitizeSearchQuery(query)
 
-        client.postgrest["public_profiles"].select {
+        val accounts = client.postgrest["public_profiles"].select {
             if (sanitizedQuery.isNotBlank()) {
                 filter {
                     or {
@@ -217,6 +221,32 @@ class SearchRepositoryImpl(
                  order("followers_count", Order.DESCENDING)
             }
             limit(20)
-        }.decodeList()
+        }.decodeList<SearchAccount>()
+        val badgeTypes = try {
+            loadBadgeTypes(accounts.map { it.id })
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptyMap()
+        }
+        accounts.map { it.copy(badgeType = badgeTypes[it.id]) }
+    }
+
+    private suspend fun loadBadgeTypes(uids: List<String>): Map<String, String> {
+        val distinct = uids.filter { it.isNotBlank() }.distinct()
+        if (distinct.isEmpty()) return emptyMap()
+        return client.postgrest.rpc(
+            function = "get_profile_badge_types",
+            parameters = buildJsonObject {
+                put("p_uids", buildJsonArray { distinct.forEach { add(it) } })
+            }
+        ).decodeList<JsonObject>().mapNotNull { row ->
+            val uid = row["uid"]?.let { if (it is JsonPrimitive) it.contentOrNull else null }
+                ?: return@mapNotNull null
+            val badgeType = row["badge_type"]?.let { if (it is JsonPrimitive) it.contentOrNull else null }
+                ?.takeIf { it.isNotBlank() }
+                ?: return@mapNotNull null
+            uid to badgeType
+        }.toMap()
     }
 }

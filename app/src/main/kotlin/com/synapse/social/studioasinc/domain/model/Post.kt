@@ -175,6 +175,9 @@ data class Post(
     var avatarUrl: String? = null,
     @SerialName("author_is_verified")
     var isVerified: Boolean = false,
+    /** Authoritative single identity badge from get_profile_badge_types; null clears the badge. */
+    @Transient
+    var badgeType: String? = null,
     @Transient
     var userPollVote: Int? = null,
     @Transient

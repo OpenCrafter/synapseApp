@@ -35,18 +35,15 @@ object PostUiMapper {
             else -> null
         }
 
-        val resolvedVerified = when {
-            post.isVerified -> true
-            currentProfile?.id == post.authorUid -> currentProfile.isVerified
-            else -> false
-        }
+        val resolvedBadge = post.badgeType
+            ?: currentProfile?.takeIf { it.id == post.authorUid }?.badgeType
 
         val user = User(
             uid = post.authorUid,
             username = resolvedUsername,
             displayName = resolvedDisplayName,
             avatar = resolvedAvatar,
-            verify = resolvedVerified
+            badgeType = resolvedBadge
         )
 
         val mediaUrls = post.mediaItems?.mapNotNull { it.url } ?: listOfNotNull(post.postImage)
@@ -104,7 +101,7 @@ object PostUiMapper {
             username = feedComment.username.ifBlank { "unknown" },
             displayName = feedComment.userFullName.ifBlank { feedComment.username.ifBlank { "Unknown User" } },
             avatar = feedComment.avatarUrl,
-            verify = feedComment.isVerified
+            badgeType = feedComment.badgeType
         )
         
         // Create minimal Post object with comment content and metrics
@@ -162,7 +159,7 @@ object PostUiMapper {
             username = comment.getUsername(),
             displayName = comment.getDisplayName(),
             avatar = comment.getAvatarUrl(),
-            verify = comment.user?.isVerified ?: false
+            badgeType = comment.user?.badgeType
         )
         val post = Post(
             id = comment.id,
