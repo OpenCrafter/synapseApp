@@ -238,7 +238,7 @@ class SearchRepositoryImpl(
         return client.postgrest.rpc(
             function = "get_profile_badge_types",
             parameters = buildJsonObject {
-                put("p_uids", buildJsonArray { distinct.forEach { add(it) } })
+                put("p_uids", buildJsonArray { distinct.forEach { add(JsonPrimitive(it)) } })
             }
         ).decodeList<JsonObject>().mapNotNull { row ->
             val uid = row["uid"]?.let { if (it is JsonPrimitive) it.contentOrNull else null }
